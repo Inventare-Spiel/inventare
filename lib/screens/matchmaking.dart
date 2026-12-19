@@ -1,3 +1,4 @@
+import '../audio/music.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -35,6 +36,7 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with TickerProvid
   @override
   void initState() {
     super.initState();
+    Music.instance.push(Track.search);
     _run();
   }
 
@@ -50,11 +52,15 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with TickerProvid
       _error = err;
       _found = err == null;
     });
-    if (_found) _reveal.forward();
+    if (_found) {
+      _reveal.forward();
+      Music.instance.success();
+    }
   }
 
   @override
   void dispose() {
+    Music.instance.pop();
     _radar.dispose();
     _reveal.dispose();
     super.dispose();
@@ -133,7 +139,7 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with TickerProvid
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        const GameIcon(Icons.wifi_off_rounded, color: GameColors.orange, size: 56),
+        const GameIcon(Icons.info_outline_rounded, color: GameColors.orange, size: 56),
         const SizedBox(height: 12),
         Text(_error!, textAlign: TextAlign.center),
         const SizedBox(height: 20),

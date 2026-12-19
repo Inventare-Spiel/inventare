@@ -115,7 +115,7 @@ class AppState extends ChangeNotifier {
   static const _starter = UserIndex(
     id: 'starter',
     name: 'Mein Welt-Plus',
-    holdings: [Holding('IWDA', 0.40), Holding('EIMI', 0.15), Holding('SXR8', 0.20), Holding('NVDA', 0.10), Holding('SGLD', 0.10), Holding('BTC', 0.05)],
+    holdings: [Holding('IWDA', 0.45), Holding('EIMI', 0.15), Holding('SXR8', 0.25), Holding('NVDA', 0.15)], // nur, was in Bronze erlaubt ist
   );
 
   Future<void> init() async {
@@ -152,6 +152,11 @@ class AppState extends ChangeNotifier {
     final raw = _prefs!.getString('indices');
     indices = raw == null ? [_starter] : (jsonDecode(raw) as List).map((e) => UserIndex.fromJson(Map<String, dynamic>.from(e as Map))).toList();
     if (indices.isEmpty) indices = [_starter];
+    // Altes Startdepot enthielt Gold und Bitcoin, die in Bronze gesperrt sind: gegen das neue tauschen.
+    indices = [
+      for (final i in indices)
+        if (i.id == 'starter' && i.holdings.any((h) => h.symbol == 'BTC' || h.symbol == 'SGLD') && i.holdings.length == 6) _starter else i,
+    ];
     disclaimerAccepted = _prefs!.getBool('disclaimer') ?? isPortal;
     introDone = _prefs!.getBool('introDone') ?? _prefs!.containsKey('name');
     riskScore = _prefs!.getInt('risk');

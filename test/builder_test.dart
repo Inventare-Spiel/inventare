@@ -62,6 +62,8 @@ void main() {
     expect(find.textContaining('Verfügbar'), findsWidgets);
     // Kaufen: suchen und Teilbetrag kaufen
     await tester.scrollUntilVisible(find.text('Kaufen'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.text('Kaufen'));
+    await tester.pump();
     await tester.tap(find.text('Kaufen'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
@@ -71,18 +73,18 @@ void main() {
     await tester.tap(find.text('Alphabet (Google)'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    await tester.enterText(find.byType(TextField).last, '4000');
+    await tester.enterText(find.byType(TextField).last, '4500');
     await tester.pump();
-    await tester.ensureVisible(find.textContaining(RegExp(r'Für 4\.000.€ kaufen')));
-    await tester.tap(find.textContaining(RegExp(r'Für 4\.000.€ kaufen')));
+    await tester.ensureVisible(find.textContaining(RegExp(r'Für 4\.500.€ kaufen')));
+    await tester.tap(find.textContaining(RegExp(r'Für 4\.500.€ kaufen')));
     for (var k = 0; k < 4; k++) {
       await tester.pump(const Duration(milliseconds: 400));
     }
     expect(find.text('Alphabet (Google)'), findsOneWidget);
-    expect(find.textContaining('4.000'), findsWidgets);
+    expect(find.textContaining('4.500'), findsWidgets);
     await tester.drag(find.byType(ListView).first, const Offset(0, 3000));
     await tester.pump();
-    expect(find.textContaining(RegExp(r'^Verfügbar: 0.€')), findsOneWidget); // 4.000 € verkauft, 4.000 € in Alphabet gekauft
+    expect(find.textContaining(RegExp(r'^Verfügbar: 0.€')), findsOneWidget); // 4.500 € verkauft, 4.500 € in Alphabet gekauft
     await tester.scrollUntilVisible(find.text('Kaufen'), 200, scrollable: find.byType(Scrollable).first);
     final buy = find.ancestor(of: find.text('Kaufen'), matching: find.byWidgetPredicate((w) => w is ButtonStyleButton));
     expect(tester.widget<ButtonStyleButton>(buy.first).onPressed, isNull);

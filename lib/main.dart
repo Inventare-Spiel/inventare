@@ -29,17 +29,20 @@ class InventareApp extends StatelessWidget {
     child: _MusicStarter(
       child: ListenableBuilder(
         listenable: state,
-        builder: (context, _) => MaterialApp(
-          title: 'Inventare',
-          debugShowCheckedModeBanner: false,
-          theme: buildTheme(state.accent, state.dark),
-          locale: Locale(state.lang),
-          home: !state.disclaimerAccepted
-              ? const OnboardingScreen()
-              : state.introDone
-              ? const Shell()
-              : const WelcomeScreen(),
-        ),
+        builder: (context, _) {
+          Music.instance.base(state.disclaimerAccepted && state.introDone ? Track.game : Track.menu);
+          return MaterialApp(
+            title: 'Inventare',
+            debugShowCheckedModeBanner: false,
+            theme: buildTheme(state.accent, state.dark),
+            locale: Locale(state.lang),
+            home: !state.disclaimerAccepted
+                ? const OnboardingScreen()
+                : state.introDone
+                ? const Shell()
+                : const WelcomeScreen(),
+          );
+        },
       ),
     ),
   );
@@ -77,6 +80,23 @@ class _MusicStarterState extends State<_MusicStarter> with WidgetsBindingObserve
     }
   }
 
+  Offset? _down;
+  DateTime _downAt = DateTime(2000);
+
   @override
-  Widget build(BuildContext context) => Listener(behavior: HitTestBehavior.translucent, onPointerDown: (_) => Music.instance.kick(), child: widget.child);
+  Widget build(BuildContext context) => Listener(
+    behavior: HitTestBehavior.translucent,
+    onPointerDown: (e) {
+      Music.instance.kick();
+      _down = e.position;
+      _downAt = DateTime.now();
+    },
+    // Kurzes Tippen ohne Wischen: leises Klicken
+    onPointerUp: (e) {
+      final d = _down;
+      if (d != null && (e.position - d).distance < 12 && DateTime.now().difference(_downAt).inMilliseconds < 400) Music.instance.click();
+      _down = null;
+    },
+    child: widget.child,
+  );
 }

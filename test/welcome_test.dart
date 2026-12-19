@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inventare/main.dart';
+import 'package:inventare/screens/matches.dart';
 import 'package:inventare/state/app_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -28,5 +29,9 @@ void main() {
     expect(app.displayName, 'Schaf');
     expect(app.introDone, isTrue);
     expect(tester.takeException(), isNull);
+    final err = await tester.runAsync(() => startMatchWithChecks(app, app.current.holdings));
+    expect(err, isNull, reason: 'das Startdepot ist in Bronze erlaubt, das erste Match startet gegen einen Bot');
+    expect(app.matches.length, 1);
+    expect(app.matches.first.opponentIsBot, isTrue);
   });
 }
