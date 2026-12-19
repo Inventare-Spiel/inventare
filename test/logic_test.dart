@@ -103,9 +103,15 @@ void main() {
       expect(nextTier(Tier.legendary, Outcome.promoted), Tier.legendary);
     });
 
-    test('Monatssaison', () {
-      final s = currentSeason(DateTime(2026, 12, 3));
-      expect(s.id, '2026-12');
+    test('Wochensaison: Montag bis Montag, ISO-Kalenderwoche', () {
+      final s = currentSeason(DateTime(2026, 12, 3, 15));
+      expect(s.id, '2026-W49');
+      expect(s.start, DateTime(2026, 11, 30));
+      expect(s.end, DateTime(2026, 12, 7));
+      expect(s.label('de'), 'KW 49');
+      expect(currentSeason(DateTime(2027, 1, 1)).id, '2026-W53', reason: 'Jahreswechsel nach ISO');
+      expect(currentSeason(DateTime(2026, 12, 6, 23, 59)).id, '2026-W49');
+      expect(currentSeason(DateTime(2026, 12, 7)).id, '2026-W50');
     });
   });
 
@@ -146,47 +152,49 @@ void main() {
   });
 
   group('Matches', () {
-    test('Sieg mit 1,2 %-P. Vorsprung und Welt-ETF geschlagen', () {
-      final sc = scoreMatch(myReturn: .031, oppReturn: .019, benchReturn: .014);
+    test('Sieg mit 0,12 %-P. Vorsprung und Welt-ETF geschlagen', () {
+      final sc = scoreMatch(myReturn: .0081, oppReturn: .0069, benchReturn: .005);
       expect(sc.outcome, MatchOutcome.win);
-      expect(sc.total, 500 + 200 + 200);
-      expect(sc.xp, 80);
-      expect(sc.bricks, 11);
+      expect(sc.total, 100 + 20 + 40);
+      expect(sc.xp, 26);
+      expect(sc.bricks, 4);
     });
 
     test('Niederlage kostet weniger als ein Sieg bringt, gedeckelt', () {
-      final small = scoreMatch(myReturn: .01, oppReturn: .012, benchReturn: .05);
-      expect(small.total, -300);
+      final small = scoreMatch(myReturn: .01, oppReturn: .0104, benchReturn: .05);
+      expect(small.total, -60);
       final big = scoreMatch(myReturn: -.10, oppReturn: .10, benchReturn: .05);
-      expect(big.total, -600);
+      expect(big.total, -120);
       final bigWin = scoreMatch(myReturn: .10, oppReturn: -.10, benchReturn: .05);
-      expect(bigWin.total, 1000 + 200);
+      expect(bigWin.total, 200 + 40);
     });
 
     test('Unentschieden', () {
-      final sc = scoreMatch(myReturn: .0105, oppReturn: .01, benchReturn: .05);
+      final sc = scoreMatch(myReturn: .01001, oppReturn: .01, benchReturn: .05);
       expect(sc.outcome, MatchOutcome.draw);
-      expect(sc.total, 150);
+      expect(sc.total, 30);
     });
 
     test('Gebäude: Tresorbank, Börse, Bullen-Platz, Rettungsschirm', () {
       const perks = Perks({'vault': 2, 'bourse': 1, 'bull': 1});
-      final loss = scoreMatch(myReturn: 0, oppReturn: .01, benchReturn: .02, perks: perks);
-      expect(loss.total, -400 + 80); // -300 -100, davon 20 % abgesichert
-      final win = scoreMatch(myReturn: .02, oppReturn: .01, benchReturn: .03, perks: perks, streakBefore: 2);
-      expect(win.total, 500 + 200 + 35 + 60); // Börse +5 %, Bullen-Platz 20 je Sieg der Serie
+      final loss = scoreMatch(myReturn: 0, oppReturn: .002, benchReturn: .02, perks: perks);
+      expect(loss.total, -80 + 16); // -60 -20, davon 20 % abgesichert
+      final win = scoreMatch(myReturn: .004, oppReturn: .002, benchReturn: .03, perks: perks, streakBefore: 2);
+      expect(win.total, 100 + 40 + 7 + 12); // Börse +5 %, Bullen-Platz 4 je Sieg der Serie
       final saved = scoreMatch(myReturn: 0, oppReturn: .05, benchReturn: .02, perks: perks, bailout: true);
       expect(saved.total, 0);
-      expect(const Perks({'hq': 2}).seasonStartBonus, 150);
+      expect(const Perks({'hq': 2}).seasonStartBonus, 30);
     });
 
     test('Match speichern und laden', () {
       final m = Match(id: 'x', opponent: 'Jonas', start: DateTime(2026, 12, 1), mine: const [Holding('IWDA', 1)], theirs: const [Holding('BTC', 1)]);
       final back = Match.fromJson(m.toJson());
       expect(back.opponent, 'Jonas');
-      expect(back.end, DateTime(2026, 12, 31));
+      expect(back.end, DateTime(2026, 12, 2), reason: 'ein Match dauert 24 Stunden');
       expect(back.settled, isFalse);
-      expect(m.isOver(DateTime(2026, 12, 31)), isTrue);
+      expect(m.isOver(DateTime(2026, 12, 1, 23)), isFalse);
+      expect(m.isOver(DateTime(2026, 12, 2)), isTrue);
+      expect(m.timeLeftLabel('de', DateTime(2026, 12, 1, 18, 40)), '5 Std. 20 Min.');
     });
   });
   group('Bots', () {
@@ -231,7 +239,11 @@ void main() {
       expect(levelPerk(6), LevelPerk.blueprint);
       expect(levelPerk(9), LevelPerk.orders);
       expect(levelPerk(4), isNull);
-      expect(buildings.where((b) => b.levelReq == 1).length, 4, reason: 'zum Start 4 Gebäude');
+      expect(buildings.where((b) => b.levelReq == 1).length, 3, reason: 'zum Start 3 kleine Gebäude');
+      for (var k = 1; k < buildings.length; k++) {
+        expect(buildings[k].levelReq, greaterThanOrEqualTo(buildings[k - 1].levelReq), reason: 'nach Freischalt-Level sortiert');
+      }
+      expect(buildings.last.baseCost, greaterThan(buildings.first.baseCost * 5), reason: 'späte Gebäude sind teuer');
     });
     test('Episch und Legendär brauchen eine ausgebaute Insel', () {
       expect(canPromoteFrom(Tier.platinum, {'trade': 3}), isTrue);

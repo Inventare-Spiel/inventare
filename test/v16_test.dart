@@ -29,21 +29,21 @@ void main() {
     child: MaterialApp(theme: buildTheme(app.accent, app.dark), home: home),
   );
 
-  test('Match-Diagramm: Monat endet bei jetzt, Tag/Woche zeigen Veränderung im Fenster', () {
+  test('Match-Diagramm: ganzes Match endet bei jetzt, 1 Std./6 Std. zeigen Veränderung im Fenster', () {
     final start = DateTime(2026, 12, 1);
     final m = Match(id: 'x1', opponent: 'Jonas', start: start, mine: const [Holding('IWDA', 1)], theirs: const [Holding('BTC', 1)]);
-    final now = start.add(const Duration(days: 10));
+    final now = start.add(const Duration(hours: 8));
     const r = (0.031, -0.012, 0.008);
-    final mo = matchSeries(m, r, ChartRange.month, now: now);
-    expect(mo.nowX, closeTo(10 / matchDays, 0.01));
+    final mo = matchSeries(m, r, ChartRange.match, now: now);
+    expect(mo.nowX, closeTo(8 / matchHours, 0.01));
     expect(mo.me.last.$1, closeTo(mo.nowX, 1e-9));
     expect(mo.me.last.$2, closeTo(0.031, 1e-9), reason: 'Kurve endet auf der echten Rendite');
     expect(mo.opp.last.$2, closeTo(-0.012, 1e-9));
-    final d = matchSeries(m, r, ChartRange.day, now: now);
+    final d = matchSeries(m, r, ChartRange.hour, now: now);
     expect(d.nowX, 1);
     expect(d.me.first.$2, 0);
     expect(d.me.last.$1, 1);
-    final w = matchSeries(m, r, ChartRange.week, now: now);
+    final w = matchSeries(m, r, ChartRange.six, now: now);
     expect(w.dMe, closeTo(w.me.last.$2, 1e-9));
   });
 

@@ -97,8 +97,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         'Build your portfolio from ETFs and stocks. More asset classes come with higher leagues. Everything is simulated, no real money is ever involved.',
                       ),
                       app.tr(
-                        'Nach 30 Tagen gewinnt, wer mehr Rendite gemacht hat. Schlägst du auch den Welt-ETF, gibt es einen Bonus.',
-                        'After 30 days, the higher return wins. Beat the world ETF too for a bonus.',
+                        'Nach 24 Stunden gewinnt, wer mehr Rendite gemacht hat. Schlägst du auch den Welt-ETF, gibt es einen Bonus.',
+                        'After 24 hours, the higher return wins. Beat the world ETF too for a bonus.',
                       ),
                       app.tr('Bis zu 5 Matches laufen gleichzeitig. Handeln kannst du jederzeit.', 'Up to 5 matches run at once. You can trade any time.'),
                     ],
@@ -112,7 +112,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         'Siege bringen Liga-Punkte (LP), Niederlagen kosten welche, aber weniger.',
                         'Wins earn league points (LP); losses cost some, but less.',
                       ),
-                      app.tr('Jeden Monat startet eine neue Saison in Gruppen zu 30 Spielern.', 'Every month a new season starts in groups of 30 players.'),
+                      app.tr('Jeden Montag startet eine neue Saison in Gruppen zu 30 Spielern.', 'Every Monday a new season starts in groups of 30 players.'),
                       app.tr(
                         'Die Besten steigen auf: von Bronze bis Legendär. Höhere Ligen schalten neue Anlageklassen frei.',
                         'The best move up, from Bronze to Legendary. Higher leagues unlock new asset classes.',

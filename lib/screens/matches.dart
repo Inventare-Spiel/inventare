@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../logic/league.dart';
 
 import '../data/catalog.dart';
 import '../logic/match.dart';
@@ -89,7 +90,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
                     ),
                     ScreenTitle(
                       'Matches',
-                      over: '${app.tr('Saison', 'Season')} ${app.seasonId}',
+                      over: '${app.tr('Saison', 'Season')} ${currentSeason().label(app.lang)}',
                       trailing: IconButton.outlined(
                         tooltip: app.tr('Punkteregeln', 'Points rules'),
                         icon: const Icon(Icons.info_outline),
@@ -123,7 +124,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
                 ),
                 _leagueLine(context, app, c1, c2),
                 if (app.canStartMatch) _newMatch(context, app, c1, c2),
-                _section(context, app.tr('Deine Duelle', 'Your duels'), '${active.length} / $maxActiveMatches'),
+                _section(context, app.tr('Deine Duelle', 'Your duels'), app.tr('${active.length} laufen', '${active.length} running')),
                 if (active.isEmpty) AppCard(child: Label(app.tr('Noch keine Matches', 'No matches yet'))),
                 for (final m in active) _MatchCard(m: m, r: r[m.id]!, score: scores[m.id]!),
                 if (done.isNotEmpty) ...[
@@ -211,7 +212,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
 
   Widget _newMatch(BuildContext context, AppState app, Color c1, Color c2) {
     final p = context.pal;
-    final free = maxActiveMatches - app.activeMatches.length;
+    final free = (maxActiveMatches - app.matchesToday).clamp(0, maxActiveMatches);
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -225,12 +226,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
         children: [
           Text(app.tr('Neues Match', 'New match'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 24, letterSpacing: -.4)),
           const SizedBox(height: 4),
-          Label(
-            app.tr(
-              '$matchDays Tage · ${eur(matchCapital + app.perks.startCapitalBonus)} Start',
-              '$matchDays days · ${eur(matchCapital + app.perks.startCapitalBonus)} start',
-            ),
-          ),
+          Label(app.tr('1 Tag · ${eur(matchCapital + app.perks.startCapitalBonus)} Start', '1 day · ${eur(matchCapital + app.perks.startCapitalBonus)} start')),
           const SizedBox(height: 12),
           Label(app.tr('Erst den Gegner finden, dann dein Depot wählen.', 'Find your opponent first, then pick your portfolio.')),
           const SizedBox(height: 10),
@@ -252,13 +248,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          Label(
-            app.tr(
-              '$free ${free == 1 ? 'Platz' : 'Plätze'} frei · ${app.activeMatches.length}/$maxActiveMatches',
-              '$free ${free == 1 ? 'slot' : 'slots'} free · ${app.activeMatches.length}/$maxActiveMatches',
-            ),
-            align: TextAlign.center,
-          ),
+          Label(app.tr('heute noch $free von $maxActiveMatches Matches', '$free of $maxActiveMatches matches left today'), align: TextAlign.center),
         ],
       ),
     );
@@ -339,7 +329,7 @@ class _MatchCard extends StatelessWidget {
                         style: TextStyle(color: score.total >= 0 ? context.pal.up : context.pal.down, fontWeight: FontWeight.w600, fontSize: 13),
                       ),
                     ),
-                    Label('${m.daysLeft()} ${app.tr('Tage', 'days')} ›'),
+                    Label('${m.timeLeftLabel(app.lang)} ›'),
                   ],
                 ),
               ],
@@ -360,11 +350,11 @@ class PointsTable extends StatelessWidget {
     final p = context.pal;
     final cells = [
       (Icons.emoji_events_rounded, app.tr('Sieg', 'Win'), Lp.win, null),
-      (Icons.trending_up_rounded, app.tr('je 0,5 %-P. Vorsprung', 'per 0.5 pp lead'), Lp.winPerStep, 'max. ${lpText(Lp.winBonusMax)}'),
+      (Icons.trending_up_rounded, app.tr('je 0,1 %-P. Vorsprung', 'per 0.1 pp lead'), Lp.winPerStep, 'max. ${lpText(Lp.winBonusMax)}'),
       (Icons.public_rounded, app.tr('Welt-ETF geschlagen', 'Beat the world ETF'), Lp.beatBenchmark, null),
       (Icons.handshake_rounded, app.tr('Unentschieden', 'Draw'), Lp.draw, null),
       (Icons.heart_broken_rounded, app.tr('Niederlage', 'Loss'), Lp.loss, null),
-      (Icons.trending_down_rounded, app.tr('je 0,5 %-P. Rückstand', 'per 0.5 pp behind'), Lp.lossPerStep, 'max. ${lpText(Lp.lossMalusMax)}'),
+      (Icons.trending_down_rounded, app.tr('je 0,1 %-P. Rückstand', 'per 0.1 pp behind'), Lp.lossPerStep, 'max. ${lpText(Lp.lossMalusMax)}'),
     ];
     return AppCard(
       child: Column(

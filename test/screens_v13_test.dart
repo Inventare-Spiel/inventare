@@ -85,8 +85,8 @@ void main() {
     final app = await setup(tester);
     await tester.runAsync(() => app.settleMatches());
     expect(experienceBonusXp(50), 0);
-    expect(experienceBonusXp(150), 15);
-    expect(experienceBonusXp(400), 30);
+    expect(experienceBonusXp(150), 5);
+    expect(experienceBonusXp(400), 10);
     await tester.pumpWidget(
       AppScope(
         state: app,

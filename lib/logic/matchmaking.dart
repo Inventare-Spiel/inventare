@@ -21,8 +21,8 @@ class Player {
   const Player({required this.id, required this.name, required this.lp, required this.tier, this.isBot = false, this.strategy, this.matchesPlayed = 0});
 }
 
-/// Extra-XP gegen erfahrene Gegner: ab 100 Matches +15, ab 300 +30.
-int experienceBonusXp(int opponentMatches) => opponentMatches >= 300 ? 30 : (opponentMatches >= 100 ? 15 : 0);
+/// Extra-XP gegen erfahrene Gegner: ab 100 Matches +5, ab 300 +10.
+int experienceBonusXp(int opponentMatches) => opponentMatches >= 300 ? 10 : (opponentMatches >= 100 ? 5 : 0);
 
 /// Feste Bot-Strategien. Jede ist ein typischer Anleger-Stil.
 enum BotStrategy { world, tech, dividend, allWeather, crypto, gold, emerging, quality }
@@ -89,7 +89,7 @@ List<Holding> botPortfolio(BotStrategy s, AssetClass Function(String) classOf, S
   return [for (final e in out.entries) Holding(e.key, e.value)];
 }
 
-Player makeBot(Random r, Tier tier, int lpAround, {int spread = 600, Set<String> taken = const {}}) {
+Player makeBot(Random r, Tier tier, int lpAround, {int spread = 120, Set<String> taken = const {}}) {
   final free = botNames.where((n) => !taken.contains('bot_$n')).toList();
   final name = free.isEmpty ? '${botNames[r.nextInt(botNames.length)]} ${r.nextInt(90) + 10}' : free[r.nextInt(free.length)];
   return Player(
@@ -105,12 +105,12 @@ Player makeBot(Random r, Tier tier, int lpAround, {int spread = 600, Set<String>
 }
 
 /// Füllt eine Liga-Gruppe: erst die echten Spieler (höchstens [size]), dann Bots.
-List<Player> fillGroup(List<Player> humans, {required Tier tier, int size = 30, int seed = 0, int botLp = 2500}) {
+List<Player> fillGroup(List<Player> humans, {required Tier tier, int size = 30, int seed = 0, int botLp = 500}) {
   final r = Random(seed);
   final group = humans.where((p) => !p.isBot).take(size).toList();
   final taken = <String>{};
   while (group.length < size) {
-    final b = makeBot(r, tier, botLp, spread: 2200, taken: taken);
+    final b = makeBot(r, tier, botLp, spread: 450, taken: taken);
     taken.add(b.id);
     group.add(b);
   }
@@ -120,9 +120,9 @@ List<Player> fillGroup(List<Player> humans, {required Tier tier, int size = 30, 
 /// Sucht einen Gegner: zuerst ein echter Spieler aus derselben Liga mit möglichst
 /// ähnlichen LP (höchstens [maxGap] entfernt). Ist niemand frei, gibt es einen Bot
 /// mit ähnlicher Stärke.
-Player findOpponent(Player me, List<Player> queue, {int maxGap = 1500, int? seed}) {
+Player findOpponent(Player me, List<Player> queue, {int maxGap = 300, int? seed}) {
   final humans = queue.where((p) => !p.isBot && p.id != me.id && p.tier == me.tier && (p.lp - me.lp).abs() <= maxGap).toList()
     ..sort((a, b) => (a.lp - me.lp).abs().compareTo((b.lp - me.lp).abs()));
   if (humans.isNotEmpty) return humans.first;
-  return makeBot(Random(seed), me.tier, me.lp, spread: 400);
+  return makeBot(Random(seed), me.tier, me.lp, spread: 80);
 }

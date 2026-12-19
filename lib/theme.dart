@@ -78,6 +78,18 @@ class Pal extends ThemeExtension<Pal> {
   static Color swatch(Accent a) => Color(_acc[a]![0]);
   static Color swatch2(Accent a) => Color(_acc[a]![1]);
 
+  /// Kräftige Farben für Depot-Leisten und Testlabor-Kacheln (überall dieselbe Reihenfolge).
+  static const vivid = [
+    Color(0xFF2B8FE8),
+    Color(0xFFF08A3C),
+    Color(0xFF2FB67C),
+    Color(0xFFE0A526),
+    Color(0xFF8E6BF0),
+    Color(0xFF1FA8A0),
+    Color(0xFFE5566B),
+    Color(0xFFFF6FB5),
+  ];
+
   static const tickers = [
     Color(0xFFC9D4FF),
     Color(0xFFA5E3FF),

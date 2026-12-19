@@ -172,7 +172,6 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with TickerProvid
     final o = app.pendingOpponent!;
     final opp = opponentInfo(o, app);
     final me = PlayerInfo.me(app);
-    final oppMatches = o.matchesPlayed;
     return AnimatedBuilder(
       animation: _reveal,
       builder: (context, _) {
@@ -209,36 +208,7 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with TickerProvid
                 ),
               ],
             ),
-            const SizedBox(height: 22),
-            Opacity(
-              opacity: fade,
-              child: Label(
-                app.tr(
-                  '30 Tage · gleiche Startbedingungen · möge das bessere Depot gewinnen',
-                  '30 days · same starting conditions · may the better portfolio win',
-                ),
-                align: TextAlign.center,
-              ),
-            ),
-            const SizedBox(height: 14),
-            Opacity(
-              opacity: fade,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                decoration: BoxDecoration(
-                  color: p.card,
-                  borderRadius: BorderRadius.circular(99),
-                  border: Border.all(color: c1.withValues(alpha: .4)),
-                ),
-                child: Text(
-                  experienceBonusXp(oppMatches) > 0
-                      ? '${app.tr('Erfahrener Gegner', 'Experienced opponent')}: $oppMatches Matches · +${experienceBonusXp(oppMatches)} XP Bonus'
-                      : '$oppMatches ${app.tr('Matches gespielt', 'matches played')} · ${app.tr('ab 100 gibt es Extra-XP', 'extra XP from 100')}',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                ),
-              ),
-            ),
+            const SizedBox(height: 18),
             if (opp.isBot) ...[
               const SizedBox(height: 6),
               Opacity(

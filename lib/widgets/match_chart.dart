@@ -5,7 +5,7 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import 'common.dart';
 
-/// Renditediagramm im Match mit Tabs 1 Tag / 1 Woche / 1 Monat.
+/// Renditediagramm im Match mit Tabs 1 Std. / 6 Std. / ganzes Match.
 class MatchChart extends StatefulWidget {
   final MatchSeries Function(ChartRange) series;
   final Color oppColor;
@@ -16,7 +16,7 @@ class MatchChart extends StatefulWidget {
 }
 
 class _MatchChartState extends State<MatchChart> {
-  ChartRange _r = ChartRange.month;
+  ChartRange _r = ChartRange.match;
 
   @override
   Widget build(BuildContext context) {
@@ -46,9 +46,9 @@ class _MatchChartState extends State<MatchChart> {
             showSelectedIcon: false,
             style: const ButtonStyle(visualDensity: VisualDensity.compact, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
             segments: [
-              ButtonSegment(value: ChartRange.day, label: Text(app.tr('1 Tag', '1 day'))),
-              ButtonSegment(value: ChartRange.week, label: Text(app.tr('1 Woche', '1 week'))),
-              ButtonSegment(value: ChartRange.month, label: Text(app.tr('1 Monat', '1 month'))),
+              ButtonSegment(value: ChartRange.hour, label: Text(app.tr('1 Std.', '1 h'))),
+              ButtonSegment(value: ChartRange.six, label: Text(app.tr('6 Std.', '6 h'))),
+              ButtonSegment(value: ChartRange.match, label: Text(app.tr('Ganzes Match', 'Whole match'))),
             ],
             selected: {_r},
             onSelectionChanged: (v) => setState(() => _r = v.first),

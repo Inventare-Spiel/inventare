@@ -20,7 +20,7 @@ String lpText(int v) => '${v > 0 ? '+' : ''}${dec(v.toDouble(), 0)} LP';
 /// Hochrechnung bzw. Ergebnis eines Matches mit den aktuellen Gebäude-Boni.
 MatchScore projectScore(AppState app, Match m, (double, double, double) r) {
   final sid = app.seasonId;
-  final bailout = (app.bailoutsUsed[sid] ?? 0) < app.perks.bailoutsPerMonth && r.$1 < r.$2 - Lp.drawBand;
+  final bailout = (app.bailoutsUsed[sid] ?? 0) < app.perks.bailoutsPerSeason && r.$1 < r.$2 - Lp.drawBand;
   return scoreMatch(myReturn: r.$1, oppReturn: r.$2, benchReturn: r.$3, perks: app.perks, streakBefore: app.winStreak, bailout: bailout);
 }
 
@@ -106,11 +106,7 @@ class MatchScreen extends StatelessWidget {
                     const SizedBox(height: 10),
                     Progress(m.progress(), height: 5),
                     const SizedBox(height: 6),
-                    Label(
-                      m.settled
-                          ? app.tr('Beendet', 'Finished')
-                          : '${app.tr('noch', '')} ${m.daysLeft()} ${app.tr('von $matchDays Tagen', 'of $matchDays days left')}',
-                    ),
+                    Label(m.settled ? app.tr('Beendet', 'Finished') : app.tr('noch ${m.timeLeftLabel('de')}', '${m.timeLeftLabel('en')} left')),
                   ],
                 ),
               ),
@@ -246,8 +242,8 @@ class MatchScreen extends StatelessWidget {
     final p = context.pal;
     final lead = r.$1 >= r.$2;
     final rows = <(String, int)>[
-      if (lead) (app.tr('+0,5 %-P. Vorsprung', '+0.5 pp lead'), Lp.winPerStep),
-      if (!lead) (app.tr('0,5 %-P. aufholen', 'Catch up 0.5 pp'), -Lp.lossPerStep),
+      if (lead) (app.tr('+0,1 %-P. Vorsprung', '+0.1 pp lead'), Lp.winPerStep),
+      if (!lead) (app.tr('0,1 %-P. aufholen', 'Catch up 0.1 pp'), -Lp.lossPerStep),
       if (!lead) (app.tr('Sieg', 'Win'), Lp.win + (r.$1 > r.$3 ? Lp.beatBenchmark : 0) - sc.total),
       if (r.$1 <= r.$3) (app.tr('Welt-ETF schlagen', 'Beat the world ETF'), Lp.beatBenchmark),
     ];

@@ -109,7 +109,7 @@ extension TierInfo on Tier {
   int get relegate => const [0, 6, 6, 6, 6, 6, 8][index];
 
   /// Richtwert: LP des letzten Aufsteigers der Vorsaison (0 = kein Aufstieg möglich).
-  int get lpToPromote => const [1800, 2600, 3200, 3700, 4600, 5500, 0][index];
+  int get lpToPromote => const [600, 800, 1000, 1200, 1500, 1800, 0][index];
 
   /// Belohnung beim Erreichen der Liga (passt zu den Freischalt-Regeln in cosmetics.dart).
   String reward(String lang) => (lang == 'en'
@@ -136,7 +136,7 @@ extension TierInfo on Tier {
   int get xpBonus => const [0, 5, 10, 15, 20, 25, 30][index];
 
   /// Bausteine, die jeder in dieser Liga am Saisonende bekommt.
-  int get seasonEndBricks => const [10, 20, 35, 50, 75, 100, 150][index];
+  int get seasonEndBricks => const [3, 5, 9, 13, 19, 25, 38][index];
 }
 
 class Season {
@@ -144,6 +144,9 @@ class Season {
   final DateTime start;
   final DateTime end;
   const Season(this.id, this.start, this.end);
+
+  /// Kalenderwoche der Saison, z. B. „KW 51“ / „Week 51“.
+  String label(String lang) => '${lang == 'en' ? 'Week' : 'KW'} ${int.tryParse(id.split('W').last) ?? id}';
   int get daysLeft => end.difference(DateTime.now()).inDays.clamp(0, 999);
   double get progress {
     final total = end.difference(start).inHours;

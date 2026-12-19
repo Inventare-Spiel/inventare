@@ -73,7 +73,21 @@ class _EstateScreenState extends State<EstateScreen> {
       child: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 18),
         children: [
-          ScreenTitle(app.tr('Deine Insel', 'Your island'), trailing: Label('${app.tr('Inselwert', 'Island value')} ${perks.estateValue}')),
+          ScreenTitle(
+            app.tr('Deine Insel', 'Your island'),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Label('${app.tr('Inselwert', 'Island value')} ${perks.estateValue}'),
+                IconButton(
+                  key: const Key('earnInfo'),
+                  tooltip: app.tr('XP und Bausteine', 'XP and bricks'),
+                  icon: const Icon(Icons.info_outline),
+                  onPressed: () => showEarnInfo(context),
+                ),
+              ],
+            ),
+          ),
           Row(
             children: [
               Expanded(
@@ -220,34 +234,6 @@ class _EstateScreenState extends State<EstateScreen> {
                 ),
               ],
             ),
-          ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: _earn(
-                  context,
-                  const Color(0xFF7C86E8),
-                  '✦ ${app.tr('XP · Erfahrung', 'XP · Experience')}',
-                  app.tr('Prestige: Profilbilder, Rahmen, Titel', 'Prestige: avatars, frames, titles'),
-                  [
-                    (app.tr('Sieg', 'Win'), '+${MatchRewards.xpWin}'),
-                    (app.tr('Unentschieden', 'Draw'), '+${MatchRewards.xpDraw}'),
-                    (app.tr('Niederlage', 'Loss'), '+${MatchRewards.xpLoss}'),
-                    (app.tr('Welt-ETF geschlagen', 'Beat world ETF'), '+${MatchRewards.xpBench}'),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _earn(context, const Color(0xFFFF9F43), app.tr('Bausteine', 'Bricks'), app.tr('zum Bauen deiner Gebäude', 'to build your buildings'), [
-                  (app.tr('Sieg', 'Win'), '+${MatchRewards.bricksWin}'),
-                  (app.tr('Unentsch. / Niederl.', 'Draw / loss'), '+${MatchRewards.bricksDraw} / +${MatchRewards.bricksLoss}'),
-                  (app.tr('Welt-ETF geschlagen', 'Beat world ETF'), '+${MatchRewards.bricksBench}'),
-                  (app.tr('Aufstieg', 'Promotion'), '+${Bricks.promotion}'),
-                ]),
-              ),
-            ],
           ),
           const SizedBox(height: 24),
         ],
@@ -440,37 +426,73 @@ class _EstateScreenState extends State<EstateScreen> {
       ],
     ),
   );
+}
 
-  Widget _earn(BuildContext context, Color c, String title, String sub, List<(String, String)> rows) {
-    final p = context.pal;
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Color.lerp(c, p.line, 0.5)!),
-        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(c, p.card, 0.6)!, p.card]),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-          Text(sub, style: TextStyle(fontSize: 11.5, color: p.sub)),
-          for (final (a, b) in rows)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Row(
-                children: [
-                  Expanded(child: Text(a, style: const TextStyle(fontSize: 12))),
-                  Text(
-                    b,
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color.lerp(c, Colors.white, 0.35)),
-                  ),
-                ],
+/// Kurze Übersicht: was bringt ein Match an XP und Bausteinen (hinter dem i-Symbol der Insel).
+Future<void> showEarnInfo(BuildContext context) {
+  final app = context.app;
+  final p = context.pal;
+  const xpC = Color(0xFF9AA3FF), brC = Color(0xFFFFB066);
+  final rows = [
+    (app.tr('Sieg', 'Win'), MatchRewards.xpWin, MatchRewards.bricksWin),
+    (app.tr('Unentschieden', 'Draw'), MatchRewards.xpDraw, MatchRewards.bricksDraw),
+    (app.tr('Niederlage', 'Loss'), MatchRewards.xpLoss, MatchRewards.bricksLoss),
+    (app.tr('Welt-ETF geschlagen', 'Beat world ETF'), MatchRewards.xpBench, MatchRewards.bricksBench),
+    (app.tr('Liga-Aufstieg', 'Promotion'), Xp.promotion, Bricks.promotion),
+  ];
+  Widget cell(String t, Color c, {bool head = false}) => SizedBox(
+    width: 76,
+    child: Text(
+      t,
+      textAlign: TextAlign.right,
+      style: TextStyle(fontSize: head ? 12 : 15, fontWeight: FontWeight.w800, color: c),
+    ),
+  );
+  return showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: p.card,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(app.tr('Was ein Match bringt', 'What a match earns'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                const Expanded(child: SizedBox()),
+                cell('✦ XP', xpC, head: true),
+                cell(app.tr('Bausteine', 'Bricks'), brC, head: true),
+              ],
+            ),
+            for (final (label, x, b) in rows)
+              Container(
+                margin: const EdgeInsets.only(top: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(color: p.card2, borderRadius: BorderRadius.circular(12)),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+                    ),
+                    cell('+$x', xpC),
+                    cell('+$b', brC),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 12),
+            Label(
+              app.tr(
+                'XP bringt Ränge, Profilbilder und Rahmen. Bausteine baust du auf deiner Insel.',
+                'XP brings ranks, avatars and frames. Bricks build your island.',
               ),
             ),
-        ],
+          ],
+        ),
       ),
-    );
-  }
+    ),
+  );
 }

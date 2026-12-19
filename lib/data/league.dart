@@ -47,16 +47,16 @@ class DemoLeagueService implements LeagueService {
   Future<LeagueStatus> status(List<Holding> myHoldings, {int myLp = 0, List<int> myRecord = const [0, 0, 0]}) async {
     final season = currentSeason();
     final rnd = Random(season.id.hashCode);
-    // Saisonfortschritt: je weiter der Monat, desto mehr Matches sind beendet.
+    // Saisonfortschritt: je weiter die Woche, desto mehr Matches sind beendet.
     final f = season.progress.clamp(0.15, 1.0);
     final members = <GroupMember>[];
     // Noch keine echten Mitspieler: die Gruppe wird mit Bots auf 30 aufgefüllt.
     final group = fillGroup(const [], tier: Tier.platinum, size: 29, seed: season.id.hashCode);
     final unlocked = unlockedClasses(Tier.platinum);
     for (final bot in group) {
-      final games = (rnd.nextInt(9) * f).round();
+      final games = (rnd.nextInt(26) * f).round();
       final skill = rnd.nextDouble();
-      var w = 0, l = 0, d = 0, lp = 150 * rnd.nextInt(3);
+      var w = 0, l = 0, d = 0, lp = 15 * rnd.nextInt(3);
       for (var g = 0; g < games; g++) {
         final x = rnd.nextDouble();
         if (x < 0.06) {

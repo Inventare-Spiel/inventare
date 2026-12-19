@@ -3,35 +3,40 @@ import 'dart:math';
 import '../models.dart';
 import 'estate.dart';
 
-/// Matches: 1-gegen-1-Duelle über 30 Tage. Höchstens 5 gleichzeitig.
+/// Matches: 1-gegen-1-Duelle über einen Tag (24 Stunden). Höchstens 5 neue Matches pro Tag.
 /// Jeder Spieler hat pro Match ein eigenes Depot mit Startkapital zu aktuellen Kursen.
-const maxActiveMatches = 5;
-const matchDays = 30;
+const maxActiveMatches = 5; // Matches pro Kalendertag
+const matchHours = 24;
+
+/// Demo-Kurse liefern Monatsrenditen. Für einen Tag werden sie auf Tagesgröße skaliert
+/// (Schwankung wächst mit der Wurzel der Zeit, rund 21 Handelstage pro Monat).
+const dayReturnScale = 0.22;
 const matchCapital = 10000.0;
 const freeOrdersPerMatch = 3;
 
 /// Mindestanzahl beendeter Matches in einer Saison, um aufsteigen zu können.
-const minMatchesForPromotion = 3;
+const minMatchesForPromotion = 5;
 
 /// Liga-Punkte (LP) pro Match. Niederlagen kosten spürbar weniger, als Siege bringen.
+/// Ein Match dauert einen Tag, darum zählen schon kleine Abstände (0,1 Prozentpunkte).
 class Lp {
-  static const win = 500;
-  static const winPerStep = 100; // je 0,5 Prozentpunkte Vorsprung
-  static const winBonusMax = 500;
-  static const loss = -300;
-  static const lossPerStep = -50; // je 0,5 Prozentpunkte Rückstand
-  static const lossMalusMax = -300;
-  static const draw = 150;
-  static const beatBenchmark = 200;
-  static const step = 0.005; // 0,5 Prozentpunkte
-  static const drawBand = 0.001; // unter 0,1 Prozentpunkten Abstand
+  static const win = 100;
+  static const winPerStep = 20; // je 0,1 Prozentpunkte Vorsprung
+  static const winBonusMax = 100;
+  static const loss = -60;
+  static const lossPerStep = -10; // je 0,1 Prozentpunkte Rückstand
+  static const lossMalusMax = -60;
+  static const draw = 30;
+  static const beatBenchmark = 40;
+  static const step = 0.001; // 0,1 Prozentpunkte
+  static const drawBand = 0.0002; // unter 0,02 Prozentpunkten Abstand
   static const maxStreak = 5;
 }
 
 /// XP (Prestige) und Bausteine (Insel) pro Match.
 class MatchRewards {
-  static const xpWin = 60, xpDraw = 30, xpLoss = 20, xpBench = 20;
-  static const bricksWin = 8, bricksDraw = 4, bricksLoss = 2, bricksBench = 3;
+  static const xpWin = 20, xpDraw = 10, xpLoss = 6, xpBench = 6;
+  static const bricksWin = 3, bricksDraw = 2, bricksLoss = 1, bricksBench = 1;
 }
 
 enum MatchOutcome { win, draw, loss }
@@ -156,13 +161,27 @@ class Match {
     this.finalBench,
   });
 
-  DateTime get end => start.add(const Duration(days: matchDays));
+  DateTime get end => start.add(const Duration(hours: matchHours));
   bool get settled => settledLp != null;
-  int daysLeft([DateTime? now]) => max(0, end.difference(now ?? DateTime.now()).inHours ~/ 24 + 1).clamp(0, matchDays);
+
+  /// Restzeit, nie negativ.
+  Duration timeLeft([DateTime? now]) {
+    final d = end.difference(now ?? DateTime.now());
+    return d.isNegative ? Duration.zero : d;
+  }
+
+  /// Restzeit kurz: „5 Std. 20 Min.“ bzw. „5 h 20 min“.
+  String timeLeftLabel(String lang, [DateTime? now]) {
+    final d = timeLeft(now);
+    final h = d.inHours, m = d.inMinutes % 60;
+    if (lang == 'en') return h > 0 ? '$h h $m min' : '$m min';
+    return h > 0 ? '$h Std. $m Min.' : '$m Min.';
+  }
+
   bool isOver([DateTime? now]) => !(now ?? DateTime.now()).isBefore(end);
 
   /// Anteil der Laufzeit (0..1).
-  double progress([DateTime? now]) => ((now ?? DateTime.now()).difference(start).inMinutes / (matchDays * 24 * 60)).clamp(0.0, 1.0);
+  double progress([DateTime? now]) => ((now ?? DateTime.now()).difference(start).inMinutes / (matchHours * 60)).clamp(0.0, 1.0);
 
   Match copyWith({List<Holding>? mine, int? freeOrdersLeft, double? feesPaid, int? settledLp, double? finalMine, double? finalTheirs, double? finalBench}) =>
       Match(

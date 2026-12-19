@@ -1,8 +1,8 @@
-/// Saison-Pass: 20 Stufen pro Monatssaison, kostenlos für alle, nichts zu kaufen.
+/// Saison-Pass: 20 Stufen pro Wochensaison, kostenlos für alle, nichts zu kaufen.
 /// Stufen gibt es mit der XP, die du in der Saison sammelst.
 /// Profilbilder und Rahmen aus dem Pass bleiben für immer freigeschaltet.
 const passTiers = 20;
-const passXpPerTier = 100;
+const passXpPerTier = 30;
 
 enum PassKind { bricks, portrait, frame }
 

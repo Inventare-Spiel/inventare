@@ -141,7 +141,7 @@ class _LeagueCard extends StatelessWidget {
                       style: const TextStyle(fontSize: 11.5, color: Color(0xB3F5F7FB)),
                     ),
                     Text(
-                      '${dec((t.lpToPromote > 0 ? t.lpToPromote : 4500).toDouble(), 0)} LP',
+                      '${dec((t.lpToPromote > 0 ? t.lpToPromote : 1500).toDouble(), 0)} LP',
                       style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
                     ),
                   ],

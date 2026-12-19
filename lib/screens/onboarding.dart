@@ -57,7 +57,7 @@ class OnboardingScreen extends StatelessWidget {
               point(
                 Icons.emoji_events_outlined,
                 app.tr('In Ligen aufsteigen', 'Climb the leagues'),
-                app.tr('Monatliche Saisons von Bronze bis Legendär.', 'Monthly seasons from Bronze to Legendary.'),
+                app.tr('Wöchentliche Saisons von Bronze bis Legendär.', 'Weekly seasons from Bronze to Legendary.'),
               ),
               point(
                 Icons.cottage_outlined,

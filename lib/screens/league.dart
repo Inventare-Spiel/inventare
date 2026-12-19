@@ -358,13 +358,8 @@ class HowMatchesDialog extends StatelessWidget {
             const PointsTable(),
             sec(app.tr('Ablauf', 'Flow')),
             table([
-              (
-                Icons.sports_kabaddi_rounded,
-                app.tr('Gleichzeitig', 'At once'),
-                app.tr('bis zu $maxActiveMatches Matches', 'up to $maxActiveMatches matches'),
-                null,
-              ),
-              (Icons.calendar_month_rounded, app.tr('Dauer', 'Length'), app.tr('$matchDays Tage', '$matchDays days'), null),
+              (Icons.sports_kabaddi_rounded, app.tr('Pro Tag', 'Per day'), app.tr('bis zu $maxActiveMatches Matches', 'up to $maxActiveMatches matches'), null),
+              (Icons.calendar_month_rounded, app.tr('Dauer', 'Length'), app.tr('1 Tag (24 Std.)', '1 day (24 h)'), null),
               (
                 Icons.euro_rounded,
                 app.tr('Startkapital', 'Capital'),
@@ -380,7 +375,7 @@ class HowMatchesDialog extends StatelessWidget {
               (
                 Icons.military_tech_rounded,
                 app.tr('Saison', 'Season'),
-                app.tr('alle LP des Monats zählen in deiner 30er-Gruppe', 'all LP of the month count in your group of 30'),
+                app.tr('eine Woche (Mo bis So), alle LP zählen in deiner 30er-Gruppe', 'one week (Mon to Sun), all LP count in your group of 30'),
                 null,
               ),
               (

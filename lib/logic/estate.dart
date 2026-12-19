@@ -15,27 +15,15 @@ class Building {
 const maxBuildingLevel = 3;
 
 const buildings = [
-  Building(
-    'hq',
-    'Fondshaus',
-    'Fund house',
-    'Saison-Startbonus: +75 LP je Stufe zu jedem Saisonstart, dazu +2 Werte pro Depot',
-    'Season head start: +75 LP per level at every season start, plus +2 assets per portfolio',
-    30,
-    0,
-    1,
-    3,
-    0xFFC9D4FF,
-    0xFF5B64C9,
-    3,
-  ),
+  // Sortiert nach Freischalt-Level: früh = günstig und klein, spät = teuer und stark.
+  Building('acad', 'Akademie', 'Academy', '+25 % XP auf Lektionen je Stufe', '+25 % XP on lessons per level', 10, 2, 0, 2, 0xFFF3E3C3, 0xFFA27B45, 1),
   Building(
     'trade',
     'Handelssaal',
     'Trading floor',
     'Ordergebühren −20 % je Stufe und +1 Gratis-Order pro Match',
     'Order fees −20 % per level and +1 free order per match',
-    20,
+    15,
     1,
     2,
     2,
@@ -47,9 +35,9 @@ const buildings = [
     'bull',
     'Bullen-Platz',
     'Bull plaza',
-    'Siegesserie: +20 LP je Sieg in Folge je Stufe (bis 5er-Serie)',
-    'Win streak: +20 LP per consecutive win per level (up to 5)',
-    10,
+    'Siegesserie: +4 LP je Sieg in Folge je Stufe (bis 5er-Serie)',
+    'Win streak: +4 LP per consecutive win per level (up to 5)',
+    20,
     1,
     3,
     0,
@@ -57,21 +45,6 @@ const buildings = [
     0xFF8A5A2B,
     1,
   ),
-  Building(
-    'vault',
-    'Tresorbank',
-    'Vault bank',
-    'Verlustabsicherung: −10 % Minuspunkte je Stufe',
-    'Loss protection: −10 % minus points per level',
-    20,
-    1,
-    1,
-    1,
-    0xFFFFE08A,
-    0xFFC08A1E,
-    1,
-  ),
-  Building('acad', 'Akademie', 'Academy', '+25 % XP auf Lektionen je Stufe', '+25 % XP on lessons per level', 15, 2, 0, 2, 0xFFF3E3C3, 0xFFA27B45, 1),
   Building(
     'tower',
     'Bankturm',
@@ -84,22 +57,7 @@ const buildings = [
     5,
     0xFFA5E3FF,
     0xFF2F86C9,
-    6,
-  ),
-  Building('port', 'Welthafen', 'World port', 'Auslands-Märkte eine Liga früher', 'Foreign markets one league earlier', 30, 2, 3, 1, 0xFFBFE6FF, 0xFF3F7CFF, 8),
-  Building(
-    'cb',
-    'Zentralbank',
-    'Central bank',
-    'Rettungsschirm: 1 Niederlage pro Monat ohne Minuspunkte, auf Stufe 3 zwei, dazu Krisen-Tests',
-    'Bailout: 1 loss per month costs no points, 2 at level 3, plus crisis tests',
-    35,
     4,
-    1,
-    2,
-    0xFFE5E7EB,
-    0xFF6B7280,
-    12,
   ),
   Building(
     'corp',
@@ -116,32 +74,75 @@ const buildings = [
     5,
   ),
   Building(
-    'parl',
-    'Parlament',
-    'Parliament',
-    'Fördermittel: +1 Baustein je Stufe nach jedem Match',
-    'Subsidies: +1 brick per level after every match',
-    40,
-    4,
+    'hq',
+    'Fondshaus',
+    'Fund house',
+    'Saison-Startbonus: +15 LP je Stufe zu jedem Saisonstart, dazu +2 Werte pro Depot',
+    'Season head start: +15 LP per level at every season start, plus +2 assets per portfolio',
+    30,
     0,
-    2,
-    0xFFF5F1E8,
-    0xFFA39674,
-    10,
+    1,
+    3,
+    0xFFC9D4FF,
+    0xFF5B64C9,
+    6,
   ),
+  Building('port', 'Welthafen', 'World port', 'Auslands-Märkte eine Liga früher', 'Foreign markets one league earlier', 35, 2, 3, 1, 0xFFBFE6FF, 0xFF3F7CFF, 8),
   Building(
     'bourse',
     'Börse',
     'Stock exchange',
     'Überrendite-Bonus: +5 % auf alle Siegpunkte je Stufe, dazu goldener Profilrahmen',
     'Outperformance bonus: +5 % on all win points per level, plus golden profile frame',
-    50,
+    40,
     2,
     1,
     3,
     0xFFF8FAFC,
     0xFF94A3B8,
-    15,
+    10,
+  ),
+  Building(
+    'parl',
+    'Parlament',
+    'Parliament',
+    'Fördermittel: +1 Baustein je Stufe nach jedem Match',
+    'Subsidies: +1 brick per level after every match',
+    45,
+    4,
+    0,
+    2,
+    0xFFF5F1E8,
+    0xFFA39674,
+    12,
+  ),
+  Building(
+    'vault',
+    'Tresorbank',
+    'Vault bank',
+    'Verlustabsicherung: −10 % Minuspunkte je Stufe',
+    'Loss protection: −10 % minus points per level',
+    55,
+    1,
+    1,
+    1,
+    0xFFFFE08A,
+    0xFFC08A1E,
+    14,
+  ),
+  Building(
+    'cb',
+    'Zentralbank',
+    'Central bank',
+    'Rettungsschirm: 1 Niederlage pro Saison ohne Minuspunkte, auf Stufe 3 zwei, dazu Krisen-Tests',
+    'Bailout: 1 loss per season costs no points, 2 at level 3, plus crisis tests',
+    65,
+    4,
+    1,
+    2,
+    0xFFE5E7EB,
+    0xFF6B7280,
+    16,
   ),
 ];
 
@@ -180,11 +181,11 @@ class Perks {
   double get terDiscount => 0.0002 * _l('hq');
 
   // ---- Einfluss auf die Liga-Punkte ----
-  int get seasonStartBonus => 75 * _l('hq');
+  int get seasonStartBonus => 15 * _l('hq');
   double get lossProtection => 0.10 * _l('vault');
   double get winBonus => 0.05 * _l('bourse');
-  int get streakBonus => 20 * _l('bull');
-  int get bailoutsPerMonth => _l('cb') >= 3 ? 2 : (_l('cb') > 0 ? 1 : 0);
+  int get streakBonus => 4 * _l('bull');
+  int get bailoutsPerSeason => _l('cb') >= 3 ? 2 : (_l('cb') > 0 ? 1 : 0);
 
   /// Zusätzliches Startkapital in EUR für jedes neue Match.
   double get startCapitalBonus => 150.0 * _l('corp');
@@ -221,9 +222,9 @@ String buildingEffect(String id, int lv, String lang) {
   if (lv <= 0) return de ? 'noch nicht gebaut' : 'not built yet';
   String pl(String one, String many) => lv == 1 ? one : many;
   return switch (id) {
-    'hq' => de ? '+${75 * lv} LP zum Saisonstart · +${2 * lv} Werte pro Depot' : '+${75 * lv} LP at season start · +${2 * lv} assets per portfolio',
+    'hq' => de ? '+${15 * lv} LP zum Saisonstart · +${2 * lv} Werte pro Depot' : '+${15 * lv} LP at season start · +${2 * lv} assets per portfolio',
     'trade' => de ? '−${20 * lv} % Ordergebühr · +$lv Gratis-Order pro Match' : '−${20 * lv} % order fee · +$lv free order per match',
-    'bull' => de ? '+${20 * lv} LP je Sieg in Folge (bis 5er-Serie)' : '+${20 * lv} LP per win in a row (up to 5)',
+    'bull' => de ? '+${4 * lv} LP je Sieg in Folge (bis 5er-Serie)' : '+${4 * lv} LP per win in a row (up to 5)',
     'vault' => de ? '−${10 * lv} % Minuspunkte bei Niederlagen' : '−${10 * lv} % minus points on losses',
     'acad' => de ? '+${25 * lv} % XP auf Lektionen' : '+${25 * lv} % XP on lessons',
     'tower' =>
@@ -233,8 +234,8 @@ String buildingEffect(String id, int lv, String lang) {
     'port' => de ? 'Auslandsmärkte $lv ${pl('Liga', 'Ligen')} früher' : 'Foreign markets $lv ${pl('league', 'leagues')} earlier',
     'cb' =>
       de
-          ? (lv >= 3 ? '2 Niederlagen pro Monat ohne Minuspunkte' : '1 Niederlage pro Monat ohne Minuspunkte')
-          : (lv >= 3 ? '2 losses per month without minus points' : '1 loss per month without minus points'),
+          ? (lv >= 3 ? '2 Niederlagen pro Saison ohne Minuspunkte' : '1 Niederlage pro Saison ohne Minuspunkte')
+          : (lv >= 3 ? '2 losses per season without minus points' : '1 loss per season without minus points'),
     'bourse' => de ? '+${5 * lv} % auf alle Siegpunkte' : '+${5 * lv} % on all win points',
     'corp' => de ? '+${150 * lv} € Startkapital pro Match' : '+€${150 * lv} starting capital per match',
     'parl' => de ? '+$lv ${pl('Baustein', 'Bausteine')} nach jedem Match' : '+$lv ${pl('brick', 'bricks')} after every match',

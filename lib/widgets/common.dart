@@ -40,10 +40,16 @@ class Ticker extends StatelessWidget {
     width: size,
     height: size,
     alignment: Alignment.center,
-    decoration: BoxDecoration(color: Pal.tickers[index % Pal.tickers.length], borderRadius: BorderRadius.circular(size * 0.3)),
+    // gleiche kräftige Farbe wie in der Aufteilungs-Leiste
+    decoration: BoxDecoration(color: Pal.vivid[index % Pal.vivid.length], borderRadius: BorderRadius.circular(size * 0.3)),
     child: Text(
       symbol.length > 4 ? symbol.substring(0, 4) : symbol,
-      style: TextStyle(fontSize: size * 0.29, fontWeight: FontWeight.w800, color: const Color(0xFF0D1117)),
+      style: TextStyle(
+        fontSize: size * 0.29,
+        fontWeight: FontWeight.w800,
+        color: Colors.white,
+        shadows: const [Shadow(color: Color(0x66000000), blurRadius: 2, offset: Offset(0, 1))],
+      ),
     ),
   );
 }
@@ -118,26 +124,41 @@ class Kpi extends StatelessWidget {
 
 class AllocationBar extends StatelessWidget {
   final List<Holding> holdings;
-  const AllocationBar(this.holdings, {super.key});
+  final double height;
+  const AllocationBar(this.holdings, {super.key, this.height = 12});
   @override
   Widget build(BuildContext context) {
     final total = holdings.fold<double>(0, (a, h) => a + h.weight);
+    final parts = [
+      for (var i = 0; i < holdings.length; i++)
+        if (holdings[i].weight > 0) (holdings[i].weight / (total == 0 ? 1 : total), Pal.vivid[i % Pal.vivid.length]),
+    ];
     return ClipRRect(
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(height / 2),
       child: SizedBox(
-        height: 10,
+        height: height,
         child: Row(
           children: [
-            for (var i = 0; i < holdings.length; i++)
-              if (holdings[i].weight > 0)
-                Expanded(
-                  flex: (holdings[i].weight / (total == 0 ? 1 : total) * 1000).round(),
-                  child: Container(color: Pal.tickers[i % Pal.tickers.length]),
+            for (final (k, (w, c)) in parts.indexed)
+              Expanded(
+                flex: (w * (total < 1 ? total : 1) * 1000).round().clamp(1, 1000),
+                child: Container(
+                  margin: EdgeInsets.only(left: k == 0 ? 0 : 1.5),
+                  // leichter Glanz oben, damit die Farben kräftig und nicht matt wirken
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color.lerp(c, Colors.white, .28)!, c, Color.lerp(c, Colors.black, .12)!],
+                      stops: const [0, .45, 1],
+                    ),
+                  ),
                 ),
+              ),
             if (total < 1)
               Expanded(
                 flex: ((1 - total) * 1000).round(),
-                child: Container(color: context.pal.line2),
+                child: Container(margin: const EdgeInsets.only(left: 1.5), color: context.pal.line2),
               ),
           ],
         ),

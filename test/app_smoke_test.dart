@@ -53,14 +53,14 @@ void main() {
     );
     await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 300)));
     await tester.pump();
-    expect(find.text('1 Monat'), findsOneWidget);
+    expect(find.text('Ganzes Match'), findsOneWidget);
     expect(find.text('Handeln'), findsOneWidget, reason: 'Handeln steht oben beim Diagramm');
-    await tester.tap(find.text('1 Tag'));
+    await tester.tap(find.text('1 Std.'));
     await tester.pump();
     expect(find.text('jetzt'), findsOneWidget);
-    await tester.tap(find.text('1 Woche'));
+    await tester.tap(find.text('6 Std.'));
     await tester.pump();
-    expect(find.text('−7 Tage'), findsOneWidget);
+    expect(find.text('−6 Std.'), findsOneWidget);
     final list = find.byType(Scrollable).first;
     await tester.scrollUntilVisible(find.text('Punkte-Hochrechnung'), 300, scrollable: list);
     await tester.scrollUntilVisible(find.text('Gesamt'), 300, scrollable: list);
@@ -131,6 +131,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Deine Gebäude'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Börse'), 300, scrollable: find.byType(Scrollable).first);
-    expect(find.textContaining('Frei ab Level 15'), findsOneWidget);
+    expect(find.textContaining('Frei ab Level 10'), findsOneWidget);
   });
 }

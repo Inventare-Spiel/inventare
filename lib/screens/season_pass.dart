@@ -5,15 +5,11 @@ import '../logic/cosmetics.dart';
 import '../logic/season_pass.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import '../logic/league.dart';
 import '../widgets/coin.dart';
 import '../widgets/common.dart';
 
-String _month(AppState app) {
-  final m = DateTime.now().month;
-  const de = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
-  const en = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  return app.tr(de[m - 1], en[m - 1]);
-}
+String _month(AppState app) => currentSeason().label(app.lang);
 
 String passRewardName(AppState app, PassReward r) => switch (r.kind) {
   PassKind.bricks => '${r.bricks} ${app.tr('Bausteine', 'bricks')}',

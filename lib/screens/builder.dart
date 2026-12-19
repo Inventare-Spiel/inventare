@@ -15,16 +15,7 @@ import 'trade_sheet.dart';
 
 /// Index-Baukasten: Werte wählen, Gewichte schieben, Startkapital, Rebalancing.
 /// Ruhige, klare Farben fürs Testlabor (Blau, Orange, Grün, Gelb, Violett, Türkis), in hell und dunkel lesbar.
-const labColors = [
-  Color(0xFF2B8FE8),
-  Color(0xFFF08A3C),
-  Color(0xFF2FB67C),
-  Color(0xFFE0A526),
-  Color(0xFF8E6BF0),
-  Color(0xFF1FA8A0),
-  Color(0xFFE5566B),
-  Color(0xFF6B7A90),
-];
+const labColors = Pal.vivid;
 
 class BuilderScreen extends StatefulWidget {
   /// Nach der Gegnersuche: Depot wählen und anpassen, dann startet das Match.
@@ -221,16 +212,6 @@ class _BuilderScreenState extends State<BuilderScreen> {
             over: widget.forMatch && app.pendingOpponent != null ? '${app.tr('Match gegen', 'Match vs')} ${app.pendingOpponent!.name}' : null,
             trailing: Label('${_idx.holdings.length} / $_maxAssets ${app.tr('Werte', 'assets')}'),
           ),
-          if (widget.forMatch)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Label(
-                app.tr(
-                  'Wähle eines deiner Depots oder pass es an. Dann geht es los: 30 Tage, 10.000 € Spielgeld.',
-                  'Pick one of your portfolios or adjust it. Then it starts: 30 days, €10,000 in play money.',
-                ),
-              ),
-            ),
           _saved(context),
           TextFormField(
             key: ValueKey('name-${_idx.id}'),
@@ -343,34 +324,36 @@ class _BuilderScreenState extends State<BuilderScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          AppCard(
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    Expanded(child: Label('Rebalancing')),
-                    DropdownButton<Rebalancing>(
-                      value: _idx.rebalancing,
-                      underline: const SizedBox(),
-                      items: [
-                        DropdownMenuItem(value: Rebalancing.none, child: Text(app.tr('nie', 'never'))),
-                        DropdownMenuItem(value: Rebalancing.quarterly, child: Text(app.tr('vierteljährlich', 'quarterly'))),
-                        DropdownMenuItem(value: Rebalancing.yearly, child: Text(app.tr('jährlich', 'yearly'))),
-                      ],
-                      onChanged: (v) => setState(() => _idx = _idx.copyWith(rebalancing: v)),
-                    ),
-                  ],
-                ),
-              ],
+          // Rebalancing zählt nur für Backtests, nicht im 1-Tag-Match
+          if (!widget.forMatch) ...[
+            const SizedBox(height: 6),
+            AppCard(
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: Label('Rebalancing')),
+                      DropdownButton<Rebalancing>(
+                        value: _idx.rebalancing,
+                        underline: const SizedBox(),
+                        items: [
+                          DropdownMenuItem(value: Rebalancing.none, child: Text(app.tr('nie', 'never'))),
+                          DropdownMenuItem(value: Rebalancing.quarterly, child: Text(app.tr('vierteljährlich', 'quarterly'))),
+                          DropdownMenuItem(value: Rebalancing.yearly, child: Text(app.tr('jährlich', 'yearly'))),
+                        ],
+                        onChanged: (v) => setState(() => _idx = _idx.copyWith(rebalancing: v)),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
+          ],
           const SizedBox(height: 8),
-          FilledButton.icon(
+          FilledButton(
             key: const Key('builderToMatch'),
             onPressed: ok ? _toMatch : null,
-            icon: const Icon(Icons.sports_kabaddi),
-            label: Text(widget.forMatch ? app.tr('Match starten', 'Start match') : app.tr('Im Match nutzen', 'Use in a match')),
+            child: Text(widget.forMatch ? app.tr('Match starten', 'Start match') : app.tr('Im Match nutzen', 'Use in a match')),
           ),
           const SizedBox(height: 8),
           Row(

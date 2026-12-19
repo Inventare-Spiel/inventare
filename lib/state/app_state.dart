@@ -169,7 +169,7 @@ class AppState extends ChangeNotifier {
     await _rollSeason();
   }
 
-  /// Neuer Monat, neue Saison: Wer in der alten Saison mindestens 3 Matches beendet und den
+  /// Neue Woche, neue Saison: Wer in der alten Saison genug Matches beendet und den
   /// Aufstiegs-Richtwert erreicht hat (und die Insel-Pflicht erfüllt), steigt auf.
   /// Solange der Server die Gruppen nicht abrechnet, entscheidet der Richtwert der Liga.
   Future<void> _rollSeason() async {
@@ -177,13 +177,14 @@ class AppState extends ChangeNotifier {
     final now = seasonId;
     if (seen == now) return;
     await _prefs!.setString('seasonSeen', now);
-    if (seen == null) return;
+    // Umstellung von Monats- auf Wochensaisons: die alte Monatssaison nicht mehr abrechnen.
+    if (seen == null || !seen.contains('-W')) return;
     final rec = seasonRecord[seen] ?? const [0, 0, 0];
     final finished = rec.fold(0, (a, b) => a + b);
     final lp = perks.seasonStartBonus + (seasonLp[seen] ?? 0);
     bricks += tier.seasonEndBricks;
     await _prefs!.setInt('bricks', bricks);
-    if (finished >= 3 && tier.lpToPromote > 0 && lp >= tier.lpToPromote && canPromoteFrom(tier, estate)) {
+    if (finished >= minMatchesForPromotion && tier.lpToPromote > 0 && lp >= tier.lpToPromote && canPromoteFrom(tier, estate)) {
       await setTier(Tier.values[tier.index + 1]);
     }
   }
@@ -501,7 +502,18 @@ class AppState extends ChangeNotifier {
 
   String get seasonId => currentSeason().id;
   List<Match> get activeMatches => matches.where((m) => !m.settled).toList();
-  bool get canStartMatch => activeMatches.length < maxActiveMatches;
+
+  /// Heute begonnene Matches (Kalendertag). Höchstens [maxActiveMatches] pro Tag.
+  int get matchesToday {
+    final n = DateTime.now();
+    return matches.where((m) => m.start.year == n.year && m.start.month == n.month && m.start.day == n.day).length;
+  }
+
+  bool get canStartMatch => matchesToday < maxActiveMatches;
+  String get _dailyLimitText => tr(
+    'Du hast heute schon $maxActiveMatches Matches gestartet. Morgen geht es weiter.',
+    'You already started $maxActiveMatches matches today. More tomorrow.',
+  );
 
   /// Liga-Punkte der laufenden Saison inkl. Fondshaus-Startbonus.
   int get myLp => perks.seasonStartBonus + (seasonLp[seasonId] ?? 0);
@@ -518,7 +530,7 @@ class AppState extends ChangeNotifier {
     final r = Random(7);
     final mine = current.holdings;
     return [
-      for (final (i, ago) in [(0, 18), (1, 11), (2, 25), (3, 31)])
+      for (final (i, ago) in [(0, 18), (1, 11), (2, 5), (3, 31)]) // Stunden
         (() {
           final bot = makeBot(r, tier, 2500);
           return Match(
@@ -526,7 +538,7 @@ class AppState extends ChangeNotifier {
             opponent: bot.name,
             opponentIsBot: true,
             opponentMatches: bot.matchesPlayed,
-            start: now.subtract(Duration(days: ago)),
+            start: now.subtract(Duration(hours: ago)),
             mine: mine,
             theirs: _botPortfolio(bot),
           );
@@ -535,7 +547,7 @@ class AppState extends ChangeNotifier {
   }
 
   /// Renditen (ich, Gegner, Welt-ETF) eines Matches zum aktuellen Stand.
-  /// Demo: Monatsrendite eines historischen Monats, anteilig zur Laufzeit.
+  /// Demo: Rendite eines historischen Monats, auf einen Tag skaliert, anteilig zur Laufzeit.
   Future<double Function(String)> _monthReturn(Match m) async {
     final syms = {...m.mine.map((h) => h.symbol), ...m.theirs.map((h) => h.symbol), benchmarkSymbol};
     final px = await prices.monthly(syms, 24);
@@ -544,7 +556,7 @@ class AppState extends ChangeNotifier {
     return (String s) {
       final l = px[s]!;
       final o = l.length - len;
-      return l[o + k].close / l[o + k - 1].close - 1;
+      return (l[o + k].close / l[o + k - 1].close - 1) * dayReturnScale;
     };
   }
 
@@ -583,7 +595,7 @@ class AppState extends ChangeNotifier {
 
   /// Gegnersuche: teilt einen Gegner zu, das Match beginnt erst nach der Depot-Wahl.
   Future<String?> findMatchOpponent() async {
-    if (!canStartMatch) return tr('Du spielst schon $maxActiveMatches Matches.', 'You already play $maxActiveMatches matches.');
+    if (!canStartMatch) return _dailyLimitText;
     // Echte Spieler zuerst. Solange der Server fehlt, ist die Warteschlange leer,
     // also gibt es einen Bot mit ähnlicher Stärke.
     pendingOpponent = findOpponent(_meAsPlayer, const []);
@@ -591,7 +603,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<String?> startMatch(List<Holding> holdings) async {
-    if (!canStartMatch) return tr('Du spielst schon $maxActiveMatches Matches.', 'You already play $maxActiveMatches matches.');
+    if (!canStartMatch) return _dailyLimitText;
     final opp = pendingOpponent ?? findOpponent(_meAsPlayer, const []);
     pendingOpponent = null;
     final m = Match(
@@ -664,7 +676,7 @@ class AppState extends ChangeNotifier {
       if (m.settled || !m.isOver()) continue;
       final (me, opp, bench) = await matchReturns(m);
       final sid = currentSeason(m.end).id;
-      final bailout = (bailoutsUsed[sid] ?? 0) < perks.bailoutsPerMonth && me < opp - Lp.drawBand;
+      final bailout = (bailoutsUsed[sid] ?? 0) < perks.bailoutsPerSeason && me < opp - Lp.drawBand;
       final sc = scoreMatch(myReturn: me, oppReturn: opp, benchReturn: bench, perks: perks, streakBefore: winStreak, bailout: bailout);
       if (bailout) bailoutsUsed[sid] = (bailoutsUsed[sid] ?? 0) + 1;
       seasonLp[sid] = (seasonLp[sid] ?? 0) + sc.total;

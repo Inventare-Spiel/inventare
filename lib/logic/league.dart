@@ -30,12 +30,14 @@ Tier nextTier(Tier t, Outcome o) => switch (o) {
   Outcome.stayed => t,
 };
 
-/// Aktuelle Monatssaison.
+/// Aktuelle Wochensaison: Montag 0 Uhr bis nächsten Montag 0 Uhr. ID nach ISO-Kalenderwoche, z. B. 2026-W51.
 Season currentSeason([DateTime? now]) {
   final n = now ?? DateTime.now();
-  final s = DateTime(n.year, n.month, 1);
-  final e = DateTime(n.year, n.month + 1, 1);
-  return Season('${n.year}-${n.month.toString().padLeft(2, '0')}', s, e);
+  final s = DateTime(n.year, n.month, n.day - (n.weekday - 1));
+  final e = DateTime(s.year, s.month, s.day + 7);
+  final thu = DateTime(s.year, s.month, s.day + 3);
+  final week = thu.difference(DateTime(thu.year, 1, 1)).inDays ~/ 7 + 1;
+  return Season('${thu.year}-W${week.toString().padLeft(2, '0')}', s, e);
 }
 
 const groupSize = 30;
