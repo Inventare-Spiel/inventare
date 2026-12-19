@@ -23,7 +23,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   bool _busy = false;
   String? _accountMsg;
 
-  int get _count => hasBackend ? 5 : 4;
+  bool get _accountStep => hasBackend && !isPortal;
+  int get _count => _accountStep ? 5 : 4;
 
   bool get _nameOk => _name.text.trim().length >= 2;
 
@@ -81,7 +82,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 onPageChanged: (i) => setState(() => _page = i),
                 children: [
                   _profilePage(context),
-                  if (hasBackend) _accountPage(context),
+                  if (_accountStep) _accountPage(context),
                   _explain(
                     context,
                     icon: Icons.sports_mma_outlined,
@@ -228,7 +229,17 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
           app.tr('Weitere Profilbilder und Rahmen schaltest du im Spiel frei.', 'You unlock more avatars and frames as you play.'),
           style: TextStyle(color: p.sub, fontSize: 12),
         ),
-        if (hasBackend) ...[
+        if (isPortal) ...[
+          const SizedBox(height: 16),
+          Text(
+            app.tr(
+              'Inventare ist eine Simulation zum Lernen und Spielen. Es wird kein echtes Geld angelegt, und nichts im Spiel ist eine Anlageberatung.',
+              'Inventare is a simulation for learning and fun. No real money is invested, and nothing in the game is investment advice.',
+            ),
+            style: TextStyle(color: p.sub, fontSize: 11),
+          ),
+        ],
+        if (_accountStep) ...[
           const SizedBox(height: 20),
           Center(
             child: TextButton(

@@ -38,6 +38,11 @@ bool get hasBackend => supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
 /// über den Server, Liga und Kurse simuliert.
 const serverLeague = bool.fromEnvironment('SERVER_LEAGUE');
 
+/// Version für Spieleportale (z. B. --dart-define=PORTAL=crazygames): schneller Einstieg,
+/// keine eigene Anmeldung (Portale haben eigene Konten), Hinweis statt Hinweis-Seite.
+const portal = String.fromEnvironment('PORTAL');
+bool get isPortal => portal.isNotEmpty;
+
 /// Echte Profile von Freunden, nach Spielername. player_card.dart liest sie für friendInfo().
 final Map<String, CloudProfile> cloudProfiles = {};
 
@@ -147,7 +152,7 @@ class AppState extends ChangeNotifier {
     final raw = _prefs!.getString('indices');
     indices = raw == null ? [_starter] : (jsonDecode(raw) as List).map((e) => UserIndex.fromJson(Map<String, dynamic>.from(e as Map))).toList();
     if (indices.isEmpty) indices = [_starter];
-    disclaimerAccepted = _prefs!.getBool('disclaimer') ?? false;
+    disclaimerAccepted = _prefs!.getBool('disclaimer') ?? isPortal;
     introDone = _prefs!.getBool('introDone') ?? _prefs!.containsKey('name');
     riskScore = _prefs!.getInt('risk');
     displayName = _prefs!.getString('name') ?? 'Du';

@@ -23,7 +23,7 @@ class SettingsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 18),
         children: [
-          if (hasBackend) const AccountCard(),
+          if (hasBackend && !isPortal) const AccountCard(),
           AppCard(
             child: SwitchListTile(
               key: const Key('musicSwitch'),

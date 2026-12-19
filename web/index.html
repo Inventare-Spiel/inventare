@@ -44,12 +44,10 @@
   <title>Inventare</title>
   <meta name="theme-color" content="#080b11">
   <link rel="manifest" href="manifest.json">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap" rel="stylesheet">
   <link rel="preload" href="splash/insel.webp" as="image">
   <style>
-    html,body{margin:0;height:100%;background:#0b2a55;overflow:hidden}
+    @font-face{font-family:"Lilita One";src:url(splash/LilitaOne.ttf) format("truetype");font-display:swap}
+    html,body{margin:0;height:100%;background:#0b2a55;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
     #splash{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:space-between;
       padding:max(28px,env(safe-area-inset-top)) 22px max(26px,env(safe-area-inset-bottom));box-sizing:border-box;
       background:radial-gradient(ellipse at 50% 45%,#2a8fd8 0%,#1565b0 38%,#0b2a55 100%);
