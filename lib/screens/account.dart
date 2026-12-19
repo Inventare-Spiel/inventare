@@ -83,6 +83,7 @@ class AccountCard extends StatelessWidget {
               if (guest)
                 FilledButton(
                   key: const Key('accountSecure'),
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
                   onPressed: () async {
                     final r = await _ask(context, title: app.tr('Konto sichern', 'Secure account'), button: app.tr('Sichern', 'Secure'));
                     if (r == null || !context.mounted) return;
@@ -94,6 +95,7 @@ class AccountCard extends StatelessWidget {
               if (guest)
                 OutlinedButton(
                   key: const Key('accountSignIn'),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
                   onPressed: () async {
                     final r = await _ask(
                       context,
@@ -113,6 +115,7 @@ class AccountCard extends StatelessWidget {
               if (!guest)
                 OutlinedButton(
                   key: const Key('accountSignOut'),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
                   onPressed: () async {
                     await app.signOut();
                     if (context.mounted) _show(context, null, app.tr('Abgemeldet', 'Signed out'));

@@ -3,6 +3,7 @@ import 'package:intl/date_symbol_data_local.dart';
 
 import 'screens/onboarding.dart';
 import 'screens/shell.dart';
+import 'screens/welcome.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
 
@@ -29,7 +30,11 @@ class InventareApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: buildTheme(state.accent, state.dark),
         locale: Locale(state.lang),
-        home: state.disclaimerAccepted ? const Shell() : const OnboardingScreen(),
+        home: !state.disclaimerAccepted
+            ? const OnboardingScreen()
+            : state.introDone
+            ? const Shell()
+            : const WelcomeScreen(),
       ),
     ),
   );

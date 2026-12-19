@@ -41,6 +41,9 @@ const serverLeague = bool.fromEnvironment('SERVER_LEAGUE');
 final Map<String, CloudProfile> cloudProfiles = {};
 
 class AppState extends ChangeNotifier {
+  /// Nur für Tests: neue Spieler starten mit Beispiel-Matches.
+  static bool demoSeed = false;
+
   late final PriceRepository prices;
   late final LeagueService league;
   SharedPreferences? _prefs;
@@ -52,6 +55,7 @@ class AppState extends ChangeNotifier {
 
   List<UserIndex> indices = [];
   bool disclaimerAccepted = false;
+  bool introDone = false; // Name, Profilbild und Spiel-Erklärung beim ersten Start
   int? riskScore; // 1..5
   String displayName = 'Du';
   Accent accent = Accent.ice;
@@ -139,6 +143,7 @@ class AppState extends ChangeNotifier {
     indices = raw == null ? [_starter] : (jsonDecode(raw) as List).map((e) => UserIndex.fromJson(Map<String, dynamic>.from(e as Map))).toList();
     if (indices.isEmpty) indices = [_starter];
     disclaimerAccepted = _prefs!.getBool('disclaimer') ?? false;
+    introDone = _prefs!.getBool('introDone') ?? _prefs!.containsKey('name');
     riskScore = _prefs!.getInt('risk');
     displayName = _prefs!.getString('name') ?? 'Du';
     accent = Accent.values.asNameMap()[_prefs!.getString('accent')] ?? Accent.ice;
@@ -156,7 +161,7 @@ class AppState extends ChangeNotifier {
     doneMissions = (_prefs!.getStringList('missions') ?? []).toSet();
     readLessons = (_prefs!.getStringList('lessons') ?? []).toSet();
     final ms = _prefs!.getString('matches');
-    matches = ms == null ? _seedMatches() : [for (final e in jsonDecode(ms) as List) Match.fromJson(Map<String, dynamic>.from(e as Map))];
+    matches = ms == null ? (demoSeed ? _seedMatches() : []) : [for (final e in jsonDecode(ms) as List) Match.fromJson(Map<String, dynamic>.from(e as Map))];
     seasonLp = Map<String, int>.from(jsonDecode(_prefs!.getString('seasonLp') ?? '{}') as Map);
     seasonRecord = (jsonDecode(_prefs!.getString('seasonRec') ?? '{}') as Map).map((k, v) => MapEntry(k as String, List<int>.from(v as List)));
     bailoutsUsed = Map<String, int>.from(jsonDecode(_prefs!.getString('bailouts') ?? '{}') as Map);
@@ -883,7 +888,14 @@ class AppState extends ChangeNotifier {
     await _prefs?.clear();
     indices = [_starter];
     disclaimerAccepted = false;
+    introDone = false;
     riskScore = null;
+    notifyListeners();
+  }
+
+  Future<void> finishIntro() async {
+    introDone = true;
+    await _prefs?.setBool('introDone', true);
     notifyListeners();
   }
 

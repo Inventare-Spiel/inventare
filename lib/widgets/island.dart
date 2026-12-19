@@ -172,28 +172,30 @@ class _IslandViewState extends State<IslandView> with TickerProviderStateMixin {
             }
             if (best != null && bestD < 34) widget.onSelect(best);
           },
-          child: AnimatedBuilder(
-            animation: Listenable.merge([_pulse, _life, _intro]),
-            builder: (context, _) => CustomPaint(
-              size: Size(c.maxWidth, c.maxWidth * IslandView.vh / IslandView.vw),
-              painter: IslandPainter(
-                sprites: sprites,
-                sel: sel,
-                k: k,
-                pulse: _pulse.value,
-                t: _t,
-                coins: _coins,
-                coinAt: _coinAt,
-                showCoin: widget.onCoin != null,
-                upgradable: [
-                  for (final b in buildings)
-                    if (widget.upgradable.contains(b.id)) b,
-                ],
-                flashOnly: [
-                  for (final b in buildings)
-                    if (_justUpgraded.contains(b.id) && !widget.upgradable.contains(b.id)) b,
-                ],
-                intro: _intro.value,
+          child: RepaintBoundary(
+            child: AnimatedBuilder(
+              animation: Listenable.merge([_pulse, _life, _intro]),
+              builder: (context, _) => CustomPaint(
+                size: Size(c.maxWidth, c.maxWidth * IslandView.vh / IslandView.vw),
+                painter: IslandPainter(
+                  sprites: sprites,
+                  sel: sel,
+                  k: k,
+                  pulse: _pulse.value,
+                  t: _t,
+                  coins: _coins,
+                  coinAt: _coinAt,
+                  showCoin: widget.onCoin != null,
+                  upgradable: [
+                    for (final b in buildings)
+                      if (widget.upgradable.contains(b.id)) b,
+                  ],
+                  flashOnly: [
+                    for (final b in buildings)
+                      if (_justUpgraded.contains(b.id) && !widget.upgradable.contains(b.id)) b,
+                  ],
+                  intro: _intro.value,
+                ),
               ),
             ),
           ),

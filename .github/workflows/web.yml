@@ -31,7 +31,7 @@ jobs:
       - run: flutter pub get
       - name: Web-Version bauen
         run: |
-          flutter build web --release --no-web-resources-cdn \
+          flutter build web --release --wasm --no-web-resources-cdn \
             --base-href "/${{ github.event.repository.name }}/" \
             --dart-define=SUPABASE_URL=${{ vars.SUPABASE_URL || 'https://vvukeyeheytixsskigfd.supabase.co' }} \
             --dart-define=SUPABASE_ANON_KEY=${{ vars.SUPABASE_ANON_KEY || 'sb_publishable_e6k-yCyufTbH3u41htxgzw_oKIxkJZ0' }}

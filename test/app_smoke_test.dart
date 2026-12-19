@@ -16,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   testWidgets('Match-Startseite, Liga und Match-Analyse laufen', (tester) async {
     SharedPreferences.setMockInitialValues({'disclaimer': true, 'lang': 'de'});
+    AppState.demoSeed = true;
     final app = AppState();
     await tester.runAsync(() => app.init());
     tester.view.physicalSize = const Size(1080, 2340);
