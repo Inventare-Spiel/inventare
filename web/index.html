@@ -44,16 +44,112 @@
   <title>Inventare</title>
   <meta name="theme-color" content="#080b11">
   <link rel="manifest" href="manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap" rel="stylesheet">
+  <link rel="preload" href="splash/insel.webp" as="image">
+  <style>
+    html,body{margin:0;height:100%;background:#0b2a55;overflow:hidden}
+    #splash{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:space-between;
+      padding:max(28px,env(safe-area-inset-top)) 22px max(26px,env(safe-area-inset-bottom));box-sizing:border-box;
+      background:radial-gradient(ellipse at 50% 45%,#2a8fd8 0%,#1565b0 38%,#0b2a55 100%);
+      font-family:"Lilita One",system-ui,sans-serif;color:#fff;transition:opacity .45s ease;user-select:none}
+    #splash.done{opacity:0;pointer-events:none}
+    .sp-title{text-align:center;margin-top:2vh}
+    .sp-logo{font-size:clamp(46px,13vw,92px);line-height:1;letter-spacing:1px;
+      background:linear-gradient(#fff6c8,#ffd23f 55%,#f0a400);-webkit-background-clip:text;background-clip:text;color:transparent;
+      -webkit-text-stroke:2px #5a3300;filter:drop-shadow(0 5px 0 #5a3300) drop-shadow(0 10px 14px rgba(0,0,0,.35));
+      animation:sp-pop .7s cubic-bezier(.2,1.6,.4,1) both}
+    .sp-tag{margin-top:12px;font-size:clamp(17px,4.6vw,24px);text-shadow:0 3px 0 rgba(0,0,0,.3)}
+    .sp-stage{position:relative;width:min(96vw,720px);flex:1;display:flex;align-items:center;justify-content:center}
+    .sp-island{width:100%;max-height:52vh;object-fit:contain;border-radius:28px;
+      -webkit-mask-image:radial-gradient(ellipse 62% 60% at 50% 52%,#000 62%,transparent 100%);
+      mask-image:radial-gradient(ellipse 62% 60% at 50% 52%,#000 62%,transparent 100%);
+      animation:sp-bob 4s ease-in-out infinite}
+    .sp-coin{position:absolute;bottom:18%;width:34px;height:34px;border-radius:50%;
+      background:radial-gradient(circle at 35% 30%,#fff3a8,#ffcc2e 45%,#d99100 80%);
+      box-shadow:inset 0 -3px 0 #a86a00,0 4px 8px rgba(0,0,0,.3);
+      display:flex;align-items:center;justify-content:center;color:#8a5200;font-size:19px;opacity:0;animation:sp-coin 3.2s ease-in infinite}
+    .sp-chart{position:absolute;right:4%;top:6%;width:22%;max-width:130px;animation:sp-bob 3s ease-in-out infinite reverse}
+    .sp-bottom{width:min(88vw,460px);text-align:center}
+    .sp-bar{height:26px;border-radius:14px;background:#08203f;border:3px solid #fff;box-shadow:0 4px 0 rgba(0,0,0,.35);overflow:hidden}
+    .sp-fill{height:100%;width:0;border-radius:10px;background:linear-gradient(#9cf27a,#3fbf2a);box-shadow:inset 0 -5px 0 rgba(0,0,0,.18);transition:width .35s ease}
+    .sp-pct{margin-top:10px;font-size:20px;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+    .sp-tip{margin-top:12px;min-height:44px;font-family:system-ui,sans-serif;font-weight:600;font-size:14px;line-height:1.4;opacity:.92}
+    .sp-note{margin-top:6px;font-family:system-ui,sans-serif;font-size:11px;opacity:.6}
+    @keyframes sp-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+    @keyframes sp-pop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+    @keyframes sp-coin{0%{transform:translateY(0) scale(.6);opacity:0}15%{opacity:1}100%{transform:translateY(-38vh) scale(1) rotateY(720deg);opacity:0}}
+    @media (prefers-reduced-motion:reduce){.sp-island,.sp-coin,.sp-chart,.sp-logo{animation:none}.sp-coin{display:none}}
+  </style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
+  <div id="splash" role="progressbar" aria-label="Inventare lädt">
+    <div class="sp-title">
+      <div class="sp-logo">INVENTARE</div>
+      <div class="sp-tag" id="sp-tag">Bau deine Börsen-Insel. Schlag den Markt!</div>
+    </div>
+    <div class="sp-stage">
+      <img class="sp-island" src="splash/insel.webp" alt="">
+      <svg class="sp-chart" viewBox="0 0 120 90" aria-hidden="true">
+        <rect x="4" y="4" width="112" height="82" rx="16" fill="#fff" stroke="#08203f" stroke-width="5"/>
+        <polyline points="18,66 42,50 60,58 98,24" fill="none" stroke="#3fbf2a" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+        <polygon points="98,14 108,34 86,30" fill="#3fbf2a"/>
+      </svg>
+      <div class="sp-coin" style="left:12%;animation-delay:0s">€</div>
+      <div class="sp-coin" style="left:30%;animation-delay:1.1s">€</div>
+      <div class="sp-coin" style="left:62%;animation-delay:.5s">€</div>
+      <div class="sp-coin" style="left:82%;animation-delay:1.8s">€</div>
+    </div>
+    <div class="sp-bottom">
+      <div class="sp-bar"><div class="sp-fill" id="sp-fill"></div></div>
+      <div class="sp-pct" id="sp-pct">0 %</div>
+      <div class="sp-tip" id="sp-tip"></div>
+      <div class="sp-note" id="sp-note">Simulation · kein echtes Geld · keine Anlageberatung</div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var de = (navigator.language || 'de').slice(0, 2) !== 'en';
+      var tips = de ? [
+        'Tipp: Schlägst du auch den Welt-ETF, gibt es Bonuspunkte.',
+        'Tipp: Gebäude auf deiner Insel bringen dir Vorteile in jedem Match.',
+        'Tipp: Breit streuen schützt vor bösen Überraschungen.',
+        'Tipp: Jeden Monat startet eine neue Liga-Saison.',
+        'Tipp: Die Besten deiner Gruppe steigen auf, bis Legendär.'
+      ] : [
+        'Tip: Beat the world ETF too for bonus points.',
+        'Tip: Buildings on your island give you perks in every match.',
+        'Tip: Spreading your bets protects against nasty surprises.',
+        'Tip: A new league season starts every month.',
+        'Tip: The best in your group move up, all the way to Legendary.'
+      ];
+      if (!de) {
+        document.getElementById('sp-tag').textContent = 'Build your stock market island. Beat the market!';
+        document.getElementById('sp-note').textContent = 'Simulation · no real money · not investment advice';
+      }
+      var tip = document.getElementById('sp-tip'), i = Math.floor(Math.random() * tips.length);
+      function nextTip() { tip.textContent = tips[i++ % tips.length]; }
+      nextTip();
+      var tipTimer = setInterval(nextTip, 3500);
+      var shown = 0, target = 0.55, fill = document.getElementById('sp-fill'), pct = document.getElementById('sp-pct');
+      var tick = setInterval(function () {
+        shown += (target - shown) * 0.06;
+        fill.style.width = (shown * 100).toFixed(1) + '%';
+        pct.textContent = Math.round(shown * 100) + ' %';
+      }, 60);
+      window.inventareSplash = {
+        step: function (t) { target = Math.max(target, t); },
+        done: function () {
+          clearInterval(tick); clearInterval(tipTimer);
+          fill.style.width = '100%'; pct.textContent = '100 %';
+          var el = document.getElementById('splash');
+          setTimeout(function () { el.classList.add('done'); setTimeout(function () { el.remove(); }, 500); }, 250);
+        }
+      };
+      window.addEventListener('flutter-first-frame', function () { window.inventareSplash.done(); });
+    })();
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

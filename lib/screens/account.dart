@@ -4,53 +4,59 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
+/// Fragt E-Mail und Passwort ab.
+Future<(String, String)?> askCredentials(BuildContext context, {required String title, required String button, String? hint}) {
+  final app = context.app;
+  final mail = TextEditingController(), pw = TextEditingController();
+  return showDialog<(String, String)>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (hint != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(hint, style: const TextStyle(fontSize: 13)),
+            ),
+          TextField(
+            key: const Key('accountMail'),
+            controller: mail,
+            keyboardType: TextInputType.emailAddress,
+            autofillHints: const [AutofillHints.email],
+            decoration: InputDecoration(labelText: app.tr('E-Mail', 'Email')),
+          ),
+          TextField(
+            key: const Key('accountPassword'),
+            controller: pw,
+            obscureText: true,
+            autofillHints: const [AutofillHints.password],
+            decoration: InputDecoration(labelText: app.tr('Passwort (mind. 6 Zeichen)', 'Password (at least 6 characters)')),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(app.tr('Abbrechen', 'Cancel'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, (mail.text, pw.text)), child: Text(button)),
+      ],
+    ),
+  );
+}
+
+void showAccountResult(BuildContext context, String? error, String ok) {
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error ?? ok)));
+}
+
 /// Konto in den Einstellungen: Gast-Konto sichern, auf anderem Gerät anmelden, abmelden.
 class AccountCard extends StatelessWidget {
   const AccountCard({super.key});
 
-  Future<(String, String)?> _ask(BuildContext context, {required String title, required String button, String? hint}) {
-    final app = context.app;
-    final mail = TextEditingController(), pw = TextEditingController();
-    return showDialog<(String, String)>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (hint != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Text(hint, style: const TextStyle(fontSize: 13)),
-              ),
-            TextField(
-              key: const Key('accountMail'),
-              controller: mail,
-              keyboardType: TextInputType.emailAddress,
-              autofillHints: const [AutofillHints.email],
-              decoration: InputDecoration(labelText: app.tr('E-Mail', 'Email')),
-            ),
-            TextField(
-              key: const Key('accountPassword'),
-              controller: pw,
-              obscureText: true,
-              autofillHints: const [AutofillHints.password],
-              decoration: InputDecoration(labelText: app.tr('Passwort (mind. 6 Zeichen)', 'Password (at least 6 characters)')),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(app.tr('Abbrechen', 'Cancel'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, (mail.text, pw.text)), child: Text(button)),
-        ],
-      ),
-    );
-  }
+  Future<(String, String)?> _ask(BuildContext context, {required String title, required String button, String? hint}) =>
+      askCredentials(context, title: title, button: button, hint: hint);
 
-  void _show(BuildContext context, String? error, String ok) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error ?? ok)));
-  }
+  void _show(BuildContext context, String? error, String ok) => showAccountResult(context, error, ok);
 
   @override
   Widget build(BuildContext context) {

@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:async';
 import 'dart:math';
 
+import '../audio/music.dart';
 import '../data/catalog.dart';
 import '../data/cloud.dart';
 import '../data/league.dart';
@@ -100,6 +101,7 @@ class AppState extends ChangeNotifier {
   static String _day(DateTime d) => '${d.year}-${d.month}-${d.day}';
   String get today => _day(DateTime.now());
   bool dark = true;
+  bool music = true; // Hintergrundmusik
   String lang = 'de';
 
   /// Kurze Übersetzung direkt im Code: tr('Depot', 'Portfolio').
@@ -127,8 +129,11 @@ class AppState extends ChangeNotifier {
     _prefs = await SharedPreferences.getInstance();
     if (cloud != null) {
       try {
-        await cloud!.ensureSession();
-        await _pullSave();
+        // Nicht ewig auf den Server warten: Ohne Netz startet das Spiel mit dem Gerätespeicher.
+        await (() async {
+          await cloud!.ensureSession();
+          await _pullSave();
+        })().timeout(const Duration(seconds: 8));
       } catch (e) {
         cloudError = '$e';
       }
@@ -148,6 +153,8 @@ class AppState extends ChangeNotifier {
     displayName = _prefs!.getString('name') ?? 'Du';
     accent = Accent.values.asNameMap()[_prefs!.getString('accent')] ?? Accent.ice;
     dark = _prefs!.getBool('dark') ?? true;
+    music = _prefs!.getBool('music') ?? true;
+    Music.instance.configure(music);
     lang = _prefs!.getString('lang') ?? (PlatformDispatcher.instance.locale.languageCode == 'de' ? 'de' : 'en');
     setNumberLocale(lang);
     xp = _prefs!.getInt('xp') ?? 0;
@@ -868,6 +875,13 @@ class AppState extends ChangeNotifier {
   Future<void> setAccent(Accent a) async {
     accent = a;
     await _prefs?.setString('accent', a.name);
+    notifyListeners();
+  }
+
+  Future<void> setMusic(bool v) async {
+    music = v;
+    await _prefs?.setBool('music', v);
+    await Music.instance.setEnabled(v);
     notifyListeners();
   }
 

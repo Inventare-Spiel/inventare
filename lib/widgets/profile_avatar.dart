@@ -64,18 +64,20 @@ class _ProfileAvatarState extends State<ProfileAvatar> with SingleTickerProvider
               top: unit * 22,
               width: unit * 96,
               height: unit * 96,
-              child: AnimatedBuilder(
-                animation: _c!,
-                builder: (context, _) => DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(unit * (widget.frame.shape == FrameShape.square ? 20 : 48)),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Color(widget.frame.glow!).withValues(alpha: 0.35 + 0.35 * _c!.value),
-                        blurRadius: unit * (18 + 10 * _c!.value),
-                        spreadRadius: unit * 4,
-                      ),
-                    ],
+              child: RepaintBoundary(
+                child: AnimatedBuilder(
+                  animation: _c!,
+                  builder: (context, _) => DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(unit * (widget.frame.shape == FrameShape.square ? 20 : 48)),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Color(widget.frame.glow!).withValues(alpha: 0.35 + 0.35 * _c!.value),
+                          blurRadius: unit * (18 + 10 * _c!.value),
+                          spreadRadius: unit * 4,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

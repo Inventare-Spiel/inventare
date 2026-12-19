@@ -39,6 +39,7 @@ dependencies:
   supabase_flutter: ^2.18.3
   intl: ^0.20.3
   flutter_svg: ^2.3.0
+  audioplayers: ^6.7.1
 
 dev_dependencies:
   flutter_test:
@@ -67,6 +68,7 @@ flutter:
     - assets/titles/
     - assets/buildings/
     - assets/island/
+    - assets/audio/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

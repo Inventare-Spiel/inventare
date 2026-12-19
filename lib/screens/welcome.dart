@@ -4,6 +4,7 @@ import '../logic/cosmetics.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/profile_avatar.dart';
+import 'account.dart';
 
 /// Nach dem Hinweis beim ersten Start: Spielername, Profilbild und eine kurze Erklärung in vier Seiten.
 class WelcomeScreen extends StatefulWidget {
@@ -16,9 +17,13 @@ class WelcomeScreen extends StatefulWidget {
 class _WelcomeScreenState extends State<WelcomeScreen> {
   final _pages = PageController();
   final _name = TextEditingController();
+  final _mail = TextEditingController();
+  final _pw = TextEditingController();
   int _page = 0;
+  bool _busy = false;
+  String? _accountMsg;
 
-  static const _count = 4;
+  int get _count => hasBackend ? 5 : 4;
 
   bool get _nameOk => _name.text.trim().length >= 2;
 
@@ -26,6 +31,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   void dispose() {
     _pages.dispose();
     _name.dispose();
+    _mail.dispose();
+    _pw.dispose();
     super.dispose();
   }
 
@@ -74,6 +81,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 onPageChanged: (i) => setState(() => _page = i),
                 children: [
                   _profilePage(context),
+                  if (hasBackend) _accountPage(context),
                   _explain(
                     context,
                     icon: Icons.sports_mma_outlined,
@@ -220,6 +228,112 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
           app.tr('Weitere Profilbilder und Rahmen schaltest du im Spiel frei.', 'You unlock more avatars and frames as you play.'),
           style: TextStyle(color: p.sub, fontSize: 12),
         ),
+        if (hasBackend) ...[
+          const SizedBox(height: 20),
+          Center(
+            child: TextButton(
+              key: const Key('welcomeSignIn'),
+              onPressed: () async {
+                final r = await askCredentials(context, title: app.tr('Anmelden', 'Sign in'), button: app.tr('Anmelden', 'Sign in'));
+                if (r == null || !context.mounted) return;
+                final err = await app.signIn(r.$1, r.$2);
+                if (!context.mounted) return;
+                if (err != null) {
+                  showAccountResult(context, err, '');
+                } else {
+                  await app.finishIntro();
+                }
+              },
+              child: Text(app.tr('Du hast schon ein Konto? Anmelden', 'Already have an account? Sign in')),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _accountPage(BuildContext context) {
+    final app = context.app;
+    final p = context.pal;
+    final secured = !app.isGuest;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(24, 40, 24, 24),
+      children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(color: p.card2, borderRadius: BorderRadius.circular(18)),
+            child: Icon(Icons.lock_person_outlined, color: p.acc, size: 34),
+          ),
+        ),
+        const SizedBox(height: 20),
+        Text(app.tr('Konto erstellen', 'Create account'), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 10),
+        Text(
+          app.tr(
+            'Mit E-Mail und Passwort bleibt dein Fortschritt sicher, und du spielst auf jedem Gerät weiter. Du kannst das auch später in den Einstellungen machen.',
+            'With email and password your progress stays safe and you can play on any device. You can also do this later in the settings.',
+          ),
+          style: TextStyle(color: p.sub, height: 1.4),
+        ),
+        const SizedBox(height: 20),
+        if (secured)
+          Row(
+            children: [
+              Icon(Icons.check_circle, color: p.up),
+              const SizedBox(width: 8),
+              Expanded(child: Text(app.tr('Konto erstellt: ${app.accountEmail}', 'Account created: ${app.accountEmail}'))),
+            ],
+          )
+        else ...[
+          TextField(
+            key: const Key('welcomeMail'),
+            controller: _mail,
+            keyboardType: TextInputType.emailAddress,
+            autofillHints: const [AutofillHints.email],
+            decoration: InputDecoration(labelText: app.tr('E-Mail', 'Email')),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            key: const Key('welcomePassword'),
+            controller: _pw,
+            obscureText: true,
+            autofillHints: const [AutofillHints.newPassword],
+            decoration: InputDecoration(labelText: app.tr('Passwort (mind. 6 Zeichen)', 'Password (at least 6 characters)')),
+          ),
+          const SizedBox(height: 14),
+          FilledButton(
+            key: const Key('welcomeCreate'),
+            onPressed: _busy
+                ? null
+                : () async {
+                    setState(() {
+                      _busy = true;
+                      _accountMsg = null;
+                    });
+                    final err = await app.secureAccount(_mail.text, _pw.text);
+                    if (!mounted) return;
+                    setState(() {
+                      _busy = false;
+                      _accountMsg = err;
+                    });
+                    if (err == null) await _next();
+                  },
+            child: Text(app.tr('Konto erstellen', 'Create account')),
+          ),
+          if (_accountMsg != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(_accountMsg!, style: TextStyle(color: p.down)),
+            ),
+          const SizedBox(height: 6),
+          Text(
+            app.tr('Oder unten auf „Weiter“: Dann spielst du erst mal als Gast.', 'Or tap “Next” below to play as a guest for now.'),
+            style: TextStyle(color: p.sub, fontSize: 12),
+          ),
+        ],
       ],
     );
   }
@@ -229,11 +343,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(24, 40, 24, 24),
       children: [
-        Container(
-          width: 64,
-          height: 64,
-          decoration: BoxDecoration(color: p.card2, borderRadius: BorderRadius.circular(18)),
-          child: Icon(icon, color: p.acc, size: 34),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(color: p.card2, borderRadius: BorderRadius.circular(18)),
+            child: Icon(icon, color: p.acc, size: 34),
+          ),
         ),
         const SizedBox(height: 20),
         Text(title, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),

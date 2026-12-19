@@ -58,7 +58,9 @@ class Cloud {
 
   /// Gast-Konto mit E-Mail und Passwort sichern (Spielstand bleibt erhalten).
   Future<void> secureAccount(String email, String password) async {
-    await db.auth.updateUser(UserAttributes(email: email.trim(), password: password));
+    // Supabase: erst die E-Mail ans Gast-Konto hängen, dann das Passwort setzen.
+    await db.auth.updateUser(UserAttributes(email: email.trim()));
+    await db.auth.updateUser(UserAttributes(password: password));
   }
 
   /// Auf einem anderen Gerät mit einem gesicherten Konto anmelden.

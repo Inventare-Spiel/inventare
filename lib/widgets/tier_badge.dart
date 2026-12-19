@@ -48,7 +48,11 @@ class _TierBadgeState extends State<TierBadge> with SingleTickerProviderStateMix
   Widget build(BuildContext context) {
     final reduce = MediaQuery.of(context).disableAnimations;
     Widget paint(double pulse) => CustomPaint(size: Size.square(widget.size), painter: _BadgePainter(widget.tier, pulse));
-    Widget child = _c == null || reduce ? paint(0) : AnimatedBuilder(animation: _c!, builder: (_, _) => paint(_c!.value));
+    Widget child = _c == null || reduce
+        ? paint(0)
+        : RepaintBoundary(
+            child: AnimatedBuilder(animation: _c!, builder: (_, _) => paint(_c!.value)),
+          );
     if (widget.locked) {
       // Gesperrt: Farbe bleibt erkennbar, nur gedämpft, dazu ein Schloss.
       final s = widget.size;

@@ -25,6 +25,16 @@ class SettingsScreen extends StatelessWidget {
         children: [
           if (hasBackend) const AccountCard(),
           AppCard(
+            child: SwitchListTile(
+              key: const Key('musicSwitch'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(app.tr('Musik', 'Music'), style: const TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: Text(app.tr('Ruhige Hintergrundmusik', 'Calm background music')),
+              value: app.music,
+              onChanged: app.setMusic,
+            ),
+          ),
+          AppCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

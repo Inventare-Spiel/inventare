@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -68,6 +69,36 @@ class IslandView extends StatefulWidget {
 
 /// Einmal geladene SVG-Bilder (für alle Inseln geteilt).
 final Map<String, PictureInfo> _pics = {};
+
+/// SVGs als fertige Bitmaps (je Pfad und Auflösung). Vektoren jedes Bild neu zu zeichnen
+/// ist im Browser zu teuer; ein Bitmap zu zeichnen kostet fast nichts.
+final Map<String, (double, ui.Image)> _bitmaps = {};
+
+/// Zeichnet ein SVG als Bitmap, [px] = Bildpunkte je SVG-Einheit.
+void _drawSvg(Canvas canvas, String path, PictureInfo pic, double px) {
+  px = (px * 4).ceilToDouble() / 4; // kleine Größenänderungen nicht neu rastern
+  final key = '$path@$px';
+  var hit = _bitmaps[key];
+  if (hit == null) {
+    final w = (pic.size.width * px).ceil(), h = (pic.size.height * px).ceil();
+    if (w <= 0 || h <= 0 || w > 4096 || h > 4096) {
+      canvas.drawPicture(pic.picture);
+      return;
+    }
+    final rec = ui.PictureRecorder();
+    Canvas(rec)
+      ..scale(px)
+      ..drawPicture(pic.picture);
+    final pict = rec.endRecording();
+    hit = (px, pict.toImageSync(w, h));
+    pict.dispose();
+    _bitmaps[key] = hit;
+  }
+  canvas.save();
+  canvas.scale(1 / px);
+  canvas.drawImage(hit.$2, Offset.zero, Paint()..filterQuality = FilterQuality.medium);
+  canvas.restore();
+}
 
 class _IslandViewState extends State<IslandView> with TickerProviderStateMixin {
   late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat(reverse: true);
@@ -195,6 +226,7 @@ class _IslandViewState extends State<IslandView> with TickerProviderStateMixin {
                       if (_justUpgraded.contains(b.id) && !widget.upgradable.contains(b.id)) b,
                   ],
                   intro: _intro.value,
+                  dpr: MediaQuery.devicePixelRatioOf(context).clamp(1.0, 3.0),
                 ),
               ),
             ),
@@ -216,7 +248,9 @@ class IslandPainter extends CustomPainter {
   final Set<int> coins; // eingesammelte Münz-Zyklen
   final double? coinAt;
   final bool showCoin;
+  final double dpr; // Bildschirm-Pixeldichte, für scharfe Bitmaps
   IslandPainter({
+    this.dpr = 2,
     required this.sprites,
     required this.sel,
     required this.k,
@@ -240,7 +274,7 @@ class IslandPainter extends CustomPainter {
     canvas.save();
     canvas.scale(k);
     final base = _pics['assets/island/base.svg'];
-    if (base != null) canvas.drawPicture(base.picture);
+    if (base != null) _drawSvg(canvas, 'assets/island/base.svg', base, k * dpr);
     IslandSky.drawWaves(canvas, t);
     for (final b in upgradable) {
       _glow(canvas, b, _flash);
@@ -260,7 +294,7 @@ class IslandPainter extends CustomPainter {
           canvas.save();
           canvas.translate(o.dx - 50 * IslandView.sc, o.dy - 90 * IslandView.sc);
           canvas.scale(IslandView.sc);
-          canvas.drawPicture(pic.picture);
+          _drawSvg(canvas, s.$3, pic, k * IslandView.sc * dpr);
           canvas.restore();
         },
       ));
