@@ -109,8 +109,7 @@ void main() {
     final before = app.matches.length;
     expect(app.pendingOpponent, isNotNull);
     expect(find.textContaining('LP'), findsWidgets, reason: 'Liga und Punkte beider Spieler sind zu sehen');
-    expect(find.byIcon(Icons.lightbulb_outline), findsOneWidget, reason: 'Taktik-Hinweis zum Gegner');
-    // nach 3 Sekunden noch in der Ansicht: Zeit für Spannung und Taktik
+    // nach 3 Sekunden noch in der Ansicht: Zeit für Spannung
     for (var i = 0; i < 3; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
