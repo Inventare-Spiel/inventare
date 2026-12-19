@@ -1,0 +1,70 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:inventare/widgets/island.dart';
+import 'package:inventare/widgets/island_sky.dart';
+
+Future<void> _render(WidgetTester tester, double t, String name, {VoidCallback? onCoin}) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      key: ValueKey(name),
+      home: RepaintBoundary(
+        child: SizedBox(
+          width: 840,
+          child: IslandView(
+            levels: const {'hq': 2, 'trade': 1, 'bull': 1, 'acad': 2, 'vault': 1, 'tower': 3, 'port': 2, 'corp': 2, 'parl': 3},
+            playerLevel: 14,
+            selected: '',
+            onSelect: (_) {},
+            onCoin: onCoin,
+            clockOffset: t,
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 1500)));
+  await tester.pump(const Duration(milliseconds: 50));
+  if (const bool.fromEnvironment('GOLDEN')) {
+    await expectLater(find.byType(RepaintBoundary).first, matchesGoldenFile('goldens/sky_$name.png'));
+  }
+}
+
+void main() {
+  test('Wetter wechselt reihum, Sturm und Regen kommen vor', () {
+    final kinds = {for (var t = 0.0; t < 1680; t += 10) IslandSky.weatherKind(t)};
+    expect(kinds, containsAll(['sun', 'clouds', 'rain', 'storm']));
+    expect(IslandSky.clouds(30), 0); // erste Minute eines Zyklus immer klar
+    expect(IslandSky.storm(4 * 300 + 170), greaterThan(.9));
+  });
+
+  test('Delfin, Leuchtturm und Münze sind selten, kommen aber vor', () {
+    var dolphinSec = 0, coinSec = 0, beaconSec = 0;
+    for (var t = 0.0; t < 1680; t += .5) {
+      if (IslandSky.dolphin(t) != null) dolphinSec++;
+      if (IslandSky.coinShow(t, {}) > 0) coinSec++;
+      if (IslandSky.beacon(t) > .5) beaconSec++;
+    }
+    expect(dolphinSec, inInclusiveRange(4, 80)); // ein paar Sprünge à 1,8 s
+    expect(coinSec / 2, inInclusiveRange(30, 400)); // Münze sichtbar in einem Bruchteil der Zeit
+    expect(beaconSec, greaterThan(0));
+    final n = List.generate(35, (i) => i).firstWhere(IslandSky.coinCycle);
+    expect(IslandSky.coinShow(n * 48 + 20, {n}), 0); // eingesammelt: weg
+  });
+
+  testWidgets('Insel-Wetter, Delfin und Münze rendern', (tester) async {
+    tester.view.physicalSize = const Size(840, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final coinCycle = List.generate(35, (i) => i).firstWhere(IslandSky.coinCycle);
+    var got = 0;
+    await _render(tester, 2 * 300 + 150, 'regen');
+    await _render(tester, 4 * 300 + 170, 'sturm');
+    final d = List.generate(4000, (i) => i * .5).firstWhere((t) => (IslandSky.dolphin(t)?.$2 ?? 0) > .45);
+    await _render(tester, d, 'delfin');
+    await _render(tester, 35, 'leuchtturm');
+    await _render(tester, coinCycle * 48 + 20.0, 'muenze', onCoin: () => got++);
+    final p = IslandSky.coinPos(coinCycle * 48 + 20.05) * 2;
+    await tester.tapAt(p);
+    expect(got, 1);
+  });
+}

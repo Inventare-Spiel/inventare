@@ -1,0 +1,694 @@
+import 'dart:ui' show PlatformDispatcher;
+
+import 'package:flutter/widgets.dart';
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'dart:math';
+
+import '../data/catalog.dart';
+import '../data/league.dart';
+import '../logic/fees.dart';
+import '../logic/league.dart';
+import '../logic/match.dart';
+import '../logic/matchmaking.dart';
+import '../data/prices.dart';
+import '../models.dart';
+import '../logic/achievements.dart';
+import '../logic/cosmetics.dart';
+import '../logic/estate.dart';
+import '../logic/level_rewards.dart';
+import '../logic/progression.dart';
+import '../logic/season_pass.dart';
+import '../theme.dart';
+
+/// Server-Zugang wird beim Build übergeben:
+/// flutter run --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...
+const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+bool get hasBackend => supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
+
+class AppState extends ChangeNotifier {
+  late final PriceRepository prices;
+  late final LeagueService league;
+  SharedPreferences? _prefs;
+
+  List<UserIndex> indices = [];
+  bool disclaimerAccepted = false;
+  int? riskScore; // 1..5
+  String displayName = 'Du';
+  Accent accent = Accent.ice;
+  int xp = 0;
+  String titleId = 'newcomer';
+  Tier tier = Tier.bronze;
+  int streak = 0;
+  String? lastActiveDay;
+  int bricks = Bricks.starter;
+  Map<String, int> estate = {'trade': 1};
+  Set<String> doneMissions = {};
+  Set<String> readLessons = {};
+  List<Match> matches = [];
+  Map<String, int> seasonLp = {}; // Saison-ID -> LP aus Matches
+  Map<String, List<int>> seasonRecord = {}; // Saison-ID -> [Siege, Unentschieden, Niederlagen]
+  Map<String, int> bailoutsUsed = {};
+  int winStreak = 0;
+  int bestStreak = 0;
+  bool crisisWin = false;
+  bool contrarianWin = false; // im Plus beendet, Gegner und Welt-ETF im Minus
+  bool titanWin = false; // 5 Matches in Folge vor Gegner und Welt-ETF
+  int titanStreak = 0; // aktuelle Serie vor Gegner und Welt-ETF
+  Set<String> achClaimed = {}; // Erfolge, deren XP schon gutgeschrieben sind
+  List<Achievement> newAchievements = []; // frisch erreicht, für die Anzeige
+  int xpBoostLeft = 0; // Matches mit Doppel-XP (Level-Extra)
+  int blueprints = 0; // Baupläne: nächster Ausbau −50 %
+  int bonusOrders = 0; // Gratis-Orders fürs nächste Match
+  Map<String, int> seasonXp = {}; // XP je Saison für den Saison-Pass
+  Set<String> passItems = {}; // dauerhaft freigeschaltet über den Pass (p:quant, f:winter)
+  int seasonTitles = 0; // Saisons auf Platz 1 beendet (wird vom Server gesetzt)
+  Set<String> seasonTitleTiers = {}; // Ligen, in denen man eine Saison auf Platz 1 beendet hat (Server)
+  String portraitId = 'broker';
+  String frameId = 'plain';
+  List<String> friends = []; // Freundesliste (Namen)
+  List<String> friendIn = []; // eingegangene Freundschaftsanfragen
+  List<String> friendOut = []; // gesendete, noch offene Anfragen
+  String friendCode = '';
+
+  int get level => levelForXp(xp);
+  PlayerTitle get title => titles.firstWhere((t) => t.id == titleId, orElse: () => titles.first);
+  Set<AssetClass> get unlocked => unlockedClasses(tier);
+  static String _day(DateTime d) => '${d.year}-${d.month}-${d.day}';
+  String get today => _day(DateTime.now());
+  bool dark = true;
+  String lang = 'de';
+
+  /// Kurze Übersetzung direkt im Code: tr('Depot', 'Portfolio').
+  String tr(String de, String en) => lang == 'en' ? en : de;
+
+  static const _starter = UserIndex(
+    id: 'starter',
+    name: 'Mein Welt-Plus',
+    holdings: [Holding('IWDA', 0.40), Holding('EIMI', 0.15), Holding('SXR8', 0.20), Holding('NVDA', 0.10), Holding('SGLD', 0.10), Holding('BTC', 0.05)],
+  );
+
+  Future<void> init() async {
+    if (hasBackend) {
+      await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseAnonKey);
+      final c = Supabase.instance.client;
+      prices = SupabasePriceRepository(c);
+      league = SupabaseLeagueService(c);
+    } else {
+      prices = DemoPriceRepository();
+      league = DemoLeagueService(prices);
+    }
+    _prefs = await SharedPreferences.getInstance();
+    final raw = _prefs!.getString('indices');
+    indices = raw == null ? [_starter] : (jsonDecode(raw) as List).map((e) => UserIndex.fromJson(Map<String, dynamic>.from(e as Map))).toList();
+    if (indices.isEmpty) indices = [_starter];
+    disclaimerAccepted = _prefs!.getBool('disclaimer') ?? false;
+    riskScore = _prefs!.getInt('risk');
+    displayName = _prefs!.getString('name') ?? 'Du';
+    accent = Accent.values.asNameMap()[_prefs!.getString('accent')] ?? Accent.ice;
+    dark = _prefs!.getBool('dark') ?? true;
+    lang = _prefs!.getString('lang') ?? (PlatformDispatcher.instance.locale.languageCode == 'de' ? 'de' : 'en');
+    setNumberLocale(lang);
+    xp = _prefs!.getInt('xp') ?? 0;
+    titleId = _prefs!.getString('title') ?? 'newcomer';
+    tier = Tier.values.asNameMap()[_prefs!.getString('tier')] ?? Tier.bronze;
+    streak = _prefs!.getInt('streak') ?? 0;
+    lastActiveDay = _prefs!.getString('lastDay');
+    bricks = _prefs!.getInt('bricks') ?? Bricks.starter;
+    final es = _prefs!.getString('estate');
+    if (es != null) estate = Map<String, int>.from(jsonDecode(es) as Map);
+    doneMissions = (_prefs!.getStringList('missions') ?? []).toSet();
+    readLessons = (_prefs!.getStringList('lessons') ?? []).toSet();
+    final ms = _prefs!.getString('matches');
+    matches = ms == null ? _seedMatches() : [for (final e in jsonDecode(ms) as List) Match.fromJson(Map<String, dynamic>.from(e as Map))];
+    seasonLp = Map<String, int>.from(jsonDecode(_prefs!.getString('seasonLp') ?? '{}') as Map);
+    seasonRecord = (jsonDecode(_prefs!.getString('seasonRec') ?? '{}') as Map).map((k, v) => MapEntry(k as String, List<int>.from(v as List)));
+    bailoutsUsed = Map<String, int>.from(jsonDecode(_prefs!.getString('bailouts') ?? '{}') as Map);
+    winStreak = _prefs!.getInt('winStreak') ?? 0;
+    bestStreak = _prefs!.getInt('bestStreak') ?? 0;
+    crisisWin = _prefs!.getBool('crisisWin') ?? false;
+    contrarianWin = _prefs!.getBool('contrarianWin') ?? false;
+    titanWin = _prefs!.getBool('titanWin') ?? false;
+    titanStreak = _prefs!.getInt('titanStreak') ?? 0;
+    achClaimed = (_prefs!.getStringList('achClaimed') ?? []).toSet();
+    xpBoostLeft = _prefs!.getInt('xpBoost') ?? 0;
+    blueprints = _prefs!.getInt('blueprints') ?? 0;
+    bonusOrders = _prefs!.getInt('bonusOrders') ?? 0;
+    seasonTitles = _prefs!.getInt('seasonTitles') ?? 0;
+    seasonTitleTiers = (_prefs!.getStringList('seasonTitleTiers') ?? const []).toSet();
+    final sx = _prefs!.getString('seasonXp');
+    if (sx != null) seasonXp = Map<String, int>.from(jsonDecode(sx) as Map);
+    passItems = (_prefs!.getStringList('passItems') ?? const []).toSet();
+    portraitId = _prefs!.getString('portrait') ?? 'broker';
+    frameId = _prefs!.getString('frame') ?? 'plain';
+    friends = _prefs!.getStringList('friends') ?? [];
+    friendIn = _prefs!.getStringList('friendIn') ?? ['Mara_Invest', 'Kai.Dividende']; // Demo, bis der Server Anfragen zustellt
+    friendOut = _prefs!.getStringList('friendOut') ?? [];
+    friendCode = _prefs!.getString('friendCode') ?? 'INV-${1000 + Random().nextInt(9000)}';
+    await _prefs!.setString('friendCode', friendCode);
+    _touchStreak();
+    await settleMatches();
+  }
+
+  // ---------------- Profilbild & Rahmen ----------------
+
+  int get rank => rankIndex(level) + 1;
+  PortraitDef get portrait => portraits.firstWhere((p) => p.id == portraitId, orElse: () => portraits[1]);
+  FrameDef get frame => frames.firstWhere((f) => f.id == frameId, orElse: () => frames.first);
+  bool isPortraitUnlocked(PortraitDef p) => passItems.contains('p:${p.id}') || portraitUnlocked(p, rank: rank, tier: tier);
+  int get passXp => seasonXp[seasonId] ?? 0;
+  int get passTier => passTierForXp(passXp);
+  bool isFrameUnlocked(FrameDef f) =>
+      passItems.contains('f:${f.id}') ||
+      frameUnlocked(
+        f,
+        rank: rank,
+        tier: tier,
+        bestStreak: bestStreak,
+        hasBourse: (estate['bourse'] ?? 0) > 0,
+        crisisWin: crisisWin,
+        contrarianWin: contrarianWin,
+        titanWin: titanWin,
+        estate: estate,
+        seasonWins: seasonRecord.values.fold(0, (m, r) => r[0] > m ? r[0] : m),
+        seasonTitles: seasonTitles,
+        titleTiers: seasonTitleTiers,
+      );
+
+  AchStats get achStats {
+    var regions = 0;
+    for (final m in matches) {
+      if (m.settled) continue;
+      final r = {for (final h in m.mine) assetBySymbol(h.symbol).region}..remove('');
+      if (r.length > regions) regions = r.length;
+    }
+    return AchStats(
+      wins: seasonRecord.values.fold(0, (a, r) => a + r[0]),
+      beatWorld: matches.where((m) => m.settled && (m.finalMine ?? 0) > (m.finalBench ?? 0)).length,
+      streak: streak,
+      lessons: readLessons.length,
+      buildings: estate.values.where((v) => v > 0).length,
+      maxRegions: regions,
+      crisisWin: crisisWin,
+      contrarianWin: contrarianWin,
+      titanWin: titanWin,
+      tier: tier,
+    );
+  }
+
+  /// Neu erreichte Erfolge einmalig mit XP belohnen.
+  void _claimAchievements() {
+    if (_prefs == null) return;
+    final st = achStats;
+    final fresh = [
+      for (final a in achievements)
+        if (!achClaimed.contains(a.id) && a.done(st)) a,
+    ];
+    if (fresh.isEmpty) return;
+    for (final a in fresh) {
+      achClaimed.add(a.id);
+      _gainXp(a.xp);
+    }
+    newAchievements = [...newAchievements, ...fresh];
+    _prefs!.setStringList('achClaimed', achClaimed.toList());
+    _prefs!.setInt('xp', xp);
+    _prefs!.setInt('bricks', bricks);
+  }
+
+  @override
+  void notifyListeners() {
+    _claimAchievements();
+    super.notifyListeners();
+  }
+
+  Future<void> setPortrait(String id) async {
+    portraitId = id;
+    await _prefs?.setString('portrait', id);
+    notifyListeners();
+  }
+
+  Future<void> setFrame(String id) async {
+    frameId = id;
+    await _prefs?.setString('frame', id);
+    notifyListeners();
+  }
+
+  // ---------------- Matches ----------------
+
+  String get seasonId => currentSeason().id;
+  List<Match> get activeMatches => matches.where((m) => !m.settled).toList();
+  bool get canStartMatch => activeMatches.length < maxActiveMatches;
+
+  /// Liga-Punkte der laufenden Saison inkl. Fondshaus-Startbonus.
+  int get myLp => perks.seasonStartBonus + (seasonLp[seasonId] ?? 0);
+  List<int> get myRecord => seasonRecord[seasonId] ?? [0, 0, 0];
+  int get finishedThisSeason => myRecord.fold(0, (a, b) => a + b);
+
+  /// Gegner-Depot eines Bots: feste Strategie, nur erlaubte Anlageklassen.
+  List<Holding> _botPortfolio(Player bot) => botPortfolio(bot.strategy!, (s) => assetBySymbol(s).assetClass, unlocked);
+
+  Player get _meAsPlayer => Player(id: 'me', name: displayName, lp: myLp, tier: tier);
+
+  List<Match> _seedMatches() {
+    final now = DateTime.now();
+    final r = Random(7);
+    final mine = current.holdings;
+    return [
+      for (final (i, ago) in [(0, 18), (1, 11), (2, 25), (3, 31)])
+        (() {
+          final bot = makeBot(r, tier, 2500);
+          return Match(
+            id: 'seed$i',
+            opponent: bot.name,
+            opponentIsBot: true,
+            opponentMatches: bot.matchesPlayed,
+            start: now.subtract(Duration(days: ago)),
+            mine: mine,
+            theirs: _botPortfolio(bot),
+          );
+        })(),
+    ];
+  }
+
+  /// Renditen (ich, Gegner, Welt-ETF) eines Matches zum aktuellen Stand.
+  /// Demo: Monatsrendite eines historischen Monats, anteilig zur Laufzeit.
+  Future<double Function(String)> _monthReturn(Match m) async {
+    final syms = {...m.mine.map((h) => h.symbol), ...m.theirs.map((h) => h.symbol), benchmarkSymbol};
+    final px = await prices.monthly(syms, 24);
+    final len = px.values.map((l) => l.length).reduce(min);
+    final k = 1 + (m.id.hashCode.abs() % (len - 1));
+    return (String s) {
+      final l = px[s]!;
+      final o = l.length - len;
+      return l[o + k].close / l[o + k - 1].close - 1;
+    };
+  }
+
+  static double _port(List<Holding> h, double Function(String) ret) {
+    final tw = h.fold<double>(0, (a, x) => a + x.weight);
+    return tw == 0 ? 0 : h.fold<double>(0, (a, x) => a + x.weight / tw * ret(x.symbol));
+  }
+
+  Future<(double, double, double)> matchReturns(Match m) async {
+    if (m.settled) return (m.finalMine!, m.finalTheirs!, m.finalBench!);
+    final ret = await _monthReturn(m);
+    final f = m.progress();
+    return (f * _port(m.mine, ret) - m.feesPaid / m.capital, f * _port(m.theirs, ret), f * ret(benchmarkSymbol));
+  }
+
+  /// Beitrag jeder eigenen Position zur Match-Rendite, absteigend sortiert.
+  Future<List<(String, double)>> matchContributions(Match m) async {
+    final ret = await _monthReturn(m);
+    final f = m.settled ? 1.0 : m.progress();
+    final tw = m.mine.fold<double>(0, (a, x) => a + x.weight);
+    if (tw == 0) return [];
+    return [for (final h in m.mine) (h.symbol, f * h.weight / tw * ret(h.symbol))]..sort((a, b) => b.$2.compareTo(a.$2));
+  }
+
+  Future<String?> startMatch(List<Holding> holdings) async {
+    if (!canStartMatch) return tr('Du spielst schon $maxActiveMatches Matches.', 'You already play $maxActiveMatches matches.');
+    // Echte Spieler zuerst. Solange der Server fehlt, ist die Warteschlange leer,
+    // also gibt es einen Bot mit ähnlicher Stärke.
+    final opp = findOpponent(_meAsPlayer, const []);
+    final m = Match(
+      id: 'm${DateTime.now().microsecondsSinceEpoch}',
+      opponent: opp.name,
+      opponentIsBot: opp.isBot,
+      opponentMatches: opp.matchesPlayed,
+      start: DateTime.now(),
+      capital: matchCapital + perks.startCapitalBonus,
+      mine: holdings,
+      theirs: opp.isBot ? _botPortfolio(opp) : const [],
+      freeOrdersLeft: freeOrdersPerMatch + perks.extraFreeOrders + bonusOrders,
+    );
+    bonusOrders = 0;
+    await _prefs?.setInt('bonusOrders', 0);
+    matches.insert(0, m);
+    await _saveMatches();
+    notifyListeners();
+    return null;
+  }
+
+  OrderPlan planMatchRebalance(Match m, List<Holding> to) => planRebalance(
+    from: m.mine,
+    to: to,
+    value: m.capital,
+    classOf: (s) => assetBySymbol(s).assetClass,
+    freeLeft: m.freeOrdersLeft,
+    discount: perks.feeDiscount,
+  );
+
+  Future<void> rebalanceMatch(Match m, List<Holding> to) async {
+    final plan = planMatchRebalance(m, to);
+    final i = matches.indexWhere((x) => x.id == m.id);
+    matches[i] = m.copyWith(mine: to, freeOrdersLeft: m.freeOrdersLeft - plan.freeUsed, feesPaid: m.feesPaid + plan.total);
+    await _saveMatches();
+    notifyListeners();
+  }
+
+  /// Bargeld im Match (nicht investierter Teil des Startkapitals) in ganzen Euro.
+  int matchCash(Match m) => (m.capital * (1 - m.mine.fold<double>(0, (a, h) => a + h.weight))).round().clamp(0, m.capital.round());
+
+  /// Bestand eines Werts im Match in ganzen Euro.
+  int matchHeld(Match m, String sym) => (m.capital * m.mine.where((h) => h.symbol == sym).fold<double>(0, (a, h) => a + h.weight)).round();
+
+  /// Ziel-Depot nach Kauf (+) oder Verkauf (−) von [deltaEur] Euro.
+  List<Holding> tradedHoldings(Match m, String sym, int deltaEur) {
+    final cur = matchHeld(m, sym);
+    final next = (cur + deltaEur).clamp(0, cur + matchCash(m));
+    final h = [
+      for (final x in m.mine)
+        if (x.symbol != sym) x,
+    ];
+    if (next > 0) h.add(Holding(sym, next / m.capital));
+    return h;
+  }
+
+  /// Kaufen oder Verkaufen im laufenden Match. Gibt die Kosten zurück (Gebühr plus Spread).
+  Future<double> tradeMatch(Match m, String sym, int deltaEur) async {
+    final to = tradedHoldings(m, sym, deltaEur);
+    final plan = planMatchRebalance(m, to);
+    await rebalanceMatch(m, to);
+    return plan.total;
+  }
+
+  /// Rechnet beendete Matches ab: LP für die Saison, XP und Bausteine.
+  Future<void> settleMatches() async {
+    var changed = false;
+    for (var i = 0; i < matches.length; i++) {
+      final m = matches[i];
+      if (m.settled || !m.isOver()) continue;
+      final (me, opp, bench) = await matchReturns(m);
+      final sid = currentSeason(m.end).id;
+      final bailout = (bailoutsUsed[sid] ?? 0) < perks.bailoutsPerMonth && me < opp - Lp.drawBand;
+      final sc = scoreMatch(myReturn: me, oppReturn: opp, benchReturn: bench, perks: perks, streakBefore: winStreak, bailout: bailout);
+      if (bailout) bailoutsUsed[sid] = (bailoutsUsed[sid] ?? 0) + 1;
+      seasonLp[sid] = (seasonLp[sid] ?? 0) + sc.total;
+      final rec = seasonRecord[sid] ?? [0, 0, 0];
+      rec[sc.outcome.index]++;
+      seasonRecord[sid] = rec;
+      winStreak = sc.outcome == MatchOutcome.win ? winStreak + 1 : 0;
+      if (winStreak > bestStreak) bestStreak = winStreak;
+      if (sc.outcome == MatchOutcome.win && bench < 0) crisisWin = true;
+      if (me > 0 && opp < 0 && bench < 0) contrarianWin = true;
+      titanStreak = me > opp && me > bench ? titanStreak + 1 : 0;
+      if (titanStreak >= titanStreakNeeded) titanWin = true;
+      var gain = (sc.xp * (100 + tier.xpBonus) / 100).round() + experienceBonusXp(m.opponentMatches);
+      if (xpBoostLeft > 0) {
+        gain *= 2;
+        xpBoostLeft--;
+      }
+      _gainXp(gain);
+      bricks += sc.bricks + perks.extraBricksPerMatch;
+      matches[i] = m.copyWith(settledLp: sc.total, finalMine: me, finalTheirs: opp, finalBench: bench);
+      changed = true;
+    }
+    if (!changed) return;
+    // nur die letzten 20 beendeten Matches behalten
+    final done = matches.where((m) => m.settled).toList();
+    if (done.length > 20) matches.removeWhere((m) => m.settled && done.indexOf(m) >= 20);
+    await _saveMatches();
+    await _prefs?.setString('seasonLp', jsonEncode(seasonLp));
+    await _prefs?.setString('seasonRec', jsonEncode(seasonRecord));
+    await _prefs?.setString('bailouts', jsonEncode(bailoutsUsed));
+    await _prefs?.setInt('winStreak', winStreak);
+    await _prefs?.setInt('bestStreak', bestStreak);
+    await _prefs?.setBool('crisisWin', crisisWin);
+    await _prefs?.setBool('contrarianWin', contrarianWin);
+    await _prefs?.setBool('titanWin', titanWin);
+    await _prefs?.setInt('titanStreak', titanStreak);
+    await _prefs?.setInt('xp', xp);
+    await _prefs?.setInt('bricks', bricks);
+    notifyListeners();
+  }
+
+  Future<void> _saveMatches() async => _prefs?.setString('matches', jsonEncode(matches.map((m) => m.toJson()).toList()));
+
+  void _touchStreak() {
+    final t = today;
+    if (lastActiveDay == t) return;
+    final y = _day(DateTime.now().subtract(const Duration(days: 1)));
+    streak = lastActiveDay == y ? streak + 1 : 1;
+    lastActiveDay = t;
+    _gainXp(Xp.dailyLogin);
+    _prefs?.setInt('bricks', bricks);
+    _prefs?.setInt('streak', streak);
+    _prefs?.setString('lastDay', t);
+    _prefs?.setInt('xp', xp);
+  }
+
+  /// XP gutschreiben; jedes neu erreichte Level bringt seine Bausteine (siehe level_rewards.dart).
+  void _gainXp(int amount) {
+    final before = level, passBefore = passTier;
+    xp += amount;
+    for (var l = before + 1; l <= level; l++) {
+      bricks += levelBricks(l);
+      switch (levelPerk(l)) {
+        case LevelPerk.xpBoost:
+          xpBoostLeft += xpBoostMatches;
+        case LevelPerk.blueprint:
+          blueprints++;
+        case LevelPerk.orders:
+          bonusOrders += bonusOrdersPerPerk;
+        case null:
+          break;
+      }
+    }
+    _prefs?.setInt('xpBoost', xpBoostLeft);
+    _prefs?.setInt('blueprints', blueprints);
+    _prefs?.setInt('bonusOrders', bonusOrders);
+    // Saison-Pass: neue Stufen geben ihre Belohnung sofort
+    seasonXp[seasonId] = passXp + amount;
+    for (final r in passRewards.where((r) => r.tier > passBefore && r.tier <= passTier)) {
+      if (r.kind == PassKind.bricks) {
+        bricks += r.bricks;
+      } else {
+        passItems.add(r.key);
+      }
+    }
+    _prefs?.setString('seasonXp', jsonEncode(seasonXp));
+    _prefs?.setStringList('passItems', passItems.toList());
+  }
+
+  /// Gibt true zurück, wenn dadurch ein neues Level erreicht wurde.
+  Future<bool> addXp(int amount) async {
+    final before = level;
+    _gainXp(amount);
+    await _prefs?.setInt('xp', xp);
+    await _prefs?.setInt('bricks', bricks);
+    notifyListeners();
+    return level > before;
+  }
+
+  Future<void> completeMission(String id, int reward) async {
+    final key = '$today:$id';
+    if (doneMissions.contains(key)) return;
+    doneMissions.add(key);
+    await _prefs?.setStringList('missions', doneMissions.toList());
+    bricks += Bricks.mission;
+    await _prefs?.setInt('bricks', bricks);
+    await addXp(reward);
+  }
+
+  bool missionDone(String id) => doneMissions.contains('$today:$id');
+
+  Perks get perks => Perks(estate);
+
+  /// Höchstens so viele Bonus-Münzen vom Containerschiff pro Tag.
+  static const islandCoinsPerDay = 5;
+  int get islandCoinsToday => _prefs?.getString('islandCoinDay') == today ? (_prefs?.getInt('islandCoins') ?? 0) : _islandCoinsMem;
+  int _islandCoinsMem = 0;
+
+  /// Bonus-Münze über dem Containerschiff eingesammelt. Liefert false, wenn das Tageslimit erreicht ist.
+  Future<bool> collectIslandCoin() async {
+    final n = islandCoinsToday;
+    if (n >= islandCoinsPerDay) return false;
+    _islandCoinsMem = n + 1;
+    await _prefs?.setString('islandCoinDay', today);
+    await _prefs?.setInt('islandCoins', n + 1);
+    await addBricks(1);
+    return true;
+  }
+
+  Future<void> addBricks(int n) async {
+    bricks += n;
+    await _prefs?.setInt('bricks', bricks);
+    notifyListeners();
+  }
+
+  /// Kosten des nächsten Ausbaus, mit Bauplan zum halben Preis.
+  int costFor(Building b) {
+    final c = upgradeCost(b, estate[b.id] ?? 0);
+    return blueprints > 0 ? (c / 2).ceil() : c;
+  }
+
+  /// Baut oder erweitert ein Gebäude. false, wenn zu wenig Bausteine oder Maximalstufe.
+  Future<bool> upgrade(String id) async {
+    final b = buildingById(id);
+    final lv = estate[id] ?? 0;
+    if (lv >= maxBuildingLevel || level < b.levelReq) return false;
+    final cost = costFor(b);
+    if (bricks < cost) return false;
+    bricks -= cost;
+    if (blueprints > 0) {
+      blueprints--;
+      await _prefs?.setInt('blueprints', blueprints);
+    }
+    estate[id] = lv + 1;
+    await _prefs?.setInt('bricks', bricks);
+    await _prefs?.setString('estate', jsonEncode(estate));
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> markLesson(String id) async {
+    if (readLessons.add(id)) {
+      await _prefs?.setStringList('lessons', readLessons.toList());
+      bricks += Bricks.lesson;
+      await _prefs?.setInt('bricks', bricks);
+      await addXp((Xp.lesson * (1 + perks.lessonXpBonus)).round());
+    }
+  }
+
+  // ---------------- Freunde ----------------
+
+  bool isFriend(String name) => friends.contains(name);
+  bool isRequested(String name) => friendOut.contains(name);
+
+  Future<void> _saveFriends() async {
+    await _prefs?.setStringList('friends', friends);
+    await _prefs?.setStringList('friendIn', friendIn);
+    await _prefs?.setStringList('friendOut', friendOut);
+    notifyListeners();
+  }
+
+  /// Anfrage senden. Liegt schon eine Anfrage dieser Person vor, seid ihr direkt befreundet.
+  /// Ergebnis: 'sent', 'friends', 'already', 'self' oder 'empty'.
+  Future<String> sendFriendRequest(String raw) async {
+    final name = raw.trim();
+    if (name.isEmpty) return 'empty';
+    if (name == displayName || name.toUpperCase() == friendCode) return 'self';
+    if (friends.contains(name) || friendOut.contains(name)) return 'already';
+    if (friendIn.remove(name)) {
+      friends.add(name);
+      await _saveFriends();
+      return 'friends';
+    }
+    friendOut.add(name);
+    await _saveFriends();
+    return 'sent';
+  }
+
+  Future<void> acceptFriend(String name) async {
+    if (!friendIn.remove(name)) return;
+    if (!friends.contains(name)) friends.add(name);
+    await _saveFriends();
+  }
+
+  Future<void> declineFriend(String name) async {
+    friendIn.remove(name);
+    await _saveFriends();
+  }
+
+  Future<void> cancelFriendRequest(String name) async {
+    friendOut.remove(name);
+    await _saveFriends();
+  }
+
+  Future<void> removeFriend(String name) async {
+    friends.remove(name);
+    await _saveFriends();
+  }
+
+  Future<void> setName(String n) async {
+    displayName = n.trim().isEmpty ? displayName : n.trim();
+    await _prefs?.setString('name', displayName);
+    notifyListeners();
+  }
+
+  Future<void> setTitle(String id) async {
+    titleId = id;
+    await _prefs?.setString('title', id);
+    notifyListeners();
+  }
+
+  Future<void> setTier(Tier t) async {
+    tier = t;
+    await _prefs?.setString('tier', t.name);
+    notifyListeners();
+  }
+
+  UserIndex get current => indices.first;
+
+  Future<void> saveIndex(UserIndex idx) async {
+    final i = indices.indexWhere((e) => e.id == idx.id);
+    if (i >= 0) {
+      indices[i] = idx;
+    } else {
+      indices.insert(0, idx);
+    }
+    await _prefs?.setString('indices', jsonEncode(indices.map((e) => e.toJson()).toList()));
+    notifyListeners();
+  }
+
+  Future<void> deleteIndex(String id) async {
+    if (indices.length <= 1) return;
+    indices.removeWhere((e) => e.id == id);
+    await _prefs?.setString('indices', jsonEncode(indices.map((e) => e.toJson()).toList()));
+    notifyListeners();
+  }
+
+  Future<void> setAccent(Accent a) async {
+    accent = a;
+    await _prefs?.setString('accent', a.name);
+    notifyListeners();
+  }
+
+  Future<void> setDark(bool v) async {
+    dark = v;
+    await _prefs?.setBool('dark', v);
+    notifyListeners();
+  }
+
+  Future<void> setLang(String l) async {
+    lang = l;
+    setNumberLocale(l);
+    await _prefs?.setString('lang', l);
+    notifyListeners();
+  }
+
+  Future<void> deleteLocalData() async {
+    await _prefs?.clear();
+    indices = [_starter];
+    disclaimerAccepted = false;
+    riskScore = null;
+    notifyListeners();
+  }
+
+  Future<void> acceptDisclaimer() async {
+    disclaimerAccepted = true;
+    await _prefs?.setBool('disclaimer', true);
+    notifyListeners();
+  }
+
+  Future<void> setRisk(int score) async {
+    riskScore = score;
+    await _prefs?.setInt('risk', score);
+    notifyListeners();
+  }
+}
+
+/// Einfacher Zugriff auf den App-Zustand im Widget-Baum.
+class AppScope extends InheritedNotifier<AppState> {
+  const AppScope({super.key, required AppState state, required super.child}) : super(notifier: state);
+  static AppState of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<AppScope>()!.notifier!;
+}
+
+extension TrX on BuildContext {
+  AppState get app => AppScope.of(this);
+  String tr(String de, String en) => AppScope.of(this).tr(de, en);
+}

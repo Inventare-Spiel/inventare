@@ -1,0 +1,35 @@
+{
+    "name": "Inventare",
+    "short_name": "Inventare",
+    "start_url": ".",
+    "display": "standalone",
+    "background_color": "#080b11",
+    "theme_color": "#080b11",
+    "description": "Inventare – das Investment-Spiel. Simuliert, ohne echtes Geld.",
+    "orientation": "portrait-primary",
+    "prefer_related_applications": false,
+    "icons": [
+        {
+            "src": "icons/Icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-maskable-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "icons/Icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ]
+}

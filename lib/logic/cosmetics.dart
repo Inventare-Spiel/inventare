@@ -1,0 +1,210 @@
+import '../models.dart';
+
+/// Profilbilder (Investoren-Archetypen, keine echten Personen) und Prestige-Rahmen.
+/// Die Grafiken liegen als SVG unter assets/portraits und assets/frames.
+/// Seltenheit von Profilbildern und Rahmen: je seltener, desto edler die Grafik.
+enum Rarity { common, rare, epic, legendary, elite }
+
+extension RarityLabel on Rarity {
+  String label(String lang) =>
+      lang == 'en' ? const ['Common', 'Rare', 'Epic', 'Legendary', 'Elite'][index] : const ['Gewöhnlich', 'Selten', 'Episch', 'Legendär', 'Elite'][index];
+  int get color => const [0xFF94A3B8, 0xFF38BDF8, 0xFFA855F7, 0xFFF5B83D, 0xFFF472B6][index];
+}
+
+/// So viele Matches in Folge vor Gegner und Welt-ETF bringen die Titan-Krone.
+const titanStreakNeeded = 5;
+
+class PortraitDef {
+  final String id, de, en;
+  final int rank; // Rang (1..10), ab dem frei; 0 = Sonderbedingung
+  final String? reqDe, reqEn;
+  const PortraitDef(this.id, this.de, this.en, this.rank, [this.reqDe, this.reqEn]);
+  String get asset => 'assets/portraits/$id.svg';
+
+  Rarity get rarity => id == 'tycoon'
+      ? Rarity.rare
+      : rank == 0
+      ? Rarity.elite
+      : rank == 1
+      ? Rarity.common
+      : rank <= 3
+      ? Rarity.rare
+      : rank <= 6
+      ? Rarity.epic
+      : Rarity.legendary;
+}
+
+const portraits = [
+  PortraitDef('analyst', 'Junior-Analystin', 'Junior Analyst', 1),
+  PortraitDef('broker', 'Börsenmakler', 'Stockbroker', 1),
+  PortraitDef('quant', 'Quant', 'Quant', 2),
+  PortraitDef('crypto', 'Krypto-Pionier', 'Crypto Pioneer', 3),
+  PortraitDef('baron', 'Rohstoff-Baron', 'Commodity Baron', 4),
+  PortraitDef('titan', 'Hedgefonds-Titanin', 'Hedge Fund Titan', 5),
+  PortraitDef('wolf', 'Wall-Street-Wolf', 'Wall Street Wolf', 6),
+  PortraitDef('chair', 'Zentralbank-Chefin', 'Central Bank Chair', 7),
+  PortraitDef('oracle', 'Das Orakel', 'The Oracle', 9),
+  PortraitDef('tycoon', 'Tycoon', 'Tycoon', 0, 'Silber-Liga', 'Silver league'),
+  PortraitDef('macro', 'Makro-Legende', 'Macro Legend', 0, 'Rang 10', 'Rank 10'),
+  PortraitDef('monarch', 'Marktkönig', 'Market Monarch', 0, 'Liga Legendär', 'Legendary league'),
+];
+
+/// Form des Porträt-Ausschnitts. Quadrat = kein Zuschnitt.
+enum FrameShape { square, circle, hex, oct, shield }
+
+class FrameDef {
+  final String id, de, en, reqDe, reqEn;
+  final bool limited;
+  final int? glow; // Farbe der Aura bei Prestige-Rahmen
+  final FrameShape shape;
+  final Rarity rarity;
+  final int rank; // ab diesem Rang (1..10) frei, 0 = andere Bedingung
+  const FrameDef(
+    this.id,
+    this.de,
+    this.en,
+    this.reqDe,
+    this.reqEn, {
+    this.limited = false,
+    this.glow,
+    this.shape = FrameShape.square,
+    this.rarity = Rarity.common,
+    this.rank = 0,
+  });
+  String asset(String lang) => 'assets/frames/${id}_${lang == 'en' ? 'en' : 'de'}.svg';
+}
+
+const frames = [
+  FrameDef('plain', 'Schlicht', 'Plain', 'frei', 'free'),
+  FrameDef('bronze', 'Bronze-Rahmen', 'Bronze frame', 'ab Rang 2', 'from rank 2', rank: 2),
+  FrameDef('silver', 'Silber-Orden', 'Silver order', 'ab Rang 4', 'from rank 4', rarity: Rarity.rare, rank: 4),
+  FrameDef('bell', 'Börsenglocke', 'Opening bell', 'Börse auf der Insel', 'Exchange on your island', rarity: Rarity.rare),
+  FrameDef('veteran', 'Krisen-Veteran', 'Crisis veteran', 'Sieg, obwohl der Welt-ETF fällt', 'Win while the world ETF falls', rarity: Rarity.rare),
+  FrameDef('halving', 'Halving', 'Halving', 'Bankturm gebaut', 'Bank tower built', glow: 0xFFF7931A, shape: FrameShape.oct, rarity: Rarity.rare),
+  FrameDef('bear', 'Bärenmarkt', 'Bear market', 'Tresorbank Stufe 3', 'Vault bank level 3', shape: FrameShape.shield, rarity: Rarity.rare),
+  FrameDef('deco', 'Art-déco-Börse', 'Art deco exchange', 'ab Rang 6', 'from rank 6', rarity: Rarity.rare, rank: 6),
+  FrameDef('bull', 'Bullenmarkt', 'Bull market', '5 Siege in Folge', '5 wins in a row', glow: 0xFFF59E0B, rarity: Rarity.epic),
+  FrameDef('neon', 'Neon-Trader', 'Neon trader', 'Handelssaal Stufe 3', 'Trading hall level 3', glow: 0xFF22D3EE, shape: FrameShape.oct, rarity: Rarity.epic),
+  FrameDef('emerald', 'Smaragd-Orden', 'Emerald order', 'Liga Platin', 'Platinum league', glow: 0xFF10B981, shape: FrameShape.hex, rarity: Rarity.epic),
+  FrameDef(
+    'winter',
+    'Winter 2026',
+    'Winter 2026',
+    'Saison-Pass Dez. 2026, Stufe 8',
+    'Season pass Dec 2026, tier 8',
+    limited: true,
+    glow: 0xFFBFE6FF,
+    rarity: Rarity.epic,
+  ),
+  FrameDef('gold', 'Gold-Ehrenrahmen', 'Gold honour frame', 'ab Rang 8', 'from rank 8', glow: 0xFFFFD36B, rarity: Rarity.epic, rank: 8),
+  FrameDef('diamond', 'Saphir-Orden', 'Sapphire order', 'Liga Diamant', 'Diamond league', glow: 0xFF60A5FA, rarity: Rarity.epic),
+  FrameDef(
+    'ruby',
+    'Rubin-Krone',
+    'Ruby crown',
+    '10 Siege in einer Saison',
+    '10 wins in one season',
+    glow: 0xFFE11D48,
+    shape: FrameShape.hex,
+    rarity: Rarity.legendary,
+  ),
+  FrameDef(
+    'contrarian',
+    'Gegen den Strom',
+    'Against the tide',
+    'Im Plus, Gegner und Welt-ETF im Minus',
+    'Up while rival and world ETF are down',
+    glow: 0xFF2DD4BF,
+    shape: FrameShape.shield,
+    rarity: Rarity.legendary,
+  ),
+  FrameDef('legend', 'Legendär', 'Legendary', 'Liga Legendär', 'Legendary league', glow: 0xFFFF4F6D, rarity: Rarity.legendary),
+  FrameDef('obsidian', 'Obsidian', 'Obsidian', 'ab Rang 10', 'from rank 10', glow: 0xFFF5C35B, shape: FrameShape.circle, rarity: Rarity.legendary, rank: 10),
+  FrameDef(
+    'champion',
+    'Champion',
+    'Champion',
+    'Platz 1 am Saisonende',
+    '1st place at season end',
+    glow: 0xFFFFD36B,
+    shape: FrameShape.circle,
+    rarity: Rarity.legendary,
+  ),
+  FrameDef(
+    'apex',
+    'Titan-Krone',
+    'Titan crown',
+    '5 Matches in Folge vor Gegner und Welt-ETF',
+    '5 matches in a row ahead of rival and world ETF',
+    glow: 0xFFE0E7FF,
+    rarity: Rarity.legendary,
+  ),
+  // Elite: nur Platz 1 am Saisonende in den zwei besten Ligen.
+  FrameDef(
+    'throne_epic',
+    'Amethyst-Thron',
+    'Amethyst throne',
+    'Platz 1 in der Liga Episch',
+    '1st place in the Epic league',
+    glow: 0xFFC084FC,
+    shape: FrameShape.circle,
+    rarity: Rarity.elite,
+  ),
+  FrameDef(
+    'throne_legend',
+    'Sonnenthron',
+    'Sun throne',
+    'Platz 1 in der Liga Legendär',
+    '1st place in the Legendary league',
+    glow: 0xFFFFCF3A,
+    shape: FrameShape.circle,
+    rarity: Rarity.elite,
+  ),
+];
+
+/// Freischalt-Regeln. [rank] 1..10, [bestStreak] längste Siegesserie,
+/// [hasBourse] Börse gebaut, [crisisWin] Sieg bei fallendem Welt-ETF.
+bool portraitUnlocked(PortraitDef p, {required int rank, required Tier tier}) => switch (p.id) {
+  'tycoon' => tier.index >= Tier.silver.index,
+  'macro' => rank >= 10,
+  'monarch' => tier == Tier.legendary,
+  _ => rank >= p.rank,
+};
+
+bool frameUnlocked(
+  FrameDef f, {
+  required int rank,
+  required Tier tier,
+  required int bestStreak,
+  required bool hasBourse,
+  required bool crisisWin,
+  bool contrarianWin = false,
+  bool titanWin = false,
+  Map<String, int> estate = const {},
+  int seasonWins = 0,
+  int seasonTitles = 0,
+  Set<String> titleTiers = const {},
+  DateTime? now,
+}) {
+  return switch (f.id) {
+    'plain' => true,
+    'bronze' || 'silver' || 'gold' || 'deco' || 'obsidian' => rank >= f.rank,
+    'bull' => bestStreak >= 5,
+    'winter' => false, // nur über den Saison-Pass Dezember 2026 (Stufe 8)
+    'bell' => hasBourse,
+    'veteran' => crisisWin,
+    'diamond' => tier.index >= Tier.diamond.index,
+    'legend' => tier == Tier.legendary,
+    'bear' => (estate['vault'] ?? 0) >= 3,
+    'neon' => (estate['trade'] ?? 0) >= 3,
+    'halving' => (estate['tower'] ?? 0) >= 1,
+    'emerald' => tier.index >= Tier.platinum.index,
+    'ruby' => seasonWins >= 10,
+    'champion' => seasonTitles >= 1,
+    'contrarian' => contrarianWin,
+    'apex' => titanWin,
+    'throne_epic' => titleTiers.contains(Tier.epic.name),
+    'throne_legend' => titleTiers.contains(Tier.legendary.name),
+    _ => false,
+  };
+}

@@ -1,0 +1,155 @@
+# Inventare
+
+Ein kompetitives Investment-Spiel für Android (Flutter). Spieler treten in 1-gegen-1-Matches gegeneinander an,
+sammeln Liga-Punkte (LP) und bauen eine Finanz-Insel, deren Gebäude die Punktevergabe beeinflussen.
+Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberatung.
+
+## Spielprinzip
+
+- **Matches:** 1-gegen-1, 30 Tage, höchstens 5 gleichzeitig, 10.000 € virtuelles Startkapital zu aktuellen Kursen.
+  Handeln jederzeit: 3 Gratis-Orders pro Match, danach 1 € plus Spread. Nicht investiertes Geld bleibt als Bargeld im Depot (0 % Rendite).
+- **Punkte pro Match:**
+  - Sieg: +500 LP, dazu +100 je 0,5 Prozentpunkte Vorsprung (höchstens +500).
+  - Niederlage: −300 LP, dazu −50 je 0,5 Prozentpunkte Rückstand (höchstens −300).
+  - Unentschieden: +150 LP. Welt-ETF geschlagen: +200 LP.
+- **Titel-Leiter:** 10 Ränge mit eigenem Abzeichen (Bronze-Winkel, Silber-Schilde, Gold-Sterne, Kronen),
+  vom Einsteiger bis zum Orakel der Märkte; die Schilder werden mit dem Rang farbiger.
+- **Bots:** Solange nicht genug echte Spieler da sind, füllen Bots die 30er-Gruppen und die Matches auf.
+  Echte Spieler kommen immer zuerst (gleiche Liga, möglichst ähnliche LP), nur der Rest wird mit Bots aufgefüllt.
+  Bots sind überall mit „BOT“ gekennzeichnet und halten feste Strategie-Depots (z. B. Welt-ETF-Fan, Tech-Jäger),
+  die sich mit echten Kursen bewegen. Logik: `lib/logic/matchmaking.dart`. Der Server muss dieselben Regeln umsetzen.
+- **Insel:** Isometrische Insel mit eigenen Wahrzeichen je Gebäude (Glas-Büroturm mit Fonds-Logo, Handelssaal mit
+  Kurs-Laufband, goldener Bulle, Tresortür, Kuppel mit Doktorhut, Wolkenkratzer mit Radar, Containerhafen,
+  Tempel mit Euro-Giebel, Börse mit Glocke). Grafiken als SVG in assets/island und assets/buildings,
+  erzeugt aus tools/art (Node). Unter der Insel stehen alle Gebäude mit Symbol, Stufe, Kosten für den nächsten Ausbau und dem,
+  was die nächste Stufe bringt.
+- **Liga:** Monatssaison in Gruppen zu 30, Bronze bis Legendär. Die Besten steigen auf, die Letzten ab.
+  Aufsteigen kann nur, wer mindestens 3 Matches beendet hat. Jede Liga schaltet neue Anlageklassen frei,
+  bringt eine Belohnung beim Erreichen, einen XP-Bonus pro Match (Silber +5 % bis Legendär +30 %)
+  und Bausteine am Saisonende (10 bis 150). Die Übersicht "Alle Ligen" öffnet sich per Tipp auf die eigene Liga.
+- **Insel:**
+  - Bausteine aus Matches kaufen Gebäude.
+  - Fondshaus: +75 LP Saison-Startbonus je Stufe.
+  - Handelssaal: −20 % Gebühren und +1 Gratis-Order je Stufe.
+  - Tresorbank: −10 % Minuspunkte je Stufe.
+  - Bullen-Platz: +20 LP je Sieg in Folge und Stufe (bis zur 5er-Serie).
+  - Börse: +5 % auf Siegpunkte je Stufe.
+  - Zentralbank: 1 Niederlage pro Monat ohne Minuspunkte, auf Stufe 3 zwei.
+  - Bankturm ermöglicht Scouting: Stufe 1 zeigt die größte Position des Gegnerdepots, Stufe 2 die zwei größten, Stufe 3 die drei größten.
+  - Konzernzentrale: +150 € Startkapital pro Stufe in neuen Matches (ändert nur das Gebühren-Gewicht, nicht die Rendite-Wertung).
+  - Parlament: +1 Baustein pro beendetem Match und Stufe.
+  - Jedes Gebäude hat 3 Stufen mit eigenem Design (klein, ausgebaut, prachtvoll).
+  - Freischaltung nach Spieler-Level: zum Start 4 Gebäude (Handelssaal, Bullen-Platz, Tresorbank, Akademie),
+    dann Fondshaus (Lv 3), Konzernzentrale (5), Bankturm (6), Welthafen (8), Parlament (10), Zentralbank (12), Börse (15).
+  - Die Insel ist eine kleine Stadt (6 x 4 Kacheln): Häuser, Schule, Park, Teich, Einkaufszentrum mit Parkplatz und Sportplatz;
+    die Spielgebäude sind darin eingebettet. Containerschiffe legen am Hafen an, Autos fahren und parken, Leute gehen spazieren.
+    Alles Bewegliche wird mit den Gebäuden nach Tiefe sortiert (lib/widgets/island.dart, gleiche Wege wie tools/art/island.js).
+  - Die Insel lebt: ein Frachter legt am Hafen an, Segelboote kreuzen, Leute laufen aus dem Parlament.
+    Tipp auf ein Gebäude springt zu seinem Eintrag in der Ausbau-Liste.
+- **Startseite im Liga-Look:** Wappen, Farbe und Muster der eigenen Liga im Hintergrund, vorne "Tritt einem Match bei!" und die laufenden Duelle.
+- **Rang und Level:** 30 Level (10 Titel x 3 Sterne) mit steigender XP-Kurve: XP bis zum nächsten Level = 150 × 1,11^(Level−1),
+  gerundet auf 10. Level 2 nach 150 XP, Level 10 nach 2.130 XP, Level 30 nach rund 26.800 XP (lib/logic/progression.dart).
+  Tipp auf den Titel im Profil öffnet das Rang-Popup: erreichte Titel, "Du bist hier" mit XP bis zum nächsten Stern und Titel,
+  kommende Titel abgedunkelt mit ihren großen Belohnungen.
+- **Level-Belohnungen** (lib/logic/level_rewards.dart): Münzen wachsen mit dem Rang (15 am Anfang, 60 im letzten Rang),
+  jeder neue Titel gibt einen großen Batzen (40 bis 220). Jeder dritte Stern bringt reihum ein Extra: Doppel-XP für 3 Matches,
+  einen Bauplan (nächster Ausbau −50 %) oder 2 Gratis-Orders fürs nächste Match. Dazu Gebäude, Profilbilder und Rahmen.
+  Die Karte "Nächste Belohnung" im Profil zeigt nur das nächste Level groß; Tipp öffnet ein Popup mit "Als Nächstes" und allem,
+  was danach kommt (vergangene Level werden nicht gezeigt).
+- **Seltenheit:** Profilbilder und Rahmen sind Gewöhnlich, Selten, Episch, Legendär oder Elite. Zum Start gibt es nur 2 schlichte
+  Profilbilder; je seltener, desto edler die Grafik (Strahlenkranz, Funkeln, Aurora). Elite gibt es nur für Platz 1 am
+  Saisonende in den zwei besten Ligen: "Amethyst-Thron" (Episch) und "Sonnenthron" (Legendär), freigeschaltet über
+  seasonTitleTiers (vom Server gesetzt). "Champion", "Titan-Krone" und "Gegen den Strom" (im Plus, Gegner und Welt-ETF im Minus) sind Legendär.
+- **Saison-Pass:** 20 Stufen pro Monat, 100 Saison-XP je Stufe, kostenlos. Belohnungen: Bausteine, Profilbilder und Rahmen (bleiben für immer).
+  Karte in der Liga, Tipp zeigt alle Stufen mit Vorschau (lib/logic/season_pass.dart).
+- **Top-Ligen:** Aufstieg nach Episch braucht 6 Gebäude, davon 2 auf Stufe 3; nach Legendär 9 Gebäude, 4 auf Stufe 3 und die Börse.
+- **Saisonhistorie und Punkte-Analyse:** alle beendeten Matches mit Punkten (Tipp öffnet die Analyse); im Profil die Aufteilung der Punkte, absolut oder relativ.
+- **Insel-Hinweise:** Bezahlbare, freigeschaltete Gebäude leuchten beim Öffnen der Insel und nach einem Ausbau kräftig auf, danach sanfter Schimmer. Zoom per Fingern oder Knöpfen.
+- **Gegnersuche:** "Gegner suchen" öffnet einen Ladeschirm mit Radar-Animation, danach die Zuteilung im VS-Stil
+  (lib/screens/matchmaking.dart). Gesucht wird zuerst in der eigenen Liga mit möglichst ähnlichen LP.
+  Erfahrene Gegner bringen extra XP: ab 100 gespielten Matches +15 XP, ab 300 Matches +30 XP.
+- **Insel-Wetter und Überraschungen** (lib/widgets/island_sky.dart): Wolken, Regen und Sturm mit höheren Wellen wechseln sich ab,
+  der Leuchtturm leuchtet ab und zu (bei Regen durchgehend), selten springt ein Delfin. Ab und zu ploppt über dem Containerschiff
+  im Hafen eine Münze auf; Antippen gibt 1 Münze (höchstens 5 pro Tag).
+- **Währung:** Bausteine werden als goldene Münze mit Säulen-Prägung gezeigt (lib/widgets/coin.dart).
+- **Profilkarte:** Tipp auf einen Gegner oder Ligaspieler zeigt Bild, Rahmen, Titel, aktuelle und beste Liga sowie einen Vergleich mit dir.
+- **XP:** Prestige (Rang mit 10 Titeln × 3 Sternen, Profilbilder, Rahmen, Saison-Pass).
+- **Testlabor:** Depot bauen, Backtest über 1, 5 oder 10 Jahre, dann als Startdepot ins Match.
+  1.138 Werte in lib/data/catalog.dart: 925 Aktien (S&P 500, DAX, MDAX und SDAX-Auswahl, Europa, Schweiz, Großbritannien,
+  Asien und beliebte US-Wachstumswerte), 93 ETFs, 93 Kryptos und weitere Klassen. Erzeugt mit tools/catalog/mkcat2.py.
+  Die Suche findet Name, Kürzel, ISIN, Region und Stichworte (z. B. "Google", "Ozempic", "nestle" ohne Akzent).
+  Kategorien zeigen zuerst die beliebtesten Werte, dann alle von A bis Z.
+  Kaufen und Verkaufen statt Gewichten: Tipp auf einen Wert öffnet "Kaufen/Verkaufen" mit Betrag in € und Schnellwahl;
+  das Budget ist fest 10.000 € wie im Match ("Verfügbar" zeigt den Rest).
+- **Match-Ansicht:** Renditediagramm mit Tabs 1 Tag, 1 Woche, 1 Monat. Im Monat endet die Kurve beim heutigen Stand, der Rest bleibt frei.
+  Die Punkte zeigen Sieg, Vorsprung usw., alle Gebäude-Effekte zusammen als "Gebäude-Boni", darunter Summenstrich und Gesamt.
+  Solange der Server keine Tageskurse liefert, ist der Verlauf eine feste Darstellung, die bei der echten Rendite endet (lib/logic/match_series.dart).
+- **Symbole:** eigene App-Symbole statt Emojis (lib/widgets/game_icon.dart).
+- **Match-Ansicht (v1.7):** Reihenfolge Duell, Renditediagramm, Depot mit "Handeln", Top & Flop, Punkte, Scouting.
+  Tipp auf eine Position öffnet Kaufen/Verkaufen, "Handeln" öffnet die Suche über alle Werte (AppState.tradeMatch).
+- **Depots:** im Testlabor anlegen, benennen, speichern, löschen und später ändern. Ein Rest bleibt als Bargeld,
+  es muss nicht alles investiert sein. Das gewählte Startdepot wird beim Match-Start immer frisch geladen.
+- **Erfolge:** 13 Erfolge in vier Seltenheiten (Bronze, Silber, Gold, Legende), jeder gibt einmalig XP (lib/logic/achievements.dart).
+- **Profil:** Farben der eigenen Liga, Liga-Weg mit allen Abzeichen und dem nächsten Aufstieg samt Belohnung.
+- **Titan-Krone:** 5 Matches in Folge vor Gegner und Welt-ETF.
+- **v1.11:** Erfolge im Profil als kompaktes Feld, Tipp öffnet alle Erfolge, Tipp auf einen Erfolg zeigt Anforderung und Fortschritt.
+  XP nach Schwierigkeit (Bronze 40–60, Silber 70–100, Gold 120–200, Legende 350–600).
+  Freunde (lib/screens/friends.dart): Freundescode, Anfragen senden/annehmen/ablehnen, Liste, Profile; "Als Freund hinzufügen" auch im Spielerprofil.
+  Bis der Server Anfragen zustellt, liegen sie lokal (zwei Demo-Anfragen).
+  Liga-Popup mit kurzen Chips und runden Status-Abzeichen, Liga-Weg beginnt bei der eigenen Liga, gesperrte Ligen behalten ihre Farbe.
+  Saison-Pass: Tipp auf jede Belohnung zeigt sie groß. Siegquote statt Bilanz in Spielerprofil und Rangliste.
+- **Gebäude:** In der Liste steht nur der Gesamteffekt nach dem nächsten Ausbau, ein Tipp zeigt alle Stufen im Popup.
+- **Testlabor (v1.9):** Design B: Depot-Karte in Blau/Türkis, jede Position als Kachel mit eigener ruhiger Farbe (labColors in builder.dart), hell und dunkel.
+- **Liga (v1.8):** Liga-Popup öffnet bei der angetippten Liga (showLeaguesSheet). Fremde Profile zeigen die letzten 5 Matches statt der Siegquote.
+
+Die Spielregeln stehen zentral in `lib/logic/match.dart` (Punkte) und `lib/logic/estate.dart` (Gebäude).
+
+## Starten
+
+```bash
+flutter pub get
+flutter run                     # Demo-Modus mit simulierten Kursen und Mitspielern
+flutter test                    # Logik-, Insel- und App-Tests
+```
+
+Mit Server (sobald ein Supabase-Projekt existiert):
+
+```bash
+flutter run --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...
+```
+
+## Aufbau
+
+| Ordner | Inhalt |
+| --- | --- |
+| `lib/logic/` | Reine Spiellogik: Matches, Liga, Gebühren, Backtest, Ränge, Insel |
+| `lib/data/` | Katalog, Kursdaten (Demo/Supabase), Liga-Dienst |
+| `lib/state/` | App-Zustand, Speicherung, Match-Abrechnung |
+| `lib/screens/` | Matches, Match-Analyse, Liga, Insel, Testlabor, Profil, Lernen, Einstellungen |
+| `lib/widgets/` | Insel-Grafik, Liga-Abzeichen, gemeinsame Bausteine |
+
+## Noch offen
+
+- Testlabor: neues Design gemeinsam mit Schaf festlegen (Funktionen sind fertig).
+- Münzen langfristig wertvoller machen: Vorschläge an Schaf (Münz-Shop für Rahmen/Profilbilder, Gebäudestufen 4 und 5, Saison-Lotterie).
+- Supabase-Backend: Tabellen, Matchmaking und Abrechnung auf dem Server, nächtlicher Kursabruf, Freundschaftsanfragen,
+  Saison-Titel je Liga (seasonTitleTiers für die Thron-Rahmen).
+  Bei 1.138 Werten braucht der Kursabruf einen Anbieter mit Sammelabfragen (z. B. Tageskurse pro Börse) oder nur die Werte, die gerade in Depots liegen.
+  Für die Match-Diagramme (1 Tag/1 Woche) braucht der Server Tages- bzw. Stundenkurse.
+- Ganz am Ende: Sounds für Liga-Aufstieg, Gebäude-Ausbau, Level-up, Saison-Pass-Stufe und Match-Ende (kurz, dezent, in den Einstellungen abschaltbar).
+- Später: Test-Match als geführte Einführung direkt nach der Installation.
+- Für den Play Store:
+  - Entwicklerkonto
+  - Datenschutzerklärung
+  - Konto-Löschung
+  - Finanzdienst-Erklärung
+  - 12 Tester für 14 Tage
+
+## Testphase (ab v1.12)
+
+1. **Test-APK über GitHub Actions:** `.github/workflows/android.yml` baut bei jedem Push APK und App Bundle
+   (analyze und Tests laufen vorher). Download unter Actions > Lauf > Artifacts. Ohne Upload-Schlüssel wird mit dem Debug-Schlüssel signiert.
+2. **Upload-Schlüssel für Google Play:** `android/key.properties` (storeFile, storePassword, keyAlias, keyPassword) lokal,
+   oder GitHub Secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD. Nie einchecken.
+3. **Supabase:** Tabellen, Matchmaking (Liga-Gegner, Bot als Ersatz, wie `findOpponent`), Abrechnung, Freunde, Kursabruf.
+4. **Google Play:** interner Test, dann geschlossener Test (neue private Konten: mind. 12 Tester über 14 Tage), dann Produktion.

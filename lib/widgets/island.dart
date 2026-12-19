@@ -1,0 +1,706 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+
+import '../logic/estate.dart';
+import 'island_sky.dart';
+
+/// Isometrische Insel-Stadt. Grundfläche, Gebäude und Stadt-Deko sind SVG-Grafiken
+/// (assets/island, assets/buildings, erzeugt aus tools/art). Schiffe, Autos und Leute
+/// werden live gezeichnet und mit den Gebäuden nach Tiefe sortiert, damit niemand
+/// über ein Dach läuft. Tippen wählt ein Gebäude aus.
+class IslandView extends StatefulWidget {
+  final Map<String, int> levels;
+  final int playerLevel;
+  final String selected;
+  final ValueChanged<String> onSelect;
+
+  /// Gebäude, die du gerade ausbauen kannst: leuchten beim Öffnen einmal auf, danach sanfter Schimmer.
+  final Set<String> upgradable;
+
+  /// Tab-Index, bei dessen Auswahl das Aufleuchten neu startet (null = nur beim ersten Anzeigen).
+  final ValueListenable<int>? tab;
+  final int tabIndex;
+
+  /// Antippen der seltenen Bonus-Münze über dem Containerschiff.
+  final VoidCallback? onCoin;
+
+  /// Startpunkt der Inselzeit in Sekunden (null = zufällig, damit Wetter und Münzen variieren).
+  final double? clockOffset;
+  const IslandView({
+    super.key,
+    required this.levels,
+    required this.playerLevel,
+    required this.selected,
+    required this.onSelect,
+    this.upgradable = const {},
+    this.tab,
+    this.tabIndex = 2,
+    this.onCoin,
+    this.clockOffset,
+  });
+
+  static const vw = 420.0, vh = 300.0;
+  static const ox = 170.0, oy = 88.0, tw = 40.0, th = 20.0;
+  static const sc = tw / 48; // Sprite-Maßstab (Sprite-Box 100 x 110, Grundfläche bei 50/90)
+
+  /// Feste Stadt-Kacheln: Häuser, Schule, Park, Teich, Einkaufszentrum, Parkplatz, Sportplatz.
+  static const decor = <(String, int, int)>[
+    ('houses0', 1, 0), ('school', 3, 0), ('houses1', 5, 0), ('park', 3, 1), ('pond', 5, 1), ('houses2', 0, 2), ('houses3', 3, 2), //
+    ('mall', 4, 2), ('parking', 5, 2), ('houses4', 0, 3), ('houses5', 3, 3), ('sports', 4, 3), ('houses1', 5, 3),
+  ];
+
+  /// Bildschirmpunkt (viewBox) eines Rasterpunkts.
+  static Offset tile(double x, double y) => Offset(ox + (x - y) * tw, oy + (x + y) * th);
+
+  /// Grafik eines Gebäudes je nach Zustand: gesperrt, Baustelle oder Stufe 1..3.
+  static String spriteFor(Building b, int level, int playerLevel) {
+    if (playerLevel < b.levelReq) return 'assets/buildings/locked.svg';
+    if (level <= 0) return 'assets/buildings/site.svg';
+    return 'assets/buildings/${b.id}_${level.clamp(1, maxBuildingLevel)}.svg';
+  }
+
+  @override
+  State<IslandView> createState() => _IslandViewState();
+}
+
+/// Einmal geladene SVG-Bilder (für alle Inseln geteilt).
+final Map<String, PictureInfo> _pics = {};
+
+class _IslandViewState extends State<IslandView> with TickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat(reverse: true);
+  // Takt für Schiffe, Autos und Leute (28 Minuten pro Runde, t in Sekunden)
+  static const _period = 1680.0;
+  late final AnimationController _life = AnimationController(vsync: this, duration: const Duration(seconds: 1680))..repeat();
+  // Einmaliges Aufleuchten der ausbaubaren Gebäude
+  late final AnimationController _intro = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200))..forward();
+
+  late final double _offset = widget.clockOffset ?? math.Random().nextDouble() * _period;
+  double get _t => (_life.value * _period + _offset) % _period;
+  final Set<int> _coins = {};
+  double? _coinAt;
+
+  void _onTab() {
+    if (widget.tab?.value == widget.tabIndex) {
+      _justUpgraded = {};
+      _intro.forward(from: 0);
+    }
+  }
+
+  List<String> get _paths => [
+    'assets/island/base.svg',
+    for (final b in buildings) IslandView.spriteFor(b, widget.levels[b.id] ?? 0, widget.playerLevel),
+    for (final d in IslandView.decor) 'assets/buildings/${d.$1}.svg',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    widget.tab?.addListener(_onTab);
+    _load();
+  }
+
+  /// Gerade ausgebaute Gebäude leuchten einmal kräftig auf.
+  Set<String> _justUpgraded = {};
+
+  @override
+  void didUpdateWidget(IslandView old) {
+    super.didUpdateWidget(old);
+    final up = {
+      for (final e in widget.levels.entries)
+        if (e.value > (old.levels[e.key] ?? 0)) e.key,
+    };
+    if (up.isNotEmpty) {
+      _justUpgraded = up;
+      _intro.forward(from: 0);
+    }
+    _load();
+  }
+
+  Future<void> _load() async {
+    final missing = _paths.where((p) => !_pics.containsKey(p)).toSet();
+    if (missing.isEmpty) return;
+    for (final p in missing) {
+      _pics[p] = await vg.loadPicture(SvgAssetLoader(p), null);
+    }
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    widget.tab?.removeListener(_onTab);
+    _intro.dispose();
+    _pulse.dispose();
+    _life.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AspectRatio(
+    aspectRatio: IslandView.vw / IslandView.vh,
+    child: LayoutBuilder(
+      builder: (context, c) {
+        final k = c.maxWidth / IslandView.vw;
+        final sel = buildings.where((b) => b.id == widget.selected).firstOrNull;
+        final sprites = <(int, int, String)>[
+          for (final b in buildings) (b.gx, b.gy, IslandView.spriteFor(b, widget.levels[b.id] ?? 0, widget.playerLevel)),
+          for (final d in IslandView.decor) (d.$2, d.$3, 'assets/buildings/${d.$1}.svg'),
+        ];
+        return GestureDetector(
+          onTapUp: (d) {
+            final pos = d.localPosition / k;
+            final t = _t;
+            if (widget.onCoin != null && IslandSky.coinShow(t, _coins) > .5 && (pos - IslandSky.coinPos(t)).distance < 16) {
+              setState(() {
+                _coins.add(IslandSky.shipCycle(t));
+                _coinAt = t;
+              });
+              widget.onCoin!();
+              return;
+            }
+            String? best;
+            var bestD = 1e9;
+            for (final b in buildings) {
+              final o = IslandView.tile(b.gx.toDouble(), b.gy.toDouble()).translate(0, -14);
+              final dist = (pos - o).distance;
+              if (dist < bestD) {
+                bestD = dist;
+                best = b.id;
+              }
+            }
+            if (best != null && bestD < 34) widget.onSelect(best);
+          },
+          child: AnimatedBuilder(
+            animation: Listenable.merge([_pulse, _life, _intro]),
+            builder: (context, _) => CustomPaint(
+              size: Size(c.maxWidth, c.maxWidth * IslandView.vh / IslandView.vw),
+              painter: IslandPainter(
+                sprites: sprites,
+                sel: sel,
+                k: k,
+                pulse: _pulse.value,
+                t: _t,
+                coins: _coins,
+                coinAt: _coinAt,
+                showCoin: widget.onCoin != null,
+                upgradable: [
+                  for (final b in buildings)
+                    if (widget.upgradable.contains(b.id)) b,
+                ],
+                flashOnly: [
+                  for (final b in buildings)
+                    if (_justUpgraded.contains(b.id) && !widget.upgradable.contains(b.id)) b,
+                ],
+                intro: _intro.value,
+              ),
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
+/// Zeichnet Grundfläche, Auswahl, Gebäude und Leben, nach Tiefe (x + y) sortiert.
+class IslandPainter extends CustomPainter {
+  final List<(int, int, String)> sprites;
+  final Building? sel;
+  final double k, pulse, t;
+  final List<Building> upgradable;
+  final List<Building> flashOnly; // gerade ausgebaut, aber jetzt nicht mehr bezahlbar: nur das Aufleuchten
+  final double intro; // 0..1 einmaliges Aufleuchten, 1 = vorbei
+  final Set<int> coins; // eingesammelte Münz-Zyklen
+  final double? coinAt;
+  final bool showCoin;
+  IslandPainter({
+    required this.sprites,
+    required this.sel,
+    required this.k,
+    required this.pulse,
+    required this.t,
+    this.upgradable = const [],
+    this.flashOnly = const [],
+    this.intro = 1,
+    this.coins = const {},
+    this.coinAt,
+    this.showCoin = false,
+  });
+
+  /// Stärke des Aufleuchtens: schnell hoch, langsam abklingen.
+  double get _flash => intro >= 1 ? 0 : (intro < .25 ? intro / .25 : 1 - (intro - .25) / .75);
+
+  static Offset _p(double x, double y) => IslandView.tile(x, y);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(k);
+    final base = _pics['assets/island/base.svg'];
+    if (base != null) canvas.drawPicture(base.picture);
+    IslandSky.drawWaves(canvas, t);
+    for (final b in upgradable) {
+      _glow(canvas, b, _flash);
+    }
+    for (final b in flashOnly) {
+      if (_flash > 0) _glow(canvas, b, _flash);
+    }
+    if (sel != null) _selection(canvas, sel!);
+    final items = <(double, void Function())>[];
+    for (final s in sprites) {
+      final pic = _pics[s.$3];
+      if (pic == null) continue;
+      items.add((
+        (s.$1 + s.$2).toDouble(),
+        () {
+          final o = _p(s.$1.toDouble(), s.$2.toDouble());
+          canvas.save();
+          canvas.translate(o.dx - 50 * IslandView.sc, o.dy - 90 * IslandView.sc);
+          canvas.scale(IslandView.sc);
+          canvas.drawPicture(pic.picture);
+          canvas.restore();
+        },
+      ));
+    }
+    for (final o in IslandLife.objects(t)) {
+      items.add((o.depth, () => IslandLife.draw(canvas, o)));
+    }
+    items.sort((a, b) => a.$1.compareTo(b.$1));
+    for (final it in items) {
+      it.$2();
+    }
+    IslandSky.drawDolphin(canvas, t);
+    IslandSky.drawBeacon(canvas, t);
+    IslandSky.drawWeather(canvas, t);
+    if (showCoin) IslandSky.drawCoin(canvas, t, coins, coinAt);
+    if (_flash > 0) {
+      for (final b in upgradable) {
+        _upArrow(canvas, b, _flash);
+      }
+    }
+    canvas.restore();
+  }
+
+  /// Sanfter grüner Schimmer unter einem ausbaubaren Gebäude (bleibt, solange du auf der Insel bist).
+  void _glow(Canvas canvas, Building b, double f) {
+    // Goldener Schimmer wie bei der Auswahl. Liegt unter dem Gebäude und scheint nie durch.
+    final x = b.gx.toDouble(), y = b.gy.toDouble();
+    final g = .58 + .04 * f;
+    final path = Path()..addPolygon([_p(x - g, y - g), _p(x + g, y - g), _p(x + g, y + g), _p(x - g, y + g)], true);
+    const gold = Color(0xFFFFD36B);
+    canvas.drawPath(path, Paint()..color = gold.withValues(alpha: .26 + .14 * pulse + .34 * f));
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.2 + 1.2 * f
+        ..color = gold.withValues(alpha: (.65 + .35 * pulse + .4 * f).clamp(0, 1)),
+    );
+    if (f > 0) {
+      // Lichtschein hinter dem Gebäude beim Aufleuchten
+      final c = _p(x, y);
+      final rect = Rect.fromLTRB(c.dx - 30, c.dy - 84, c.dx + 30, c.dy + 4);
+      canvas.drawRect(
+        rect,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.bottomCenter,
+            end: Alignment.topCenter,
+            colors: [
+              gold.withValues(alpha: .5 * f),
+              gold.withValues(alpha: 0),
+            ],
+          ).createShader(rect),
+      );
+    }
+  }
+
+  /// Pfeil-Abzeichen "Ausbau möglich" über dem Gebäude (nur beim Aufleuchten).
+  void _upArrow(Canvas canvas, Building b, double f) {
+    final c = _p(b.gx.toDouble(), b.gy.toDouble()).translate(0, -46 - 10 * f);
+    canvas.drawCircle(c, 7.5 * f, Paint()..color = const Color(0xFFE0A21B));
+    canvas.drawCircle(
+      c,
+      7.5 * f,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2
+        ..color = Colors.white.withValues(alpha: f),
+    );
+    final a = Path()
+      ..moveTo(c.dx, c.dy - 4.5 * f)
+      ..lineTo(c.dx + 4 * f, c.dy + .5 * f)
+      ..lineTo(c.dx + 1.5 * f, c.dy + .5 * f)
+      ..lineTo(c.dx + 1.5 * f, c.dy + 4 * f)
+      ..lineTo(c.dx - 1.5 * f, c.dy + 4 * f)
+      ..lineTo(c.dx - 1.5 * f, c.dy + .5 * f)
+      ..lineTo(c.dx - 4 * f, c.dy + .5 * f)
+      ..close();
+    canvas.drawPath(a, Paint()..color = Colors.white.withValues(alpha: f));
+  }
+
+  void _selection(Canvas canvas, Building b) {
+    final x = b.gx.toDouble(), y = b.gy.toDouble();
+    final path = Path()..addPolygon([_p(x - .45, y - .45), _p(x + .45, y - .45), _p(x + .45, y + .45), _p(x - .45, y + .45)], true);
+    canvas.drawPath(path, Paint()..color = const Color(0xFFFFD36B).withValues(alpha: 0.18 + 0.12 * pulse));
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = const Color(0xFFFFD36B).withValues(alpha: 0.55 + 0.45 * pulse),
+    );
+  }
+
+  @override
+  bool shouldRepaint(IslandPainter old) => true;
+}
+
+/// Ein bewegliches Ding auf der Insel (Rasterkoordinaten).
+class LifeObject {
+  final String kind; // ship, car, person, duck
+  final double x, y;
+  final bool alongX, big;
+  final Color color;
+  final int step;
+  final double? depthOverride;
+  const LifeObject(this.kind, this.x, this.y, {this.alongX = true, this.big = false, this.color = Colors.white, this.step = 0, this.depthOverride});
+  double get depth => depthOverride ?? x + y + .001;
+}
+
+class LifeRoute {
+  final List<List<double>> pts; // [x, y] oder [x, y, Wartezeit]
+  final double v, off;
+  final bool loop, park;
+  final Color c;
+  const LifeRoute(this.c, this.v, this.pts, {this.loop = false, this.off = 0, this.park = false});
+}
+
+/// Wege und Zeichnung des Insel-Lebens (gleich wie in der Vorschau, tools/art/island.js).
+class IslandLife {
+  static const _cars = [
+    LifeRoute(Color(0xFFEF4444), .32, [
+      [.5, .5],
+      [4.5, .5],
+      [4.5, 2.5],
+      [.5, 2.5],
+    ], loop: true),
+    LifeRoute(
+      Color(0xFF2563EB),
+      .28,
+      [
+        [3.5, 2.5],
+        [3.5, .5],
+        [1.5, .5],
+        [1.5, 2.5],
+      ],
+      loop: true,
+      off: .4,
+    ),
+    LifeRoute(
+      Color(0xFFF8FAFC),
+      .3,
+      [
+        [.5, 2.5],
+        [4.5, 2.5],
+        [4.5, 2.22],
+        [4.76, 2.22, 14],
+        [4.5, 2.22],
+        [4.5, .5],
+        [2.5, .5],
+        [2.5, 2.5],
+      ],
+      loop: true,
+      park: true,
+    ),
+    LifeRoute(
+      Color(0xFF16A34A),
+      .27,
+      [
+        [1.5, .5],
+        [4.5, .5],
+        [4.5, 1.78],
+        [5.24, 1.78, 16],
+        [4.5, 1.78],
+        [4.5, 2.5],
+        [1.5, 2.5],
+      ],
+      loop: true,
+      off: .5,
+      park: true,
+    ),
+    LifeRoute(
+      Color(0xFFFACC15),
+      .26,
+      [
+        [2.5, -.4],
+        [2.5, 3.4],
+        [2.5, -.4],
+      ],
+      loop: true,
+      off: .6,
+    ),
+  ];
+  static const _walkers = [
+    LifeRoute(Color(0xFF1E3A8A), .16, [
+      [4, .44],
+      [4, .58],
+      [1.6, .58],
+      [1.6, 1.42],
+      [3.4, 1.42],
+      [3.4, .58],
+      [4, .58],
+    ]),
+    LifeRoute(Color(0xFF9F1239), .14, [
+      [4, .44],
+      [4, .58],
+      [4.42, .58],
+      [4.42, 2.4],
+      [4.42, .58],
+      [4, .58],
+    ], off: .3),
+    LifeRoute(Color(0xFF166534), .15, [
+      [4.62, 2.42],
+      [4.62, 2.58],
+      [3.9, 2.58],
+      [3.9, 2.45],
+      [3.9, 2.58],
+      [4.62, 2.58],
+    ]),
+    LifeRoute(Color(0xFFF59E0B), .12, [
+      [-.3, 1.58],
+      [5.3, 1.58],
+      [-.3, 1.58],
+    ], off: .2),
+    LifeRoute(Color(0xFF7C3AED), .13, [
+      [.58, -.3],
+      [.58, 3.3],
+      [.58, -.3],
+    ], off: .5),
+    LifeRoute(Color(0xFFEA580C), .1, [
+      [1.7, 3.42],
+      [2.3, 3.42],
+      [2.3, 3.62],
+      [1.7, 3.62],
+    ], loop: true),
+    LifeRoute(
+      Color(0xFF0EA5E9),
+      .11,
+      [
+        [3.6, 3.42],
+        [4.4, 3.42],
+        [4.4, 2.6],
+        [3.6, 2.6],
+      ],
+      loop: true,
+      off: .5,
+    ),
+  ];
+
+  /// Position auf einer Route mit Wartezeiten: (x, y, dx, dy).
+  static (double, double, double, double) routeAt(LifeRoute r, double t) {
+    final (x, y, dx, dy, _) = routeWait(r, t);
+    return (x, y, dx, dy);
+  }
+
+  static double routeLen(List<List<double>> p) {
+    var l = 0.0;
+    for (var i = 1; i < p.length; i++) {
+      l += math.sqrt(math.pow(p[i][0] - p[i - 1][0], 2) + math.pow(p[i][1] - p[i - 1][1], 2));
+    }
+    return l - 1e-6;
+  }
+
+  /// Wie [routeAt], dazu der Fortschritt einer Wartezeit (0..1) oder −1 beim Fahren.
+  static (double, double, double, double, double) routeWait(LifeRoute r, double t) {
+    final pts = r.loop ? [...r.pts, r.pts.first] : r.pts;
+    final segs = <(double, List<double>, List<double>)>[];
+    var total = 0.0;
+    for (var i = 0; i < pts.length; i++) {
+      if (pts[i].length > 2) {
+        segs.add((pts[i][2], pts[i], pts[i]));
+        total += pts[i][2];
+      }
+      if (i < pts.length - 1) {
+        final d = math.sqrt(math.pow(pts[i + 1][0] - pts[i][0], 2) + math.pow(pts[i + 1][1] - pts[i][1], 2)) / r.v;
+        segs.add((d, pts[i], pts[i + 1]));
+        total += d;
+      }
+    }
+    var rest = (t + r.off * total) % total;
+    var last = (1.0, 0.0);
+    for (final s in segs) {
+      final dx = s.$3[0] - s.$2[0], dy = s.$3[1] - s.$2[1];
+      if (dx != 0 || dy != 0) last = (dx, dy);
+      if (rest <= s.$1) {
+        final f = s.$1 == 0 ? 0.0 : rest / s.$1;
+        return (s.$2[0] + dx * f, s.$2[1] + dy * f, last.$1, last.$2, dx != 0 || dy != 0 ? -1.0 : f);
+      }
+      rest -= s.$1;
+    }
+    return (pts.last[0], pts.last[1], last.$1, last.$2, -1.0);
+  }
+
+  static (double, double) _shipDock(double t) {
+    const pts = [
+      [-4.5, 4.35],
+      [2.0, 4.35],
+      [2.0, 4.35],
+      [9.0, 4.35],
+    ];
+    const times = [0.0, .3, .55, 1.0];
+    final f = (t / 48) % 1;
+    var i = 0;
+    while (i < times.length - 2 && f > times[i + 1]) {
+      i++;
+    }
+    final k = (f - times[i]) / (times[i + 1] - times[i]);
+    return (pts[i][0] + (pts[i + 1][0] - pts[i][0]) * k, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * k);
+  }
+
+  static List<LifeObject> objects(double t) {
+    final o = <LifeObject>[];
+    final (sx, sy) = _shipDock(t);
+    o.add(LifeObject('ship', sx, sy, big: true));
+    o.add(LifeObject('ship', -1.9, -5 + 12 * ((t / 70) % 1), alongX: false));
+    for (final c in _cars) {
+      final (x, y, dx, dy, wf) = routeWait(c, t);
+      if (c.park && wf >= 0) {
+        // geparkt: Fahrer steigt aus, geht ins Einkaufszentrum und kommt zurück
+        final path = [
+          [x - .1, y],
+          [4.62, y],
+          [4.62, 2.44],
+          [4.15, 2.44],
+        ];
+        final go = wf < .08
+            ? -1.0
+            : wf < .4
+            ? (wf - .08) / .32
+            : wf < .6
+            ? -1.0
+            : wf < .92
+            ? 1 - (wf - .6) / .32
+            : -1.0;
+        if (go >= 0) {
+          final (px, py, _, _) = routeAt(LifeRoute(c.c, 1, path), go * routeLen(path));
+          o.add(
+            LifeObject('person', px, py, color: c.c == const Color(0xFFF8FAFC) ? const Color(0xFFBE185D) : const Color(0xFF0F766E), step: (t * 4).floor() % 2),
+          );
+        }
+      }
+      final ax = dx.abs() >= dy.abs();
+      final sg = ax ? dx.sign : dy.sign;
+      final lane = .06 * sg;
+      o.add(LifeObject('car', ax ? x : x - lane, ax ? y + lane : y, alongX: ax, color: c.c, step: sg < 0 ? 0 : 1));
+    }
+    for (final w in _walkers) {
+      final (x, y, _, _) = routeAt(w, t);
+      o.add(LifeObject('person', x, y, color: w.c, step: (t * 4 + x * 9).floor() % 2));
+    }
+    for (var i = 0; i < 2; i++) {
+      final a = t * .35 + i * math.pi;
+      o.add(LifeObject('duck', 5.02 + .1 * math.cos(a), 1.02 + .07 * math.sin(a), depthOverride: 6.05));
+    }
+    return o;
+  }
+
+  static Color _shade(Color c, double f) => f >= 0 ? Color.lerp(c, Colors.white, f)! : Color.lerp(c, Colors.black, -f)!;
+
+  /// Iso-Quader: Grundfläche in Rasterkoordinaten, Höhe in Pixeln.
+  static void _box(Canvas c, double x0, double y0, double x1, double y1, double z0, double z1, Color front, Color top, Color side) {
+    Offset q(double x, double y, double z) => IslandView.tile(x, y) - Offset(0, z);
+    final p = Paint();
+    c.drawPath(Path()..addPolygon([q(x0, y1, z0), q(x1, y1, z0), q(x1, y1, z1), q(x0, y1, z1)], true), p..color = front);
+    c.drawPath(Path()..addPolygon([q(x1, y1, z0), q(x1, y0, z0), q(x1, y0, z1), q(x1, y1, z1)], true), p..color = side);
+    c.drawPath(Path()..addPolygon([q(x0, y0, z1), q(x1, y0, z1), q(x1, y1, z1), q(x0, y1, z1)], true), p..color = top);
+  }
+
+  static const _boxCols = [
+    Color(0xFFEF4444), Color(0xFF2563EB), Color(0xFFF59E0B), Color(0xFF16A34A), Color(0xFFF8FAFC), Color(0xFF0EA5E9), Color(0xFFA855F7), //
+  ];
+
+  static void draw(Canvas c, LifeObject o) {
+    switch (o.kind) {
+      case 'car':
+        // Gleiche Größe wie die geparkten Autos der Parkplatz-Grafik (8,4 x 4,6 Sprite-Einheiten)
+        const l = .088, w = .048;
+        final d = o.step == 1 ? 1.0 : -1.0; // Fahrtrichtung
+        List<double> r(double u0, double u1, double v0, double v1) =>
+            o.alongX ? [o.x + u0 * d, o.y + v0, o.x + u1 * d, o.y + v1] : [o.x + v0, o.y + u0 * d, o.x + v1, o.y + u1 * d];
+        void bx(List<double> q, double z0, double z1, Color f, Color t, Color s) =>
+            _box(c, math.min(q[0], q[2]), math.min(q[1], q[3]), math.max(q[0], q[2]), math.max(q[1], q[3]), z0, z1, f, t, s);
+        // Schatten
+        final shRect = o.alongX ? [o.x - l - .01, o.y - w + .02, o.x + l + .03, o.y + w + .03] : [o.x - w + .02, o.y - l - .01, o.x + w + .03, o.y + l + .03];
+        c.drawPath(
+          Path()..addPolygon([
+            IslandView.tile(shRect[0], shRect[1]),
+            IslandView.tile(shRect[2], shRect[1]),
+            IslandView.tile(shRect[2], shRect[3]),
+            IslandView.tile(shRect[0], shRect[3]),
+          ], true),
+          Paint()..color = const Color(0x33000000),
+        );
+        const tyre = Color(0xFF1F2937);
+        // Räder (dunkler Unterbau)
+        bx(r(-l * .8, l * .8, -w * .92, w * .92), 0, .9, tyre, tyre, const Color(0xFF111827));
+        // Karosserie
+        bx(r(-l, l, -w, w), .7, 2.2, o.color, _shade(o.color, .15), _shade(o.color, -.25));
+        // Fahrgastzelle mit Scheiben, Dach in Wagenfarbe
+        bx(r(-l * .55, l * .35, -w * .82, w * .82), 2.2, 3.6, const Color(0xFFCFE8FF), _shade(o.color, .25), const Color(0xFF8FB8E0));
+        // Scheinwerfer vorn, Rücklichter hinten
+        bx(r(l * .9, l, -w * .8, -w * .35), 1.2, 1.9, const Color(0xFFFFF3B0), const Color(0xFFFFF3B0), const Color(0xFFFDE68A));
+        bx(r(l * .9, l, w * .35, w * .8), 1.2, 1.9, const Color(0xFFFFF3B0), const Color(0xFFFFF3B0), const Color(0xFFFDE68A));
+        bx(r(-l, -l * .9, -w * .8, -w * .4), 1.2, 1.8, const Color(0xFFDC2626), const Color(0xFFEF4444), const Color(0xFFB91C1C));
+        bx(r(-l, -l * .9, w * .4, w * .8), 1.2, 1.8, const Color(0xFFDC2626), const Color(0xFFEF4444), const Color(0xFFB91C1C));
+      case 'ship':
+        final l = o.big ? .62 : .5, w = o.big ? .13 : .11;
+        List<double> r(double u0, double u1, double v0, double v1) =>
+            o.alongX ? [o.x + u0, o.y + v0, o.x + u1, o.y + v1] : [o.x + v0, o.y + u0, o.x + v1, o.y + u1];
+        void bx(List<double> q, double z0, double z1, Color f, Color t, Color s) => _box(c, q[0], q[1], q[2], q[3], z0, z1, f, t, s);
+        // Kielwasser
+        final a = o.alongX ? IslandView.tile(o.x - l - .05, o.y + w + .06) : IslandView.tile(o.x + w + .06, o.y - l - .05);
+        final e = o.alongX ? IslandView.tile(o.x + l + .1, o.y + w + .06) : IslandView.tile(o.x + w + .06, o.y + l + .1);
+        c.drawPath(
+          Path()
+            ..moveTo(a.dx, a.dy + 1)
+            ..quadraticBezierTo((a.dx + e.dx) / 2, (a.dy + e.dy) / 2 + 4, e.dx, e.dy + 1),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1
+            ..color = const Color(0xB3E0F4FF),
+        );
+        bx(r(-l, l, -w, w), -1, 3, const Color(0xFF1F2937), const Color(0xFF334155), const Color(0xFF111827));
+        bx(r(l, l + .08, -w * .6, w * .6), -1, 3, const Color(0xFF1F2937), const Color(0xFF334155), const Color(0xFF111827));
+        final n = o.big ? 5 : 4, seg = (2 * l - .2) / n;
+        for (var i = 0; i < n; i++) {
+          for (var j = 0; j < 2; j++) {
+            final u0 = -l + .2 + i * seg;
+            final col = _boxCols[(i * 2 + j + (o.big ? 0 : 3)) % 7];
+            bx(r(u0, u0 + seg - .015, -w + .02 + j * w, -.005 + j * w), 3, 5.5 + ((i + j) % 2) * 2.5, col, _shade(col, .2), _shade(col, -.25));
+          }
+        }
+        bx(r(-l + .02, -l + .17, -w * .8, w * .8), 3, 10, const Color(0xFFF8FAFC), const Color(0xFFE2E8F0), const Color(0xFFCBD5E1));
+        final fp = o.alongX ? IslandView.tile(o.x - l + .1, o.y) : IslandView.tile(o.x, o.y - l + .1);
+        c.drawRect(Rect.fromLTWH(fp.dx - .8, fp.dy - 14, 1.6, 4), Paint()..color = const Color(0xFFEF4444));
+      case 'person':
+        final p = IslandView.tile(o.x, o.y);
+        final s = o.step == 1 ? .35 : -.35;
+        final legs = Paint()
+          ..color = const Color(0xFF334155)
+          ..strokeWidth = .7;
+        c.drawLine(p + const Offset(-.5, 0), p + Offset(-.5 + s, -2), legs);
+        c.drawLine(p + const Offset(.5, 0), p + Offset(.5 - s, -2), legs);
+        c.drawPath(
+          Path()..addPolygon([p + const Offset(-1.1, -4.6), p + const Offset(1.1, -4.6), p + const Offset(1, -1.8), p + const Offset(-1, -1.8)], true),
+          Paint()..color = o.color,
+        );
+        c.drawCircle(p + const Offset(0, -5.7), 1.1, Paint()..color = const Color(0xFFF1C7A5));
+      case 'duck':
+        final p = IslandView.tile(o.x, o.y);
+        c.drawOval(Rect.fromCenter(center: p, width: 3.2, height: 1.8), Paint()..color = const Color(0xFFF8FAFC));
+        c.drawCircle(p + const Offset(1, -1), .7, Paint()..color = const Color(0xFF16A34A));
+    }
+  }
+}

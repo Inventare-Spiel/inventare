@@ -1,0 +1,319 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import 'coin.dart';
+import 'island.dart';
+
+/// Wetter, Leuchtturm, Delfine und die seltene Bonus-Münze über dem Containerschiff.
+/// Alles hängt nur von der Inselzeit t (Sekunden) ab, damit App und Vorschau gleich ticken.
+class IslandSky {
+  /// Fester Pseudo-Zufall je Zyklus (in der Vorschau identisch nachgebaut).
+  static int hash(int n, int salt) {
+    final x = ((n * n * 31 + n * (17 + salt * 13) + salt * 7 + 3) % 65536 + 65536) % 65536;
+    return ((x * 2654435761) % 4294967296) ~/ 256 % 97;
+  }
+
+  static double _smooth(double a, double b, double x) {
+    final u = ((x - a) / (b - a)).clamp(0.0, 1.0);
+    return u * u * (3 - 2 * u);
+  }
+
+  // ---------- Wetter ----------
+  /// Ein Wetterzyklus dauert 300 s: die erste Minute ist immer klar, danach zieht reihum
+  /// nichts, Wolken, Regen oder Sturm auf (die Inselzeit startet zufällig).
+  static const weatherCycle = 300.0;
+  static const kinds = ['sun', 'clouds', 'rain', 'sun', 'storm', 'clouds'];
+  static String weatherKind(double t) => kinds[(t / weatherCycle).floor() % kinds.length];
+
+  static double _envelope(double t) {
+    final u = t % weatherCycle;
+    return _smooth(60, 100, u) * (1 - _smooth(250, 295, u));
+  }
+
+  /// Bewölkung 0..1
+  static double clouds(double t) => weatherKind(t) == 'sun' ? 0 : _envelope(t);
+  static double rain(double t) => const {'rain', 'storm'}.contains(weatherKind(t)) ? _envelope(t) : 0;
+  static double storm(double t) => weatherKind(t) == 'storm' ? _envelope(t) : 0;
+
+  /// Blitz: kurze Aufhellung im Sturm.
+  static double lightning(double t) {
+    if (storm(t) < .7) return 0;
+    final n = (t / 9).floor();
+    if (hash(n, 5) % 2 != 0) return 0;
+    final u = t - n * 9 - 3;
+    if (u < 0 || u > .45) return 0;
+    return u < .08 ? 1 : (u < .16 ? .2 : (u < .24 ? .8 : 1 - u / .45));
+  }
+
+  // ---------- Leuchtturm ----------
+  static Offset get lamp => IslandView.tile(2.6, -1.25) + const Offset(0, -28.5);
+
+  /// Der Leuchtturm leuchtet alle 40 s für 10 s auf, bei Regen und Sturm durchgehend.
+  static double beacon(double t) {
+    final u = t % 40;
+    final b = u < 30 ? 0.0 : _smooth(30, 31.5, u) * (1 - _smooth(38.5, 40, u));
+    return math.max(b, rain(t));
+  }
+
+  // ---------- Delfin ----------
+  static const dolphinSpots = [Offset(40, 40), Offset(390, 70), Offset(60, 238), Offset(392, 262), Offset(250, 30)];
+  static const dolphinWindow = 75.0, dolphinJump = 1.8;
+
+  /// Jeder zweite 75-s-Abschnitt hat einen Sprung. Liefert (Ort, Fortschritt 0..1, Richtung) oder null.
+  static (Offset, double, double)? dolphin(double t) {
+    final n = (t / dolphinWindow).floor();
+    if (hash(n, 3) % 2 != 0) return null;
+    final start = n * dolphinWindow + 20 + hash(n, 4) % 40;
+    final u = (t - start) / dolphinJump;
+    if (u < 0 || u > 1) return null;
+    return (dolphinSpots[hash(n, 6) % dolphinSpots.length], u, hash(n, 7) % 2 == 0 ? 1.0 : -1.0);
+  }
+
+  // ---------- Bonus-Münze ----------
+  /// Liegezeit des großen Containerschiffs im Hafen (Sekunden im 48-s-Zyklus).
+  static const coinFrom = 15.0, coinTo = 26.0;
+  static int shipCycle(double t) => (t / 48).floor();
+
+  /// Bei jedem dritten Anlegen (im Schnitt) ploppt über dem Schiff eine Münze auf.
+  static bool coinCycle(int n) => hash(n, 1) % 3 == 0;
+
+  /// Sichtbarkeit 0..1 der Münze (Aufploppen und Ausblenden) oder 0.
+  static double coinShow(double t, Set<int> collected) {
+    final n = shipCycle(t);
+    if (!coinCycle(n) || collected.contains(n)) return 0;
+    final u = t - n * 48;
+    if (u < coinFrom || u > coinTo) return 0;
+    return math.min(_smooth(coinFrom, coinFrom + .35, u), 1 - _smooth(coinTo - .5, coinTo, u));
+  }
+
+  static Offset coinPos(double t) => IslandView.tile(2.0, 4.35) + Offset(0, -24 + 1.6 * math.sin(t * 3));
+
+  // ---------- Zeichnen ----------
+  static bool isWater(Offset p) {
+    final a = (p.dx - IslandView.ox) / IslandView.tw, b = (p.dy - IslandView.oy) / IslandView.th;
+    final x = (a + b) / 2, y = (b - a) / 2;
+    return x < -1.05 || x > 6.05 || y < -1.05 || y > 4.05;
+  }
+
+  static final List<Offset> _wavePts = [
+    for (var i = 0; i < 13; i++)
+      for (var j = 0; j < 13; j++) Offset(8 + i * 32 + (j % 2) * 16 + (hash(i * 13 + j, 8) % 9), 6 + j * 23 + hash(i * 13 + j, 9) % 7),
+  ].where(isWater).toList();
+
+  /// Bewegte Schaumkronen auf dem Meer, bei Sturm höher, dichter und weißer.
+  static void drawWaves(Canvas c, double t) {
+    final s = storm(t);
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+    for (var i = 0; i < _wavePts.length; i++) {
+      final ph = t * (1.1 + 1.6 * s) + i * 1.7;
+      final vis = .5 + .5 * math.sin(ph);
+      if (i % 3 != 0 && s < .05) continue;
+      final o = _wavePts[i] + Offset(4 * math.sin(t * .4 + i), 0);
+      final h = 2 + 3.5 * s;
+      final w = 7 + 5 * s;
+      p
+        ..strokeWidth = 1 + .6 * s
+        ..color = Colors.white.withValues(alpha: (.18 + .5 * s) * vis);
+      c.drawPath(
+        Path()
+          ..moveTo(o.dx - w, o.dy)
+          ..quadraticBezierTo(o.dx - w / 2, o.dy - h, o.dx, o.dy)
+          ..quadraticBezierTo(o.dx + w / 2, o.dy - h, o.dx + w, o.dy),
+        p,
+      );
+      if (s > .3 && i % 2 == 0) {
+        c.drawCircle(o + Offset(-w / 2, -h * .7), .9 + s, Paint()..color = Colors.white.withValues(alpha: .6 * s * vis));
+      }
+    }
+  }
+
+  static void drawDolphin(Canvas c, double t) {
+    final d = dolphin(t);
+    if (d == null) return;
+    final (spot, u, dir) = d;
+    const span = 26.0, height = 18.0;
+    final pos = spot + Offset(dir * (u - .5) * span, -height * math.sin(math.pi * u));
+    final slope = -height * math.pi * math.cos(math.pi * u) / span;
+    // Spritzer beim Ein- und Auftauchen
+    final splash = Paint()..color = Colors.white.withValues(alpha: .85);
+    for (final (at, k) in [(0.0, 1 - u / .25), (1.0, (u - .75) / .25)]) {
+      if (k <= 0 || k > 1) continue;
+      final o = spot + Offset(dir * (at - .5) * span, 0);
+      for (var i = 0; i < 5; i++) {
+        final a = math.pi * (.15 + .7 * i / 4);
+        c.drawCircle(o + Offset(math.cos(a) * 5 * k * dir, -math.sin(a) * 6 * k), 1.1 * (1 - k * .5), splash);
+      }
+      c.drawOval(
+        Rect.fromCenter(center: o, width: 10 + 8 * k, height: 3 + 2 * k),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = .8
+          ..color = Colors.white.withValues(alpha: .7 * (1 - k * .6)),
+      );
+    }
+    c.save();
+    c.translate(pos.dx, pos.dy);
+    c.scale(dir * 1.4, 1.4);
+    c.rotate(math.atan(slope * dir) * dir);
+    final body = Path()
+      ..moveTo(7, 0)
+      ..quadraticBezierTo(4, -3.2, -2, -2.4)
+      ..quadraticBezierTo(-6, -1.6, -8, 0)
+      ..quadraticBezierTo(-6, 1.4, -1, 2)
+      ..quadraticBezierTo(4, 2, 7, 0)
+      ..close();
+    final fin = Path()
+      ..moveTo(0, -2.6)
+      ..lineTo(-2.8, -5.4)
+      ..lineTo(-2.6, -2.2)
+      ..close();
+    final tail = Path()
+      ..moveTo(-7.5, 0)
+      ..lineTo(-10.5, -2.6)
+      ..lineTo(-9.4, 0)
+      ..lineTo(-10.5, 2.6)
+      ..close();
+    final col = Paint()..color = const Color(0xFF4B6B8F);
+    c.drawPath(fin, col);
+    c.drawPath(tail, col);
+    c.drawPath(body, col);
+    c.drawPath(
+      Path()
+        ..moveTo(6, .6)
+        ..quadraticBezierTo(2, 1.8, -3, 1.2),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = const Color(0xFFCBD5E1),
+    );
+    c.drawCircle(const Offset(4.2, -.8), .45, Paint()..color = const Color(0xFF0F172A));
+    c.restore();
+  }
+
+  static void drawBeacon(Canvas c, double t) {
+    final b = beacon(t);
+    if (b <= 0) return;
+    final l = lamp;
+    final a = t * 1.3;
+    // Lichtkegel dreht sich (perspektivisch gestaucht)
+    for (final off in [0.0, math.pi]) {
+      final ang = a + off;
+      final dir = Offset(math.cos(ang), math.sin(ang) * .5);
+      final side = Offset(-dir.dy, dir.dx);
+      final front = math.sin(ang) > 0 ? 1.0 : .55;
+      final far = l + dir * 82;
+      c.drawPath(
+        Path()
+          ..moveTo(l.dx, l.dy)
+          ..lineTo(far.dx + side.dx * 16, far.dy + side.dy * 16)
+          ..lineTo(far.dx - side.dx * 16, far.dy - side.dy * 16)
+          ..close(),
+        Paint()
+          ..shader = RadialGradient(
+            colors: [
+              const Color(0xFFFFF3B0).withValues(alpha: .55 * b * front),
+              const Color(0x00FFF3B0),
+            ],
+          ).createShader(Rect.fromCircle(center: l, radius: 84)),
+      );
+    }
+    c.drawCircle(
+      l,
+      9,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            const Color(0xFFFFF7CC).withValues(alpha: .95 * b),
+            const Color(0x00FDE68A),
+          ],
+        ).createShader(Rect.fromCircle(center: l, radius: 9)),
+    );
+  }
+
+  static void drawWeather(Canvas c, double t) {
+    final cl = clouds(t), r = rain(t), s = storm(t), fl = lightning(t);
+    if (cl <= 0) return;
+    // Abdunkeln
+    c.drawRect(
+      const Rect.fromLTWH(0, 0, IslandView.vw, IslandView.vh),
+      Paint()..color = Color.lerp(const Color(0xFF1E293B), const Color(0xFF0F172A), s)!.withValues(alpha: .1 * cl + .12 * r + .14 * s),
+    );
+    // Wolkenschatten und Wolken ziehen langsam von links nach rechts
+    final cloudCol = Color.lerp(Colors.white, const Color(0xFF64748B), .35 * r + .4 * s)!;
+    for (var i = 0; i < 5; i++) {
+      final speed = 4 + i * 1.3;
+      final x = (i * 97 + t * speed) % (IslandView.vw + 160) - 80;
+      final y = 16.0 + (i * 53) % 120;
+      final sz = 1 + (i % 3) * .25;
+      c.drawOval(Rect.fromCenter(center: Offset(x + 18, y + 70), width: 70 * sz, height: 22 * sz), Paint()..color = Colors.black.withValues(alpha: .07 * cl));
+      final p = Paint()..color = cloudCol.withValues(alpha: .82 * cl);
+      for (final (dx, dy, rr) in [(-16.0, 3.0, 10.0), (-4.0, -4.0, 13.0), (10.0, -1.0, 11.0), (21.0, 4.0, 8.0), (2.0, 6.0, 11.0)]) {
+        c.drawCircle(Offset(x + dx * sz, y + dy * sz), rr * sz, p);
+      }
+    }
+    // Regen
+    if (r > 0) {
+      final n = (140 * r + 80 * s).round();
+      final p = Paint()
+        ..strokeWidth = .8
+        ..color = const Color(0xFFDBEAFE).withValues(alpha: .55 * r);
+      final slant = 2.5 + 4 * s;
+      for (var i = 0; i < n; i++) {
+        final x0 = (i * 37.3) % (IslandView.vw + 20) - 10;
+        final y = (i * 53.7 + t * (210 + 60 * s)) % (IslandView.vh + 20) - 10;
+        final x = (x0 + y * slant / 10) % (IslandView.vw + 20) - 10;
+        c.drawLine(Offset(x, y), Offset(x - slant, y + 8), p);
+      }
+    }
+    if (fl > 0) {
+      c.drawRect(const Rect.fromLTWH(0, 0, IslandView.vw, IslandView.vh), Paint()..color = Colors.white.withValues(alpha: .35 * fl));
+    }
+  }
+
+  /// Münze über dem Schiff, und nach dem Antippen ein aufsteigendes "+1".
+  static void drawCoin(Canvas c, double t, Set<int> collected, double? collectedAt) {
+    final show = coinShow(t, collected);
+    if (show > 0) {
+      final p = coinPos(t);
+      final pulse = .5 + .5 * math.sin(t * 5);
+      c.drawCircle(
+        p,
+        11 + 2 * pulse,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [
+              const Color(0xFFFFE08A).withValues(alpha: .7 * show),
+              const Color(0x00FFE08A),
+            ],
+          ).createShader(Rect.fromCircle(center: p, radius: 13)),
+      );
+      final sz = 15 * (show < 1 ? (1.25 - .25 * show) * show : 1.0);
+      c.save();
+      c.translate(p.dx - sz / 2, p.dy - sz / 2);
+      CoinPainter().paint(c, Size(sz, sz));
+      c.restore();
+    }
+    if (collectedAt != null) {
+      final u = (t - collectedAt) / 1.3;
+      if (u >= 0 && u <= 1) {
+        final p = coinPos(collectedAt) + Offset(0, -16 * u);
+        final tp = TextPainter(
+          text: TextSpan(
+            text: '+1',
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              color: const Color(0xFFFFD36B).withValues(alpha: 1 - u * u),
+              shadows: const [Shadow(color: Color(0xAA7C4A03), blurRadius: 2)],
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        tp.paint(c, p - Offset(tp.width / 2, tp.height / 2));
+      }
+    }
+  }
+}

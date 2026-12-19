@@ -1,0 +1,110 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:inventare/screens/levels.dart';
+import 'package:inventare/logic/matchmaking.dart';
+import 'package:inventare/screens/matchmaking.dart';
+import 'package:inventare/screens/points_analysis.dart';
+import 'package:inventare/screens/season_history.dart';
+import 'package:inventare/screens/season_pass.dart';
+import 'package:inventare/state/app_state.dart';
+import 'package:inventare/theme.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  Future<AppState> setup(WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({'disclaimer': true, 'lang': 'de'});
+    final app = AppState();
+    await tester.runAsync(() => app.init());
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    return app;
+  }
+
+  testWidgets('Alle Level zeigen Belohnungen', (tester) async {
+    final app = await setup(tester);
+    await tester.pumpWidget(
+      AppScope(
+        state: app,
+        child: MaterialApp(theme: buildTheme(app.accent, app.dark), home: const LevelsScreen()),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Deine Belohnungen'), findsOneWidget);
+    expect(find.text('ALS NÄCHSTES'), findsOneWidget);
+    expect(find.text('Level 1'), findsNothing, reason: 'vergangene Level nicht zeigen');
+    await tester.scrollUntilVisible(find.textContaining('Neues Gebäude: Fondshaus'), 300, scrollable: find.byType(Scrollable).first);
+    expect(find.textContaining('Neues Gebäude: Fondshaus'), findsOneWidget);
+  });
+
+  testWidgets('Saison-Pass zeigt alle Stufen und gibt Belohnungen', (tester) async {
+    final app = await setup(tester);
+    final bricks = app.bricks;
+    await tester.runAsync(() => app.addXp(250)); // Stufe 2: 10 Bausteine + Quant
+    expect(app.passTier, greaterThanOrEqualTo(2));
+    expect(app.passItems.contains('p:quant'), isTrue);
+    expect(app.bricks, greaterThanOrEqualTo(bricks + 10));
+    await tester.pumpWidget(
+      AppScope(
+        state: app,
+        child: MaterialApp(theme: buildTheme(app.accent, app.dark), home: const SeasonPassScreen()),
+      ),
+    );
+    await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 300)));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.textContaining('Profilbild: Quant'), findsOneWidget);
+    await tester.scrollUntilVisible(find.textContaining('Rahmen: Gold'), 300, scrollable: find.byType(Scrollable).first);
+    expect(find.textContaining('Rahmen: Gold'), findsOneWidget);
+  });
+
+  testWidgets('Saisonhistorie und Punkte-Analyse', (tester) async {
+    final app = await setup(tester);
+    await tester.runAsync(() => app.settleMatches());
+    await tester.pumpWidget(
+      AppScope(
+        state: app,
+        child: MaterialApp(theme: buildTheme(app.accent, app.dark), home: const SeasonHistoryScreen()),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Saisonhistorie'), findsOneWidget);
+    await tester.pumpWidget(
+      AppScope(
+        state: app,
+        child: MaterialApp(theme: buildTheme(app.accent, app.dark), home: const PointsAnalysisScreen()),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Punkte-Analyse'), findsOneWidget);
+    await tester.tap(find.text('Relativ'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.textContaining('%'), findsWidgets);
+  });
+
+  testWidgets('Gegnersuche zeigt Radar und dann den Gegner', (tester) async {
+    final app = await setup(tester);
+    await tester.runAsync(() => app.settleMatches());
+    expect(experienceBonusXp(50), 0);
+    expect(experienceBonusXp(150), 15);
+    expect(experienceBonusXp(400), 30);
+    await tester.pumpWidget(
+      AppScope(
+        state: app,
+        child: MaterialApp(
+          theme: buildTheme(app.accent, app.dark),
+          home: MatchmakingScreen(start: () => app.startMatch(app.current.holdings)),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Gegnersuche'), findsOneWidget);
+    expect(find.byType(CustomPaint), findsWidgets);
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 800));
+    }
+    await tester.pump(const Duration(milliseconds: 1000));
+    expect(find.text('Gegner gefunden!'), findsOneWidget);
+    expect(find.text('VS'), findsOneWidget);
+    expect(find.text('Zum Match'), findsOneWidget);
+  });
+}

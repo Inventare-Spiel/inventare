@@ -1,0 +1,343 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../logic/cosmetics.dart';
+import '../logic/matchmaking.dart';
+import '../logic/progression.dart';
+import '../models.dart';
+import '../state/app_state.dart';
+import '../theme.dart';
+import '../widgets/game_icon.dart';
+import '../widgets/common.dart';
+import '../widgets/player_card.dart';
+import '../widgets/profile_avatar.dart';
+import '../widgets/tier_badge.dart';
+import '../widgets/title_plate.dart';
+import 'match.dart';
+
+/// Gegnersuche: Radar-Animation, dann wird der zugeteilte Gegner enthüllt.
+/// [start] legt das Match an und gibt einen Fehlertext oder null zurück.
+class MatchmakingScreen extends StatefulWidget {
+  final Future<String?> Function() start;
+  const MatchmakingScreen({super.key, required this.start});
+  @override
+  State<MatchmakingScreen> createState() => _MatchmakingScreenState();
+}
+
+class _MatchmakingScreenState extends State<MatchmakingScreen> with TickerProviderStateMixin {
+  late final AnimationController _radar = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))..repeat();
+  late final AnimationController _reveal = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+  String? _error;
+  bool _found = false;
+  int _hint = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _run();
+  }
+
+  Future<void> _run() async {
+    final err = await widget.start();
+    // Hinweise wechseln, solange gesucht wird (etwa 3 Sekunden)
+    for (var i = 0; i < 4 && mounted; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 800));
+      if (mounted) setState(() => _hint++);
+    }
+    if (!mounted) return;
+    setState(() {
+      _error = err;
+      _found = err == null;
+    });
+    if (_found) _reveal.forward();
+  }
+
+  @override
+  void dispose() {
+    _radar.dispose();
+    _reveal.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    final p = context.pal;
+    final (c1, c2) = TierBadge.colors[app.tier]!;
+    final hints = [
+      app.tr('Suche in deiner Liga …', 'Searching your league …'),
+      app.tr('Spieler mit ähnlichen Punkten …', 'Players with similar points …'),
+      app.tr('Gleiche Startbedingungen …', 'Same starting conditions …'),
+      app.tr('Fast geschafft …', 'Almost there …'),
+    ];
+    return Scaffold(
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(p.bg, c2, .45)!, p.bg]),
+        ),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: _error != null
+                ? _errorView(context)
+                : _found
+                ? _revealView(context, c1, c2)
+                : Column(
+                    children: [
+                      const Spacer(),
+                      Text(app.tr('Gegnersuche', 'Finding an opponent'), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 6),
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 300),
+                        child: Label(hints[_hint % hints.length], key: ValueKey(_hint % hints.length)),
+                      ),
+                      const SizedBox(height: 30),
+                      SizedBox(
+                        width: 260,
+                        height: 260,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Positioned.fill(
+                              child: AnimatedBuilder(
+                                animation: _radar,
+                                builder: (context, _) => CustomPaint(painter: RadarPainter(_radar.value, c1, c2)),
+                              ),
+                            ),
+                            ProfileAvatar(portrait: app.portrait, frame: app.frame, size: 92, lang: app.lang),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          TierBadge(app.tier, size: 26),
+                          const SizedBox(width: 8),
+                          Text('${app.tier.name2(app.lang)} · ${dec(app.myLp.toDouble(), 0)} LP'),
+                        ],
+                      ),
+                      const Spacer(),
+                      TextButton(onPressed: () => Navigator.pop(context), child: Text(app.tr('Abbrechen', 'Cancel'))),
+                    ],
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _errorView(BuildContext context) {
+    final app = context.app;
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        const GameIcon(Icons.wifi_off_rounded, color: GameColors.orange, size: 56),
+        const SizedBox(height: 12),
+        Text(_error!, textAlign: TextAlign.center),
+        const SizedBox(height: 20),
+        FilledButton(onPressed: () => Navigator.pop(context), child: Text(app.tr('Zurück', 'Back'))),
+      ],
+    );
+  }
+
+  Widget _revealView(BuildContext context, Color c1, Color c2) {
+    final app = context.app;
+    final p = context.pal;
+    final m = app.matches.first;
+    final opp = PlayerInfo.other(name: m.opponent, isBot: m.opponentIsBot, tier: app.tier, lp: app.myLp, record: const [0, 0, 0]);
+    final oPortrait = portraits.firstWhere((x) => x.id == opp.portraitId, orElse: () => portraits.first);
+    final oFrame = frames.firstWhere((x) => x.id == opp.frameId, orElse: () => frames.first);
+    return AnimatedBuilder(
+      animation: _reveal,
+      builder: (context, _) {
+        final t = Curves.easeOutBack.transform(_reveal.value.clamp(0, 1));
+        final fade = _reveal.value.clamp(0.0, 1.0);
+        return Column(
+          children: [
+            const Spacer(),
+            Opacity(
+              opacity: fade,
+              child: Text(
+                app.tr('Gegner gefunden!', 'Opponent found!'),
+                style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: c1),
+              ),
+            ),
+            const SizedBox(height: 28),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Transform.translate(
+                  offset: Offset(-60 * (1 - t), 0),
+                  child: _side(context, ProfileAvatar(portrait: app.portrait, frame: app.frame, size: 92, lang: app.lang), app.displayName, app.title, false),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Transform.scale(
+                    scale: .5 + .5 * t,
+                    child: Text(
+                      'VS',
+                      style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: c1, letterSpacing: -1),
+                    ),
+                  ),
+                ),
+                Transform.translate(
+                  offset: Offset(60 * (1 - t), 0),
+                  child: Opacity(
+                    opacity: fade,
+                    child: _side(
+                      context,
+                      ProfileAvatar(portrait: oPortrait, frame: oFrame, size: 92, lang: app.lang),
+                      opp.name,
+                      titles[opp.titleIndex],
+                      opp.isBot,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 22),
+            Opacity(
+              opacity: fade,
+              child: Label(
+                app.tr(
+                  '30 Tage · gleiche Startbedingungen · möge das bessere Depot gewinnen',
+                  '30 days · same starting conditions · may the better portfolio win',
+                ),
+                align: TextAlign.center,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Opacity(
+              opacity: fade,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(
+                  color: p.card,
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(color: c1.withValues(alpha: .4)),
+                ),
+                child: Text(
+                  experienceBonusXp(m.opponentMatches) > 0
+                      ? '${app.tr('Erfahrener Gegner', 'Experienced opponent')}: ${m.opponentMatches} Matches · +${experienceBonusXp(m.opponentMatches)} XP Bonus'
+                      : '${m.opponentMatches} ${app.tr('Matches gespielt', 'matches played')} · ${app.tr('ab 100 gibt es Extra-XP', 'extra XP from 100')}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+            if (opp.isBot) ...[
+              const SizedBox(height: 6),
+              Opacity(
+                opacity: fade,
+                child: Label(
+                  app.tr(
+                    'Gerade ist niemand frei, darum spielst du gegen einen Bot mit fester Strategie.',
+                    'Nobody is free right now, so you play a bot with a fixed strategy.',
+                  ),
+                  align: TextAlign.center,
+                ),
+              ),
+            ],
+            const Spacer(),
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: c2, foregroundColor: p.bg),
+              onPressed: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => MatchScreen(matchId: m.id))),
+              child: Text(app.tr('Zum Match', 'Go to match')),
+            ),
+            TextButton(onPressed: () => Navigator.pop(context), child: Text(app.tr('Zurück zur Übersicht', 'Back to overview'))),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _side(BuildContext context, Widget avatar, String name, PlayerTitle title, bool bot) {
+    final app = context.app;
+    return SizedBox(
+      width: 128,
+      child: Column(
+        children: [
+          avatar,
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Flexible(
+                child: Text(
+                  name,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+              if (bot) const BotTag(),
+            ],
+          ),
+          const SizedBox(height: 4),
+          TitlePlate(title: title, lang: app.lang),
+        ],
+      ),
+    );
+  }
+}
+
+/// Radar: wandernder Strahl und Ringe, die nach außen laufen.
+class RadarPainter extends CustomPainter {
+  final double t;
+  final Color c1, c2;
+  RadarPainter(this.t, this.c1, this.c2);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.shortestSide / 2;
+    for (var i = 1; i <= 3; i++) {
+      canvas.drawCircle(
+        c,
+        r * i / 3,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1
+          ..color = c1.withValues(alpha: .18),
+      );
+    }
+    for (var i = 0; i < 3; i++) {
+      final f = (t + i / 3) % 1;
+      canvas.drawCircle(
+        c,
+        r * (.35 + .65 * f),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.4
+          ..color = c1.withValues(alpha: .55 * (1 - f)),
+      );
+    }
+    final a = t * 2 * math.pi;
+    final rect = Rect.fromCircle(center: c, radius: r);
+    canvas.drawArc(
+      rect,
+      a - .9,
+      .9,
+      true,
+      Paint()
+        ..shader = SweepGradient(
+          startAngle: a - .9,
+          endAngle: a,
+          colors: [c2.withValues(alpha: 0), c1.withValues(alpha: .45)],
+          transform: const GradientRotation(0),
+        ).createShader(rect),
+    );
+    // aufblinkende Punkte (andere Spieler)
+    final rnd = math.Random(7);
+    for (var i = 0; i < 7; i++) {
+      final ang = rnd.nextDouble() * 2 * math.pi, rr = r * (.45 + .5 * rnd.nextDouble());
+      final diff = ((a - ang) % (2 * math.pi));
+      final glow = diff < 1.2 ? 1 - diff / 1.2 : 0.0;
+      canvas.drawCircle(c + Offset(math.cos(ang), math.sin(ang)) * rr, 3.5, Paint()..color = c1.withValues(alpha: .15 + .8 * glow));
+    }
+  }
+
+  @override
+  bool shouldRepaint(RadarPainter old) => old.t != t;
+}

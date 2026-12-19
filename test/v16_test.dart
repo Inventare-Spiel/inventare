@@ -1,0 +1,119 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:inventare/logic/cosmetics.dart';
+import 'package:inventare/logic/estate.dart';
+import 'package:inventare/logic/level_rewards.dart';
+import 'package:inventare/logic/match.dart';
+import 'package:inventare/logic/match_series.dart';
+import 'package:inventare/logic/progression.dart';
+import 'package:inventare/models.dart';
+import 'package:inventare/screens/levels.dart';
+import 'package:inventare/screens/profile.dart';
+import 'package:inventare/state/app_state.dart';
+import 'package:inventare/theme.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  Future<AppState> setup(WidgetTester tester, [Map<String, Object> extra = const {}]) async {
+    SharedPreferences.setMockInitialValues({'disclaimer': true, 'lang': 'de', ...extra});
+    final app = AppState();
+    await tester.runAsync(() => app.init());
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    return app;
+  }
+
+  Widget wrap(AppState app, Widget home) => AppScope(
+    state: app,
+    child: MaterialApp(theme: buildTheme(app.accent, app.dark), home: home),
+  );
+
+  test('Match-Diagramm: Monat endet bei jetzt, Tag/Woche zeigen Veränderung im Fenster', () {
+    final start = DateTime(2026, 12, 1);
+    final m = Match(id: 'x1', opponent: 'Jonas', start: start, mine: const [Holding('IWDA', 1)], theirs: const [Holding('BTC', 1)]);
+    final now = start.add(const Duration(days: 10));
+    const r = (0.031, -0.012, 0.008);
+    final mo = matchSeries(m, r, ChartRange.month, now: now);
+    expect(mo.nowX, closeTo(10 / matchDays, 0.01));
+    expect(mo.me.last.$1, closeTo(mo.nowX, 1e-9));
+    expect(mo.me.last.$2, closeTo(0.031, 1e-9), reason: 'Kurve endet auf der echten Rendite');
+    expect(mo.opp.last.$2, closeTo(-0.012, 1e-9));
+    final d = matchSeries(m, r, ChartRange.day, now: now);
+    expect(d.nowX, 1);
+    expect(d.me.first.$2, 0);
+    expect(d.me.last.$1, 1);
+    final w = matchSeries(m, r, ChartRange.week, now: now);
+    expect(w.dMe, closeTo(w.me.last.$2, 1e-9));
+  });
+
+  test('Gebäude-Boni sind ausbalanciert', () {
+    expect(const Perks({'corp': 3}).startCapitalBonus, lessThanOrEqualTo(600));
+    expect(const Perks({'corp': 1}).startCapitalBonus, inInclusiveRange(150, 200));
+  });
+
+  test('Start: nur wenige schlichte Profilbilder, Freischaltbares seltener', () {
+    final common = portraits.where((p) => p.rarity == Rarity.common).length;
+    expect(common, inInclusiveRange(2, 4));
+    expect(portraits.where((p) => p.rarity.index >= Rarity.legendary.index), isNotEmpty);
+  });
+
+  test('neue Rahmen: Gegen den Strom und Titan-Krone', () {
+    final c = frames.firstWhere((f) => f.id == 'contrarian');
+    final t = frames.firstWhere((f) => f.id == 'apex');
+    expect(t.rarity, Rarity.legendary);
+    expect(c.rarity, Rarity.legendary);
+    bool un(FrameDef f, {bool c = false, bool t = false}) =>
+        frameUnlocked(f, rank: 1, tier: Tier.bronze, bestStreak: 0, hasBourse: false, crisisWin: false, contrarianWin: c, titanWin: t);
+    expect(un(c), isFalse);
+    expect(un(c, c: true), isTrue);
+    expect(un(t), isFalse);
+    expect(un(t, t: true), isTrue);
+  });
+
+  testWidgets('Level-Extras: Bauplan halbiert die nächsten Baukosten', (tester) async {
+    final app = await setup(tester);
+    final hq = buildingById('trade');
+    final full = app.costFor(hq);
+    await tester.runAsync(() => app.addXp(xpForLevel(6)));
+    expect(app.level, greaterThanOrEqualTo(6));
+    expect(app.blueprints, 1);
+    expect(app.xpBoostLeft, xpBoostMatches);
+    expect(app.costFor(hq), (full / 2).ceil());
+    await tester.runAsync(() => app.addBricks(1000));
+    await tester.runAsync(() => app.upgrade('trade'));
+    expect(app.blueprints, 0);
+  });
+
+  testWidgets('Profil: Titel antippen öffnet das Rang-Popup, kein Erklärfeld', (tester) async {
+    final app = await setup(tester);
+    await tester.pumpWidget(wrap(app, const ProfileScreen()));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.textContaining('So funktioniert dein Rang'), findsNothing);
+    expect(find.text('Titel-Leiter'), findsNothing);
+    await tester.scrollUntilVisible(find.text('Nächste Belohnung'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Nächste Belohnung'), findsOneWidget);
+    await tester.tap(find.byType(GestureDetector).at(2), warnIfMissed: false);
+    await tester.pump(const Duration(milliseconds: 500));
+  });
+
+  testWidgets('Rang-Popup zeigt Position und große Belohnungen', (tester) async {
+    final app = await setup(tester);
+    await tester.pumpWidget(
+      wrap(
+        app,
+        Builder(
+          builder: (c) => Scaffold(
+            body: Center(
+              child: TextButton(onPressed: () => showRankSheet(c), child: const Text('go')),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('go'));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('DU BIST HIER'), findsOneWidget);
+    expect(levelUnlocks(levelOfRank(2)).any((u) => u.big), isTrue);
+  });
+}

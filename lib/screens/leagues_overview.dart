@@ -1,0 +1,240 @@
+import 'package:flutter/material.dart';
+
+import '../logic/estate.dart';
+import '../logic/progression.dart';
+import '../models.dart';
+import '../state/app_state.dart';
+import '../theme.dart';
+import '../widgets/common.dart';
+import '../widgets/tier_badge.dart';
+
+/// Ligen als Popup, das bei der angetippten Liga aufgeht (sonst bei deiner eigenen).
+Future<void> showLeaguesSheet(BuildContext context, {Tier? focus}) => showModalBottomSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  backgroundColor: context.pal.card,
+  shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+  builder: (_) => DraggableScrollableSheet(
+    expand: false,
+    initialChildSize: .9,
+    maxChildSize: .95,
+    builder: (context, ctrl) => LeaguesOverviewScreen(focus: focus, controller: ctrl),
+  ),
+);
+
+/// Alle sieben Ligen untereinander, jede in ihren eigenen Farben:
+/// Aufstiegs-Richtwert, Freischaltungen, Belohnung und Liga-Boni.
+class LeaguesOverviewScreen extends StatefulWidget {
+  final Tier? focus;
+  final ScrollController? controller;
+  const LeaguesOverviewScreen({super.key, this.focus, this.controller});
+
+  @override
+  State<LeaguesOverviewScreen> createState() => _LeaguesOverviewScreenState();
+}
+
+class _LeaguesOverviewScreenState extends State<LeaguesOverviewScreen> {
+  final _keys = {for (final t in Tier.values) t: GlobalKey()};
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final t = widget.focus ?? context.app.tier;
+      final c = _keys[t]!.currentContext;
+      if (c != null && t != Tier.bronze) Scrollable.ensureVisible(c, alignment: 0.02);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    final p = context.pal;
+    final mine = app.tier;
+    return SingleChildScrollView(
+      controller: widget.controller,
+      padding: const EdgeInsets.fromLTRB(18, 10, 18, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(color: p.line2, borderRadius: BorderRadius.circular(2)),
+            ),
+          ),
+          Text(app.tr('Ligen', 'Leagues'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 12),
+          for (final t in Tier.values)
+            KeyedSubtree(
+              key: _keys[t],
+              child: _LeagueCard(t: t, mine: mine),
+            ),
+          Label(
+            app.tr(
+              'Richtwerte: so viele LP hatte der letzte Aufsteiger der Vorsaison. Match-Bonus und Saisonende-Bausteine gelten nur in deiner aktuellen Liga.',
+              'Benchmarks: LP of the last promoted player last season. Match bonus and season-end bricks apply only in your current league.',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LeagueCard extends StatelessWidget {
+  final Tier t, mine;
+  const _LeagueCard({required this.t, required this.mine});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    final (c1, c2) = TierBadge.colors[t]!;
+    const ink = Color(0xFF0B0F17);
+    final cur = t == mine, reached = t.index <= mine.index;
+    final state = t.index < mine.index
+        ? app.tr('geschafft', 'reached')
+        : cur
+        ? app.tr('● deine Liga', '● your league')
+        : app.tr('noch nicht erreicht', 'not reached yet');
+    final spots = [
+      if (t.promote > 0) app.tr('Top ${t.promote} steigen auf', 'Top ${t.promote} promoted'),
+      if (t.relegate > 0) app.tr('letzte ${t.relegate} steigen ab', 'bottom ${t.relegate} relegated'),
+    ].join(' · ');
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: cur ? c1 : c1.withValues(alpha: 0.45), width: cur ? 2 : 1),
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(c2, ink, 0.45)!, Color.lerp(c2, ink, 0.82)!]),
+        boxShadow: cur ? [BoxShadow(color: c2.withValues(alpha: 0.45), blurRadius: 24, spreadRadius: 1)] : null,
+      ),
+      child: DefaultTextStyle.merge(
+        style: const TextStyle(color: Color(0xFFF5F7FB)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                TierBadge(t, size: cur ? 58 : 48, locked: !reached),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        t.name2(app.lang),
+                        style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: c1),
+                      ),
+                      Text(state, style: const TextStyle(fontSize: 12.5, color: Color(0xCCF5F7FB))),
+                    ],
+                  ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      t.lpToPromote > 0 ? app.tr('Aufstieg ab ca.', 'Promotion at about') : app.tr('Halten ab ca.', 'Stay up at about'),
+                      style: const TextStyle(fontSize: 11.5, color: Color(0xB3F5F7FB)),
+                    ),
+                    Text(
+                      '${dec((t.lpToPromote > 0 ? t.lpToPromote : 4500).toDouble(), 0)} LP',
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _Perk(ok: reached, icon: Icons.lock_open_rounded, value: unlockText(t, app.lang).replaceFirst('+ ', '')),
+                _Perk(ok: reached, icon: Icons.card_giftcard_rounded, value: t.reward(app.lang)),
+                if (t.xpBonus > 0) _Perk(ok: cur, icon: Icons.bolt_rounded, value: '+${t.xpBonus} % XP'),
+                _Perk(ok: cur, icon: Icons.toll_rounded, value: '+${t.seasonEndBricks} ${app.tr('Bausteine zum Saisonende', 'bricks at season end')}'),
+              ],
+            ),
+            if (islandReqFor(t) case final req?) ...[
+              const SizedBox(height: 8),
+              _Perk(
+                ok: req.met(app.estate),
+                icon: Icons.location_city_rounded,
+                value: '${req.text(app.lang)}${req.must == null ? '' : ' · ${app.tr(buildingById(req.must!).de, buildingById(req.must!).en)}'}',
+                sub: app.tr(
+                  'Für den Aufstieg · ${req.builtOf(app.estate)} gebaut, ${req.maxedOf(app.estate)} auf Stufe $maxBuildingLevel',
+                  'To get promoted · ${req.builtOf(app.estate)} built, ${req.maxedOf(app.estate)} at level $maxBuildingLevel',
+                ),
+              ),
+            ],
+            const SizedBox(height: 10),
+            Text(
+              '$spots${cur ? app.tr(' · gilt gerade für dich', ' · applies to you now') : ''}',
+              style: const TextStyle(fontSize: 12, color: Color(0xCCF5F7FB)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Ein Vorteil der Liga als Chip: Symbol, Text und rechts ein rundes Status-Abzeichen.
+class _Perk extends StatelessWidget {
+  final bool ok;
+  final IconData icon;
+  final String value;
+  final String? sub;
+  const _Perk({required this.ok, required this.icon, required this.value, this.sub});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(10, 7, 7, 7),
+    decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.28), borderRadius: BorderRadius.circular(12)),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 17, color: ok ? const Color(0xFFF5F7FB) : const Color(0x99F5F7FB)),
+        const SizedBox(width: 7),
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                value,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: ok ? null : const Color(0xB3F5F7FB)),
+              ),
+              if (sub != null) Text(sub!, style: const TextStyle(fontSize: 11, color: Color(0xB8F5F7FB))),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        StatusDot(ok: ok),
+      ],
+    ),
+  );
+}
+
+/// Rundes Status-Abzeichen: grüner Haken (freigeschaltet) oder graues Schloss.
+class StatusDot extends StatelessWidget {
+  final bool ok;
+  final double size;
+  const StatusDot({super.key, required this.ok, this.size = 18});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: ok ? const Color(0xFF22C55E) : const Color(0x33FFFFFF),
+      border: Border.all(color: ok ? const Color(0xFF86EFAC) : const Color(0x55FFFFFF)),
+    ),
+    child: Icon(ok ? Icons.check_rounded : Icons.lock_rounded, size: size * .66, color: Colors.white),
+  );
+}

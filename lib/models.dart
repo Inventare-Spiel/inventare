@@ -1,0 +1,211 @@
+/// Kern-Datenmodelle von Inventare.
+enum AssetClass { etf, stock, crypto, commodity, bond, moneyMarket, privateEquity, leveraged, short }
+
+extension AssetClassLabel on AssetClass {
+  String get label => switch (this) {
+    AssetClass.etf => 'ETF',
+    AssetClass.stock => 'Aktie',
+    AssetClass.crypto => 'Krypto',
+    AssetClass.commodity => 'Rohstoff',
+    AssetClass.bond => 'Anleihe',
+    AssetClass.moneyMarket => 'Geldmarkt',
+    AssetClass.privateEquity => 'Private Equity',
+    AssetClass.leveraged => 'Gehebelt',
+    AssetClass.short => 'Short',
+  };
+}
+
+class Asset {
+  final String symbol; // interner Schlüssel, z. B. "IWDA"
+  final String name;
+  final AssetClass assetClass;
+  final String? isin;
+  final String providerSymbol; // Symbol beim Datenanbieter
+  final double ter; // laufende Kosten p.a. in Prozent (0 bei Aktien/Krypto)
+
+  /// Beliebtheit in der eigenen Anlageklasse (1 = am beliebtesten, 0 = ohne Rang).
+  final int popular;
+
+  /// Weitere Suchbegriffe, z. B. "Google" für Alphabet oder die WKN.
+  final String tags;
+
+  /// Land oder Region, für die Anzeige.
+  final String region;
+
+  const Asset({
+    required this.symbol,
+    required this.name,
+    required this.assetClass,
+    required this.providerSymbol,
+    this.isin,
+    this.ter = 0,
+    this.popular = 0,
+    this.tags = '',
+    this.region = '',
+  });
+}
+
+/// Ein Kurspunkt (Monatsende oder Tagesschluss), Preise in EUR.
+class PricePoint {
+  final DateTime date;
+  final double close;
+  const PricePoint(this.date, this.close);
+}
+
+class Holding {
+  final String symbol;
+  final double weight; // 0..1
+  const Holding(this.symbol, this.weight);
+
+  Map<String, dynamic> toJson() => {'s': symbol, 'w': weight};
+  factory Holding.fromJson(Map<String, dynamic> j) => Holding(j['s'] as String, (j['w'] as num).toDouble());
+}
+
+enum Rebalancing { none, yearly, quarterly }
+
+class UserIndex {
+  final String id;
+  final String name;
+  final List<Holding> holdings;
+  final double startCapital;
+  final Rebalancing rebalancing;
+
+  const UserIndex({required this.id, required this.name, required this.holdings, this.startCapital = 10000, this.rebalancing = Rebalancing.yearly});
+
+  double get totalWeight => holdings.fold(0, (a, h) => a + h.weight);
+
+  UserIndex copyWith({String? name, List<Holding>? holdings, double? startCapital, Rebalancing? rebalancing}) => UserIndex(
+    id: id,
+    name: name ?? this.name,
+    holdings: holdings ?? this.holdings,
+    startCapital: startCapital ?? this.startCapital,
+    rebalancing: rebalancing ?? this.rebalancing,
+  );
+
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'h': holdings.map((e) => e.toJson()).toList(), 'c': startCapital, 'r': rebalancing.name};
+
+  factory UserIndex.fromJson(Map<String, dynamic> j) => UserIndex(
+    id: j['id'] as String,
+    name: j['name'] as String,
+    holdings: (j['h'] as List).map((e) => Holding.fromJson(Map<String, dynamic>.from(e as Map))).toList(),
+    startCapital: (j['c'] as num).toDouble(),
+    rebalancing: Rebalancing.values.byName(j['r'] as String),
+  );
+}
+
+/// Ligastufen, aufsteigend.
+enum Tier { bronze, silver, gold, platinum, diamond, epic, legendary }
+
+extension TierInfo on Tier {
+  String name2(String lang) => (lang == 'en'
+      ? const ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Epic', 'Legendary']
+      : const ['Bronze', 'Silber', 'Gold', 'Platin', 'Diamant', 'Episch', 'Legendär'])[index];
+  String get roman => const ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'][index];
+
+  /// Wie viele der 30 Spieler am Saisonende aufsteigen.
+  int get promote => const [8, 6, 6, 6, 4, 3, 0][index];
+
+  /// Wie viele absteigen (Bronze: niemand).
+  int get relegate => const [0, 6, 6, 6, 6, 6, 8][index];
+
+  /// Richtwert: LP des letzten Aufsteigers der Vorsaison (0 = kein Aufstieg möglich).
+  int get lpToPromote => const [1800, 2600, 3200, 3700, 4600, 5500, 0][index];
+
+  /// Belohnung beim Erreichen der Liga (passt zu den Freischalt-Regeln in cosmetics.dart).
+  String reward(String lang) => (lang == 'en'
+      ? const [
+          '50 bricks',
+          '“Tycoon” avatar',
+          '100 bricks',
+          '“Emerald order” frame',
+          '“Sapphire order” frame',
+          '150 bricks',
+          '“Legendary” frame and “Market Monarch” avatar',
+        ]
+      : const [
+          '50 Bausteine',
+          'Profilbild „Tycoon“',
+          '100 Bausteine',
+          'Rahmen „Smaragd-Orden“',
+          'Rahmen „Saphir-Orden“',
+          '150 Bausteine',
+          'Rahmen „Legendär“ und Profilbild „Marktkönig“',
+        ])[index];
+
+  /// Liga-Bonus: Prozent mehr XP pro Match, solange man in dieser Liga spielt.
+  int get xpBonus => const [0, 5, 10, 15, 20, 25, 30][index];
+
+  /// Bausteine, die jeder in dieser Liga am Saisonende bekommt.
+  int get seasonEndBricks => const [10, 20, 35, 50, 75, 100, 150][index];
+}
+
+class Season {
+  final String id;
+  final DateTime start;
+  final DateTime end;
+  const Season(this.id, this.start, this.end);
+  int get daysLeft => end.difference(DateTime.now()).inDays.clamp(0, 999);
+  double get progress {
+    final total = end.difference(start).inHours;
+    final done = DateTime.now().difference(start).inHours;
+    return (done / total).clamp(0, 1).toDouble();
+  }
+}
+
+class Challenge {
+  final String id;
+  final String titleDe, titleEn, descDe, descEn;
+  final int xp;
+  final double progress; // 0..1
+  const Challenge(this.id, this.titleDe, this.titleEn, this.descDe, this.descEn, this.xp, this.progress);
+}
+
+class GroupMember {
+  final String userId;
+  final String name;
+  final int points;
+  final double excessReturn;
+  final bool isMe;
+  final List<Holding> holdings;
+  final List<int> record; // [Siege, Unentschieden, Niederlagen] in dieser Saison
+  final bool isBot;
+  final String? botStyleDe, botStyleEn; // Strategie des Bots
+  const GroupMember({
+    required this.userId,
+    required this.name,
+    required this.points,
+    required this.excessReturn,
+    this.isMe = false,
+    this.holdings = const [],
+    this.record = const [0, 0, 0],
+    this.isBot = false,
+    this.botStyleDe,
+    this.botStyleEn,
+  });
+  String get recordText => '${record[0]}–${record[2]}';
+  int get winRate => record[0] + record[2] == 0 ? 0 : (record[0] / (record[0] + record[2]) * 100).round();
+  int get finished => record.fold(0, (a, b) => a + b);
+}
+
+class LeagueStatus {
+  final Season season;
+  final Tier tier;
+  final String groupName;
+  final List<GroupMember> members; // sortiert nach Punkten
+  final List<Challenge> challenges;
+  final int movesLeft; // verbleibende Gratis-Orders diese Woche
+  final int streak;
+  final GroupMember? duelOpponent;
+  const LeagueStatus({
+    required this.season,
+    required this.tier,
+    required this.groupName,
+    required this.members,
+    required this.challenges,
+    required this.movesLeft,
+    required this.streak,
+    this.duelOpponent,
+  });
+  int get myRank => members.indexWhere((m) => m.isMe) + 1;
+  GroupMember? get me => members.where((m) => m.isMe).firstOrNull;
+}
