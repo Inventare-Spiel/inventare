@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart';
 
 /// Musikstücke (assets/audio, selbst erzeugt mit tools/audio/synth.py, frei von Rechten).
 enum Track {
@@ -20,8 +23,12 @@ class Music {
   /// Nur die App selbst (main.dart) schaltet Ton frei, Tests bleiben stumm.
   bool active = false;
 
-  AudioPlayer? _player;
+  AudioPlayer? _player; // spielt gerade
+  AudioPlayer? _spare; // für den Übergang
   bool _enabled = true;
+
+  /// Läuft gerade Musik? Für das Musik-Symbol am Rand.
+  final ValueNotifier<bool> playing = ValueNotifier(false);
   bool _unlocked = false; // erste Berührung war schon
   Track _want = Track.menu;
   Track? _playing;
@@ -40,6 +47,7 @@ class Music {
     if (!active) return;
     if (!on) {
       await _player?.pause();
+      playing.value = false;
     } else {
       await _apply();
     }
@@ -75,29 +83,71 @@ class Music {
   Future<void> kick() async {
     if (!active || _unlocked) return;
     _unlocked = true;
+    _kickedAt = DateTime.now();
     await _apply();
   }
 
   Future<void> _apply() async {
     if (!active || !_unlocked || !_enabled) return;
     try {
-      final p = _player ??= AudioPlayer();
       if (_playing != _want) {
+        final old = _player;
+        final next = _spare ??= AudioPlayer();
+        _spare = old;
+        _player = next;
         _playing = _want;
-        await p.stop();
-        await p.setReleaseMode(ReleaseMode.loop);
-        await p.setVolume(_want.volume);
-        await p.play(AssetSource(_want.asset));
-      } else if (p.state != PlayerState.playing) {
-        await p.resume();
+        await next.setReleaseMode(ReleaseMode.loop);
+        await next.setVolume(0);
+        await next.play(AssetSource(_want.asset));
+        playing.value = true;
+        // Weicher Übergang: altes Stück aus-, neues einblenden
+        unawaited(_fade(next, 0, _want.volume, const Duration(milliseconds: 1400)));
+        if (old != null) unawaited(_fade(old, old.volume, 0, const Duration(milliseconds: 1400)).then((_) => old.stop()));
+      } else if (_player?.state != PlayerState.playing) {
+        await _player?.resume();
+        playing.value = true;
       }
     } catch (_) {
       _playing = null; // beim nächsten Mal erneut versuchen
+      playing.value = false;
     }
   }
 
+  Future<void> _fade(AudioPlayer p, double from, double to, Duration d) async {
+    const steps = 20;
+    for (var i = 1; i <= steps; i++) {
+      await Future<void>.delayed(d ~/ steps);
+      try {
+        await p.setVolume(from + (to - from) * i / steps);
+      } catch (_) {
+        return;
+      }
+    }
+  }
+
+  /// Musik-Symbol am Rand: an/aus. Antippen zählt auch als erste Berührung.
+  DateTime _kickedAt = DateTime(2000);
+
+  Future<void> toggle() async {
+    _unlocked = true;
+    // Dieselbe Berührung hat die Musik gerade erst gestartet: anlassen.
+    if (_enabled && DateTime.now().difference(_kickedAt).inMilliseconds < 800) return;
+    if (playing.value) {
+      _enabled = false;
+      await _player?.pause();
+      playing.value = false;
+    } else {
+      _enabled = true;
+      await _apply();
+    }
+    onToggle?.call(_enabled);
+  }
+
+  /// Wird beim Umschalten über das Symbol aufgerufen (Einstellung speichern).
+  void Function(bool on)? onToggle;
+
   /// Leises Klicken beim Tippen. Höchstens alle 60 ms, damit schnelles Tippen nicht rattert.
-  Future<void> click() => _effect('audio/klick.mp3', 0.25, throttle: true);
+  Future<void> click() => _effect('audio/klick.mp3', 0.12, throttle: true);
 
   /// Kurze Fanfare, z. B. wenn ein Gegner gefunden ist.
   Future<void> success() => _effect('audio/gefunden.mp3', 0.5);
@@ -117,6 +167,10 @@ class Music {
   }
 
   /// Pause, solange die App im Hintergrund ist.
-  Future<void> pause() async => _player?.pause();
+  Future<void> pause() async {
+    await _player?.pause();
+    playing.value = false;
+  }
+
   Future<void> resume() async => _apply();
 }

@@ -165,6 +165,11 @@ class AppState extends ChangeNotifier {
     dark = _prefs!.getBool('dark') ?? true;
     music = _prefs!.getBool('music') ?? true;
     Music.instance.configure(music);
+    Music.instance.onToggle = (on) {
+      music = on;
+      _prefs?.setBool('music', on);
+      notifyListeners();
+    };
     lang = _prefs!.getString('lang') ?? (PlatformDispatcher.instance.locale.languageCode == 'de' ? 'de' : 'en');
     setNumberLocale(lang);
     xp = _prefs!.getInt('xp') ?? 0;
@@ -524,11 +529,22 @@ class AppState extends ChangeNotifier {
     return [for (final h in m.mine) (h.symbol, f * h.weight / tw * ret(h.symbol))]..sort((a, b) => b.$2.compareTo(a.$2));
   }
 
-  Future<String?> startMatch(List<Holding> holdings) async {
+  /// Gegner, der bei der Gegnersuche zugeteilt wurde und auf die Depot-Wahl wartet.
+  Player? pendingOpponent;
+
+  /// Gegnersuche: teilt einen Gegner zu, das Match beginnt erst nach der Depot-Wahl.
+  Future<String?> findMatchOpponent() async {
     if (!canStartMatch) return tr('Du spielst schon $maxActiveMatches Matches.', 'You already play $maxActiveMatches matches.');
     // Echte Spieler zuerst. Solange der Server fehlt, ist die Warteschlange leer,
     // also gibt es einen Bot mit ähnlicher Stärke.
-    final opp = findOpponent(_meAsPlayer, const []);
+    pendingOpponent = findOpponent(_meAsPlayer, const []);
+    return null;
+  }
+
+  Future<String?> startMatch(List<Holding> holdings) async {
+    if (!canStartMatch) return tr('Du spielst schon $maxActiveMatches Matches.', 'You already play $maxActiveMatches matches.');
+    final opp = pendingOpponent ?? findOpponent(_meAsPlayer, const []);
+    pendingOpponent = null;
     final m = Match(
       id: 'm${DateTime.now().microsecondsSinceEpoch}',
       opponent: opp.name,

@@ -27,7 +27,12 @@ const labColors = [
 ];
 
 class BuilderScreen extends StatefulWidget {
-  const BuilderScreen({super.key});
+  /// Nach der Gegnersuche: Depot wählen und anpassen, dann startet das Match.
+  /// [onMatchStarted] bekommt die ID des neuen Matches.
+  final void Function(String matchId)? onMatchStarted;
+  const BuilderScreen({super.key, this.onMatchStarted});
+
+  bool get forMatch => onMatchStarted != null;
   @override
   State<BuilderScreen> createState() => _BuilderScreenState();
 }
@@ -193,6 +198,10 @@ class _BuilderScreenState extends State<BuilderScreen> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
       return;
     }
+    if (widget.forMatch) {
+      widget.onMatchStarted!(app.matches.first.id);
+      return;
+    }
     shellTab.value = 0;
   }
 
@@ -207,7 +216,21 @@ class _BuilderScreenState extends State<BuilderScreen> {
       child: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 18),
         children: [
-          ScreenTitle(app.tr('Testlabor', 'Test lab'), trailing: Label('${_idx.holdings.length} / $_maxAssets ${app.tr('Werte', 'assets')}')),
+          ScreenTitle(
+            widget.forMatch ? app.tr('Dein Depot', 'Your portfolio') : app.tr('Testlabor', 'Test lab'),
+            over: widget.forMatch && app.pendingOpponent != null ? '${app.tr('Match gegen', 'Match vs')} ${app.pendingOpponent!.name}' : null,
+            trailing: Label('${_idx.holdings.length} / $_maxAssets ${app.tr('Werte', 'assets')}'),
+          ),
+          if (widget.forMatch)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Label(
+                app.tr(
+                  'Wähle eines deiner Depots oder pass es an. Dann geht es los: 30 Tage, 10.000 € Spielgeld.',
+                  'Pick one of your portfolios or adjust it. Then it starts: 30 days, €10,000 in play money.',
+                ),
+              ),
+            ),
           _saved(context),
           TextFormField(
             key: ValueKey('name-${_idx.id}'),
@@ -343,7 +366,12 @@ class _BuilderScreenState extends State<BuilderScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          FilledButton.icon(onPressed: ok ? _toMatch : null, icon: const Icon(Icons.sports_kabaddi), label: Text(app.tr('Im Match nutzen', 'Use in a match'))),
+          FilledButton.icon(
+            key: const Key('builderToMatch'),
+            onPressed: ok ? _toMatch : null,
+            icon: const Icon(Icons.sports_kabaddi),
+            label: Text(widget.forMatch ? app.tr('Match starten', 'Start match') : app.tr('Im Match nutzen', 'Use in a match')),
+          ),
           const SizedBox(height: 8),
           Row(
             children: [

@@ -34,7 +34,6 @@ class MatchesScreen extends StatefulWidget {
 }
 
 class _MatchesScreenState extends State<MatchesScreen> {
-  UserIndex? _pick;
   String? _sig;
   Future<Map<String, (double, double, double)>>? _f;
 
@@ -53,12 +52,8 @@ class _MatchesScreenState extends State<MatchesScreen> {
     return _f!;
   }
 
-  /// Gewähltes Depot immer frisch aus der Liste holen, damit Änderungen im Testlabor zählen.
-  UserIndex _picked(AppState app) => app.indices.firstWhere((i) => i.id == _pick?.id, orElse: () => app.current);
-
   Future<void> _start(AppState app) async {
-    final idx = _picked(app);
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => MatchmakingScreen(start: () => startMatchWithChecks(app, idx.holdings))));
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => MatchmakingScreen(start: app.findMatchOpponent)));
   }
 
   @override
@@ -216,7 +211,6 @@ class _MatchesScreenState extends State<MatchesScreen> {
 
   Widget _newMatch(BuildContext context, AppState app, Color c1, Color c2) {
     final p = context.pal;
-    final idx = _picked(app);
     final free = maxActiveMatches - app.activeMatches.length;
     return Container(
       padding: const EdgeInsets.all(18),
@@ -238,45 +232,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: () async {
-              final pick = await showModalBottomSheet<UserIndex>(
-                context: context,
-                backgroundColor: p.card,
-                builder: (_) => ListView(
-                  shrinkWrap: true,
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    for (final i in app.indices) ListTile(title: Text(i.name), subtitle: AllocationBar(i.holdings), onTap: () => Navigator.pop(context, i)),
-                  ],
-                ),
-              );
-              if (pick != null) setState(() => _pick = pick);
-            },
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: p.card2,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: p.line),
-              ),
-              child: Row(
-                children: [
-                  Label(app.tr('Startdepot', 'Starting portfolio')),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      '${idx.name} ›',
-                      textAlign: TextAlign.right,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+          Label(app.tr('Erst den Gegner finden, dann dein Depot wählen.', 'Find your opponent first, then pick your portfolio.')),
           const SizedBox(height: 10),
           DecoratedBox(
             decoration: BoxDecoration(

@@ -59,6 +59,27 @@ if which=='game':
     for (x,n,d) in mel: bell((32+x)*b,T,n,d)
     p=T.buf; d=int(SR*b*0.75); T.buf=p+np.roll(p,d)*0.0
     save(T.buf,out)
+elif which=='menu':
+    # Start/Menü: schwungvoll und abenteuerlich, 118 BPM, G-Dur: G - D - Em - C, Klatschen, hüpfender Bass
+    T=Track(118,16); b=T.beat
+    ch=[[55,59,62],[50,54,57],[52,55,59],[48,52,55]]; roots=[43,38,40,36]
+    for bar in range(16):
+        c=ch[bar%4]; t0=bar*4*b
+        pad(t0,T,[n+12 for n in c],4*b,g=0.026,bright=0.3)
+        for k in range(8):
+            if k in (1,5): continue
+            bass(t0+k*b/2,T,roots[bar%4]+(12 if k in (3,7) else 0),0.5,g=0.28,saw=0.15)
+        kick(t0,T,0.45); kick(t0+1.5*b,T,0.3); kick(t0+2*b,T,0.45)
+        snare(t0+b,T,1.1); snare(t0+3*b,T,1.1)
+        for k in range(8): hat(t0+k*b/2,T,0.012 if k%2==0 else 0.022)
+        arp=[0,1,2,1,0,1,2,1]
+        for k in range(8): pluck(t0+k*b/2,T,c[arp[k]]+24,g=0.07,dec=0.15)
+    # eingängige Melodie, zweimal (Takt 4-7 und 12-15)
+    mel=[(0,74,.5),(.5,76,.5),(1,79,1),(2,76,.5),(2.5,74,.5),(3,71,1),(4,74,1.5),(5.5,76,.5),(6,78,2),
+         (8,79,.5),(8.5,78,.5),(9,76,1),(10,74,1),(11,76,1),(12,72,.5),(12.5,74,.5),(13,76,1),(14,74,2)]
+    for base in (16,48):
+        for (x,n,d) in mel: bell((base+x)*b,T,n,d,g=0.085)
+    save(T.buf,out)
 elif which=='search':
     # Gegnersuche: dramatisch, 124 BPM, d-Moll, pulsierender Bass, Toms, steigende Spannung. 8 Takte.
     T=Track(124,8); b=T.beat
@@ -76,8 +97,9 @@ elif which=='search':
         for k in range(8): pluck(t0+k*b/2,T,c[0]+24 if k%2==0 else c[2]+24,g=0.06,dec=0.12)
     save(T.buf,out)
 elif which=='click':
-    n=int(SR*0.06); t=np.arange(n)/SR; f=1300*np.exp(-t/0.03)+500
-    x=np.sin(2*np.pi*np.cumsum(f)/SR)*np.exp(-t/0.012)*0.5
+    # weiches, tiefes "Tock" wie Holz, ohne harten Anschlag
+    n=int(SR*0.09); t=np.arange(n)/SR; f=560*np.exp(-t/0.05)+380
+    x=(np.sin(2*np.pi*np.cumsum(f)/SR)+0.15*np.sin(2*np.pi*2*np.cumsum(f)/SR))*np.minimum(1,t/0.003)*np.exp(-t/0.022)*0.5
     x=np.concatenate([x,np.zeros(int(SR*0.02))])
     st=np.stack([x,x],1)
     with wave.open(out,'wb') as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((st*32767).astype('<i2').tobytes())

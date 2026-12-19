@@ -15,10 +15,12 @@ import '../widgets/player_card.dart';
 import '../widgets/profile_avatar.dart';
 import '../widgets/tier_badge.dart';
 import '../widgets/title_plate.dart';
+import 'builder.dart';
 import 'match.dart';
 
 /// Gegnersuche: Radar-Animation, dann wird der zugeteilte Gegner enthüllt.
-/// [start] legt das Match an und gibt einen Fehlertext oder null zurück.
+/// [start] teilt einen Gegner zu (AppState.pendingOpponent) und gibt einen Fehlertext oder null zurück.
+/// Danach geht es automatisch zur Depot-Wahl, von dort ins Match.
 class MatchmakingScreen extends StatefulWidget {
   final Future<String?> Function() start;
   const MatchmakingScreen({super.key, required this.start});
@@ -31,6 +33,8 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with TickerProvid
   late final AnimationController _reveal = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
   String? _error;
   bool _found = false;
+  bool _handedOver = false; // Musik läuft in der Depot-Wahl weiter
+  int _countdown = 3;
   int _hint = 0;
 
   @override
@@ -55,12 +59,25 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with TickerProvid
     if (_found) {
       _reveal.forward();
       Music.instance.success();
+      // Kurz zeigen, dann automatisch weiter zur Depot-Wahl
+      for (; _countdown > 0; _countdown--) {
+        await Future<void>.delayed(const Duration(seconds: 1));
+        if (!mounted || _handedOver) return;
+        setState(() {});
+      }
+      if (mounted && !_handedOver) _toDepot();
     }
+  }
+
+  void _toDepot() {
+    if (_handedOver) return;
+    _handedOver = true;
+    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const MatchDepotScreen()));
   }
 
   @override
   void dispose() {
-    Music.instance.pop();
+    if (!_handedOver) Music.instance.pop();
     _radar.dispose();
     _reveal.dispose();
     super.dispose();
@@ -151,8 +168,9 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with TickerProvid
   Widget _revealView(BuildContext context, Color c1, Color c2) {
     final app = context.app;
     final p = context.pal;
-    final m = app.matches.first;
-    final opp = PlayerInfo.other(name: m.opponent, isBot: m.opponentIsBot, tier: app.tier, lp: app.myLp, record: const [0, 0, 0]);
+    final o = app.pendingOpponent!;
+    final opp = PlayerInfo.other(name: o.name, isBot: o.isBot, tier: app.tier, lp: app.myLp, record: const [0, 0, 0]);
+    final oppMatches = o.matchesPlayed;
     final oPortrait = portraits.firstWhere((x) => x.id == opp.portraitId, orElse: () => portraits.first);
     final oFrame = frames.firstWhere((x) => x.id == opp.frameId, orElse: () => frames.first);
     return AnimatedBuilder(
@@ -225,9 +243,9 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with TickerProvid
                   border: Border.all(color: c1.withValues(alpha: .4)),
                 ),
                 child: Text(
-                  experienceBonusXp(m.opponentMatches) > 0
-                      ? '${app.tr('Erfahrener Gegner', 'Experienced opponent')}: ${m.opponentMatches} Matches · +${experienceBonusXp(m.opponentMatches)} XP Bonus'
-                      : '${m.opponentMatches} ${app.tr('Matches gespielt', 'matches played')} · ${app.tr('ab 100 gibt es Extra-XP', 'extra XP from 100')}',
+                  experienceBonusXp(oppMatches) > 0
+                      ? '${app.tr('Erfahrener Gegner', 'Experienced opponent')}: $oppMatches Matches · +${experienceBonusXp(oppMatches)} XP Bonus'
+                      : '$oppMatches ${app.tr('Matches gespielt', 'matches played')} · ${app.tr('ab 100 gibt es Extra-XP', 'extra XP from 100')}',
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                 ),
@@ -249,10 +267,18 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with TickerProvid
             const Spacer(),
             FilledButton(
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: c2, foregroundColor: p.bg),
-              onPressed: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => MatchScreen(matchId: m.id))),
-              child: Text(app.tr('Zum Match', 'Go to match')),
+              onPressed: _toDepot,
+              child: Text('${app.tr('Depot wählen', 'Pick portfolio')}${_countdown > 0 ? ' ($_countdown)' : ''}'),
             ),
-            TextButton(onPressed: () => Navigator.pop(context), child: Text(app.tr('Zurück zur Übersicht', 'Back to overview'))),
+            TextButton(
+              onPressed: () {
+                _handedOver = true; // Countdown stoppen
+                app.pendingOpponent = null;
+                Music.instance.pop();
+                Navigator.pop(context);
+              },
+              child: Text(app.tr('Zurück zur Übersicht', 'Back to overview')),
+            ),
           ],
         );
       },
@@ -346,4 +372,28 @@ class RadarPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(RadarPainter old) => old.t != t;
+}
+
+/// Nach der Gegnersuche: Depot wählen und anpassen, dann startet das Match.
+/// Die dramatische Musik der Gegnersuche läuft hier weiter und blendet beim Verlassen aus.
+class MatchDepotScreen extends StatefulWidget {
+  const MatchDepotScreen({super.key});
+  @override
+  State<MatchDepotScreen> createState() => _MatchDepotScreenState();
+}
+
+class _MatchDepotScreenState extends State<MatchDepotScreen> {
+  @override
+  void dispose() {
+    Music.instance.pop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(),
+    body: BuilderScreen(
+      onMatchStarted: (id) => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => MatchScreen(matchId: id))),
+    ),
+  );
 }

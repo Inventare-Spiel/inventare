@@ -34,6 +34,7 @@ class InventareApp extends StatelessWidget {
           return MaterialApp(
             title: 'Inventare',
             debugShowCheckedModeBanner: false,
+            builder: (context, child) => Stack(children: [child ?? const SizedBox(), const _MusicButton()]),
             theme: buildTheme(state.accent, state.dark),
             locale: Locale(state.lang),
             home: !state.disclaimerAccepted
@@ -99,4 +100,35 @@ class _MusicStarterState extends State<_MusicStarter> with WidgetsBindingObserve
     },
     child: widget.child,
   );
+}
+
+/// Kleines Musik-Symbol am rechten Rand: durchgestrichen = aus, antippen = Musik an.
+class _MusicButton extends StatelessWidget {
+  const _MusicButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
+    final h = MediaQuery.sizeOf(context).height;
+    return Positioned(
+      right: 6,
+      top: top + h * 0.22,
+      child: ValueListenableBuilder<bool>(
+        valueListenable: Music.instance.playing,
+        builder: (context, on, _) => Material(
+          color: Colors.black.withValues(alpha: on ? 0.22 : 0.45),
+          shape: const CircleBorder(),
+          child: InkWell(
+            key: const Key('musicToggle'),
+            customBorder: const CircleBorder(),
+            onTap: Music.instance.toggle,
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Icon(on ? Icons.music_note_rounded : Icons.music_off_rounded, size: 20, color: Colors.white.withValues(alpha: on ? 0.75 : 0.95)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

@@ -92,7 +92,7 @@ void main() {
         state: app,
         child: MaterialApp(
           theme: buildTheme(app.accent, app.dark),
-          home: MatchmakingScreen(start: () => app.startMatch(app.current.holdings)),
+          home: MatchmakingScreen(start: app.findMatchOpponent),
         ),
       ),
     );
@@ -105,6 +105,24 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1000));
     expect(find.text('Gegner gefunden!'), findsOneWidget);
     expect(find.text('VS'), findsOneWidget);
-    expect(find.text('Zum Match'), findsOneWidget);
+    expect(find.textContaining('Depot wählen'), findsOneWidget);
+    final before = app.matches.length;
+    expect(app.pendingOpponent, isNotNull);
+    // Countdown läuft ab, dann automatisch zur Depot-Wahl
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Dein Depot'), findsWidgets);
+    expect(app.matches.length, before, reason: 'das Match beginnt erst nach der Depot-Wahl');
+    final start = find.byKey(const Key('builderToMatch'));
+    await tester.scrollUntilVisible(start, 300, scrollable: find.byType(Scrollable).first);
+    await tester.pump();
+    await tester.tap(start);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(app.matches.length, before + 1);
+    expect(app.pendingOpponent, isNull);
   });
 }
