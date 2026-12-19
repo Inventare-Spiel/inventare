@@ -178,7 +178,7 @@ String _loc = 'de_DE';
 void setNumberLocale(String lang) => _loc = lang == 'en' ? 'en_IE' : 'de_DE';
 String eur(double v) => NumberFormat.currency(locale: _loc, symbol: '€', decimalDigits: 0).format(v);
 String pct(double fraction, {bool sign = true}) => '${sign && fraction >= 0 ? '+' : ''}${NumberFormat('#,##0.0', _loc).format(fraction * 100)} %';
-String dec(double v, [int d = 2]) => NumberFormat('#,##0.${'0' * d}', _loc).format(v);
+String dec(double v, [int d = 2]) => NumberFormat(d == 0 ? '#,##0' : '#,##0.${'0' * d}', _loc).format(v);
 
 extension Tone on BuildContext {
   Color tone(double v) => v >= 0 ? pal.up : pal.down;
