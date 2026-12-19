@@ -46,6 +46,15 @@ bool get isPortal => portal.isNotEmpty;
 /// Echte Profile von Freunden, nach Spielername. player_card.dart liest sie für friendInfo().
 final Map<String, CloudProfile> cloudProfiles = {};
 
+/// Etwas zum Feiern: neues Level oder Liga-Aufstieg (Animation mit Geräusch).
+class Celebration {
+  final int? level; // neues Level
+  final Tier? tier; // neue Liga
+  final int bricks; // Belohnung, die dabei gutgeschrieben wurde
+  const Celebration.level(int this.level, {this.bricks = 0}) : tier = null;
+  const Celebration.promotion(Tier this.tier, {this.bricks = 0}) : level = null;
+}
+
 class AppState extends ChangeNotifier {
   /// Nur für Tests: neue Spieler starten mit Beispiel-Matches.
   static bool demoSeed = false;
@@ -147,8 +156,39 @@ class AppState extends ChangeNotifier {
     if (cloud != null) unawaited(_afterLoadSync());
   }
 
+  bool _loading = false;
+
   /// Liest den Spielstand aus dem Gerätespeicher.
   Future<void> _load() async {
+    _loading = true;
+    try {
+      await _loadInner();
+    } finally {
+      _loading = false;
+    }
+    await _rollSeason();
+  }
+
+  /// Neuer Monat, neue Saison: Wer in der alten Saison mindestens 3 Matches beendet und den
+  /// Aufstiegs-Richtwert erreicht hat (und die Insel-Pflicht erfüllt), steigt auf.
+  /// Solange der Server die Gruppen nicht abrechnet, entscheidet der Richtwert der Liga.
+  Future<void> _rollSeason() async {
+    final seen = _prefs!.getString('seasonSeen');
+    final now = seasonId;
+    if (seen == now) return;
+    await _prefs!.setString('seasonSeen', now);
+    if (seen == null) return;
+    final rec = seasonRecord[seen] ?? const [0, 0, 0];
+    final finished = rec.fold(0, (a, b) => a + b);
+    final lp = perks.seasonStartBonus + (seasonLp[seen] ?? 0);
+    bricks += tier.seasonEndBricks;
+    await _prefs!.setInt('bricks', bricks);
+    if (finished >= 3 && tier.lpToPromote > 0 && lp >= tier.lpToPromote && canPromoteFrom(tier, estate)) {
+      await setTier(Tier.values[tier.index + 1]);
+    }
+  }
+
+  Future<void> _loadInner() async {
     final raw = _prefs!.getString('indices');
     indices = raw == null ? [_starter] : (jsonDecode(raw) as List).map((e) => UserIndex.fromJson(Map<String, dynamic>.from(e as Map))).toList();
     if (indices.isEmpty) indices = [_starter];
@@ -529,6 +569,15 @@ class AppState extends ChangeNotifier {
     return [for (final h in m.mine) (h.symbol, f * h.weight / tw * ret(h.symbol))]..sort((a, b) => b.$2.compareTo(a.$2));
   }
 
+  /// Noch nicht gezeigte Feiern, die älteste zuerst (siehe widgets/celebration.dart).
+  final List<Celebration> celebrations = [];
+
+  void dismissCelebration() {
+    if (celebrations.isEmpty) return;
+    celebrations.removeAt(0);
+    notifyListeners();
+  }
+
   /// Gegner, der bei der Gegnersuche zugeteilt wurde und auf die Depot-Wahl wartet.
   Player? pendingOpponent;
 
@@ -676,6 +725,7 @@ class AppState extends ChangeNotifier {
   void _gainXp(int amount) {
     final before = level, passBefore = passTier;
     xp += amount;
+    if (level > before && _prefs != null && !_loading) celebrations.add(Celebration.level(level, bricks: levelBricks(level)));
     for (var l = before + 1; l <= level; l++) {
       bricks += levelBricks(l);
       switch (levelPerk(l)) {
@@ -873,6 +923,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> setTier(Tier t) async {
+    if (t.index > tier.index) celebrations.add(Celebration.promotion(t));
     tier = t;
     await _prefs?.setString('tier', t.name);
     notifyListeners();

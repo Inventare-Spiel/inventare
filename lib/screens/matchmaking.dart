@@ -34,7 +34,8 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with TickerProvid
   String? _error;
   bool _found = false;
   bool _handedOver = false; // Musik läuft in der Depot-Wahl weiter
-  int _countdown = 3;
+  static const revealSeconds = 10; // Zeit zum Anschauen und Taktik überlegen
+  int _countdown = revealSeconds;
   int _hint = 0;
 
   @override
@@ -59,7 +60,7 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with TickerProvid
     if (_found) {
       _reveal.forward();
       Music.instance.success();
-      // Kurz zeigen, dann automatisch weiter zur Depot-Wahl
+      // Eine Weile zeigen (Spannung, Taktik überlegen), dann automatisch weiter zur Depot-Wahl
       for (; _countdown > 0; _countdown--) {
         await Future<void>.delayed(const Duration(seconds: 1));
         if (!mounted || _handedOver) return;
@@ -169,10 +170,9 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with TickerProvid
     final app = context.app;
     final p = context.pal;
     final o = app.pendingOpponent!;
-    final opp = PlayerInfo.other(name: o.name, isBot: o.isBot, tier: app.tier, lp: app.myLp, record: const [0, 0, 0]);
+    final opp = opponentInfo(o, app);
+    final me = PlayerInfo.me(app);
     final oppMatches = o.matchesPlayed;
-    final oPortrait = portraits.firstWhere((x) => x.id == opp.portraitId, orElse: () => portraits.first);
-    final oFrame = frames.firstWhere((x) => x.id == opp.frameId, orElse: () => frames.first);
     return AnimatedBuilder(
       animation: _reveal,
       builder: (context, _) {
@@ -192,10 +192,7 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with TickerProvid
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Transform.translate(
-                  offset: Offset(-60 * (1 - t), 0),
-                  child: _side(context, ProfileAvatar(portrait: app.portrait, frame: app.frame, size: 92, lang: app.lang), app.displayName, app.title, false),
-                ),
+                Transform.translate(offset: Offset(-60 * (1 - t), 0), child: _side(context, me)),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Transform.scale(
@@ -208,16 +205,7 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with TickerProvid
                 ),
                 Transform.translate(
                   offset: Offset(60 * (1 - t), 0),
-                  child: Opacity(
-                    opacity: fade,
-                    child: _side(
-                      context,
-                      ProfileAvatar(portrait: oPortrait, frame: oFrame, size: 92, lang: app.lang),
-                      opp.name,
-                      titles[opp.titleIndex],
-                      opp.isBot,
-                    ),
-                  ),
+                  child: Opacity(opacity: fade, child: _side(context, opp)),
                 ),
               ],
             ),
@@ -264,8 +252,21 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with TickerProvid
                 ),
               ),
             ],
+            const SizedBox(height: 14),
+            Opacity(opacity: fade, child: _tactic(context, o, c1)),
             const Spacer(),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: TweenAnimationBuilder<double>(
+                key: const ValueKey('revealTimer'),
+                tween: Tween(begin: 1, end: 0),
+                duration: const Duration(seconds: revealSeconds),
+                builder: (context, v, _) => LinearProgressIndicator(value: v, minHeight: 4, color: c1, backgroundColor: p.card),
+              ),
+            ),
+            const SizedBox(height: 10),
             FilledButton(
+              key: const Key('revealToDepot'),
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: c2, foregroundColor: p.bg),
               onPressed: _toDepot,
               child: Text('${app.tr('Depot wählen', 'Pick portfolio')}${_countdown > 0 ? ' ($_countdown)' : ''}'),
@@ -285,33 +286,91 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with TickerProvid
     );
   }
 
-  Widget _side(BuildContext context, Widget avatar, String name, PlayerTitle title, bool bot) {
+  /// Eine Seite im Duell: Profilbild mit Rahmen, Name, Titel, Liga mit Punkten und Bilanz.
+  Widget _side(BuildContext context, PlayerInfo pl) {
     final app = context.app;
+    final portrait = portraits.firstWhere((x) => x.id == pl.portraitId, orElse: () => portraits.first);
+    final frame = frames.firstWhere((x) => x.id == pl.frameId, orElse: () => frames.first);
     return SizedBox(
-      width: 128,
+      width: 140,
       child: Column(
         children: [
-          avatar,
+          ProfileAvatar(portrait: portrait, frame: frame, size: 112, lang: app.lang),
           const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Flexible(
                 child: Text(
-                  name,
+                  pl.name,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
                 ),
               ),
-              if (bot) const BotTag(),
+              if (pl.isBot) const BotTag(),
             ],
           ),
           const SizedBox(height: 4),
-          TitlePlate(title: title, lang: app.lang),
+          TitlePlate(title: titles[pl.titleIndex.clamp(0, titles.length - 1)], lang: app.lang),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              TierBadge(pl.tier, size: 24),
+              const SizedBox(width: 4),
+              Text('${dec(pl.lp.toDouble(), 0)} LP', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Label('${pl.record[0]} ${app.tr('S', 'W')} · ${pl.record[1]} ${app.tr('U', 'D')} · ${pl.record[2]} ${app.tr('N', 'L')}'),
         ],
       ),
     );
   }
+
+  /// Kleiner Taktik-Hinweis zum Gegner, damit man sich vor der Depot-Wahl etwas überlegen kann.
+  Widget _tactic(BuildContext context, Player o, Color c1) {
+    final app = context.app;
+    final p = context.pal;
+    final s = o.strategy;
+    final text = s != null
+        ? '${app.tr('Taktik des Gegners', "Opponent's tactic")}: ${s.name2(app.lang)}. ${_counter(app, s)}'
+        : app.tr(
+            'Überleg dir deine Taktik: Breit streuen ist sicherer, Einzelwerte bringen mehr Chance und mehr Risiko.',
+            'Plan your tactic: spreading wide is safer, single stocks bring more chance and more risk.',
+          );
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: p.card,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: c1.withValues(alpha: .35)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.lightbulb_outline, color: c1, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(text, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _counter(AppState app, BotStrategy s) => switch (s) {
+    BotStrategy.world => app.tr('Sehr breit gestreut. Mit gezielten Wetten kannst du ihn schlagen.', 'Very broad. Targeted bets can beat it.'),
+    BotStrategy.tech => app.tr('Viel Tech: stark im Aufschwung, wackelt bei Rückschlägen.', 'Lots of tech: strong in rallies, shaky in dips.'),
+    BotStrategy.dividend => app.tr('Ruhige Dividendenwerte: wenig Schwankung, wenig Tempo.', 'Calm dividend stocks: little swing, little speed.'),
+    BotStrategy.allWeather => app.tr(
+      'Allwetter mit Anleihen und Gold: schwer zu schlagen, wenn es kracht.',
+      'All-weather with bonds and gold: hard to beat when markets crash.',
+    ),
+    BotStrategy.crypto => app.tr('Mit Krypto: große Sprünge nach oben und unten.', 'With crypto: big jumps up and down.'),
+    BotStrategy.gold => app.tr('Viel Gold: sicherer Hafen, aber träge im Aufschwung.', 'Lots of gold: safe haven, but slow in rallies.'),
+    BotStrategy.emerging => app.tr('Schwellenländer: viel Chance, viel Schwankung.', 'Emerging markets: much chance, much swing.'),
+    BotStrategy.quality => app.tr('Qualitätsaktien: solide Firmen, wenig Streuung.', 'Quality stocks: solid firms, little spread.'),
+  };
 }
 
 /// Radar: wandernder Strahl und Ringe, die nach außen laufen.

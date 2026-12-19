@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../logic/matchmaking.dart';
 
 import '../data/catalog.dart';
 import '../logic/cosmetics.dart';
@@ -104,6 +105,15 @@ class PlayerInfo {
       styleEn: styleEn,
     );
   }
+}
+
+/// Gegner im Duell: echtes Profil vom Server, sonst stabil aus dem Namen abgeleitet.
+PlayerInfo opponentInfo(Player o, AppState app) {
+  if (!o.isBot && cloudProfiles.containsKey(o.name)) return friendInfo(o.name);
+  final n = o.matchesPlayed;
+  final h = o.name.codeUnits.fold<int>(5, (a, c) => (a * 37 + c) & 0x7fffffff);
+  final d = n ~/ 10, w = ((n - d) * (45 + h % 15)) ~/ 100;
+  return PlayerInfo.other(name: o.name, isBot: o.isBot, tier: o.tier, lp: o.lp, record: [w, d, n - d - w]);
 }
 
 /// Profil eines Freundes. Bis der Server echte Profile liefert, stabil aus dem Namen abgeleitet.

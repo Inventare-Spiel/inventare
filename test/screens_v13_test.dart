@@ -108,8 +108,15 @@ void main() {
     expect(find.textContaining('Depot wählen'), findsOneWidget);
     final before = app.matches.length;
     expect(app.pendingOpponent, isNotNull);
+    expect(find.textContaining('LP'), findsWidgets, reason: 'Liga und Punkte beider Spieler sind zu sehen');
+    expect(find.byIcon(Icons.lightbulb_outline), findsOneWidget, reason: 'Taktik-Hinweis zum Gegner');
+    // nach 3 Sekunden noch in der Ansicht: Zeit für Spannung und Taktik
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.text('Gegner gefunden!'), findsOneWidget);
     // Countdown läuft ab, dann automatisch zur Depot-Wahl
-    for (var i = 0; i < 5; i++) {
+    for (var i = 0; i < 9; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
     await tester.pump(const Duration(milliseconds: 500));

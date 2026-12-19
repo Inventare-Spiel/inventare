@@ -149,6 +149,32 @@ class Music {
   /// Leises Klicken beim Tippen. Höchstens alle 60 ms, damit schnelles Tippen nicht rattert.
   Future<void> click() => _effect('audio/klick.mp3', 0.12, throttle: true);
 
+  /// Level-up: helles Glitzern. Musik wird kurz leiser.
+  Future<void> levelUp() async {
+    _duck(const Duration(milliseconds: 1800));
+    await _effect('audio/levelup.mp3', 0.7);
+  }
+
+  /// Liga-Aufstieg: Pauken und Fanfare. Musik wird kurz leiser.
+  Future<void> promotion() async {
+    _duck(const Duration(milliseconds: 3400));
+    await _effect('audio/aufstieg.mp3', 0.8);
+  }
+
+  void _duck(Duration d) {
+    final p = _player;
+    if (p == null || !playing.value) return;
+    final v = _want.volume;
+    unawaited(
+      _fade(
+        p,
+        v,
+        v * 0.25,
+        const Duration(milliseconds: 250),
+      ).then((_) => Future<void>.delayed(d)).then((_) => _fade(p, v * 0.25, v, const Duration(milliseconds: 800))),
+    );
+  }
+
   /// Kurze Fanfare, z. B. wenn ein Gegner gefunden ist.
   Future<void> success() => _effect('audio/gefunden.mp3', 0.5);
 

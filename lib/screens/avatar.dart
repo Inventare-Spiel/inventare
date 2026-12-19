@@ -87,7 +87,7 @@ class AvatarScreen extends StatelessWidget {
                         selected: app.frameId == fr.id,
                         unlocked: app.isFrameUnlocked(fr),
                         onTap: () => app.setFrame(fr.id),
-                        child: ProfileAvatar(portrait: app.portrait, frame: fr, size: 104, lang: app.lang),
+                        child: ProfileAvatar(portrait: app.portrait, frame: fr, size: 104, lang: app.lang, locked: !app.isFrameUnlocked(fr)),
                         title: app.tr(fr.de, fr.en),
                         sub: '${app.isFrameUnlocked(fr) ? (fr.limited ? '⏳ ' : '✓ ') : ''}${app.tr(fr.reqDe, fr.reqEn)}',
                         rarity: fr.rarity,

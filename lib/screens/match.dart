@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../widgets/profile_avatar.dart';
+import '../logic/cosmetics.dart';
 
 import '../data/catalog.dart';
 import '../logic/match.dart';
@@ -72,6 +74,10 @@ class MatchScreen extends StatelessWidget {
           final sc = m.settled ? null : projectScore(app, m, r);
           final total = m.settledLp ?? sc!.total;
           final margin = r.$1 - r.$2;
+          final opp = opponentInfo(
+            Player(id: m.opponent, name: m.opponent, lp: app.myLp, tier: app.tier, isBot: m.opponentIsBot, matchesPlayed: m.opponentMatches),
+            app,
+          );
           return ListView(
             padding: const EdgeInsets.symmetric(horizontal: 18),
             children: [
@@ -82,7 +88,7 @@ class MatchScreen extends StatelessWidget {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(child: _side(context, app.displayName, r.$1, 0)),
+                        Expanded(child: _side(context, PlayerInfo.me(app), r.$1)),
                         Column(
                           children: [
                             const SizedBox(height: 12),
@@ -91,19 +97,7 @@ class MatchScreen extends StatelessWidget {
                           ],
                         ),
                         Expanded(
-                          child: GestureDetector(
-                            onTap: () => showPlayerCard(
-                              context,
-                              PlayerInfo.other(
-                                name: m.opponent,
-                                isBot: m.opponentIsBot,
-                                tier: app.tier,
-                                lp: 2500 + m.opponent.length * 137,
-                                record: [3 + m.opponent.length % 4, 0, 2 + m.opponent.length % 3],
-                              ),
-                            ),
-                            child: _side(context, m.opponent, r.$2, 2, bot: m.opponentIsBot),
-                          ),
+                          child: GestureDetector(onTap: () => showPlayerCard(context, opp), child: _side(context, opp, r.$2)),
                         ),
                       ],
                     ),
@@ -283,29 +277,34 @@ class MatchScreen extends StatelessWidget {
     );
   }
 
-  Widget _side(BuildContext context, String name, double r, int i, {bool bot = false}) => Column(
-    children: [
-      Avatar(name, i, size: 54),
-      const SizedBox(height: 4),
-      Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Flexible(
-            child: Text(
-              name,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.w600),
+  Widget _side(BuildContext context, PlayerInfo pl, double r) {
+    final app = context.app;
+    final portrait = portraits.firstWhere((x) => x.id == pl.portraitId, orElse: () => portraits.first);
+    final frame = frames.firstWhere((x) => x.id == pl.frameId, orElse: () => frames.first);
+    return Column(
+      children: [
+        ProfileAvatar(portrait: portrait, frame: frame, size: 64, lang: app.lang),
+        const SizedBox(height: 4),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Flexible(
+              child: Text(
+                pl.name,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
             ),
-          ),
-          if (bot) const BotTag(),
-        ],
-      ),
-      Text(
-        pct(r),
-        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: context.tone(r)),
-      ),
-    ],
-  );
+            if (pl.isBot) const BotTag(),
+          ],
+        ),
+        Text(
+          pct(r),
+          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: context.tone(r)),
+        ),
+      ],
+    );
+  }
 }
 
 /// „Wer hat gepunktet?“: Beitrag jeder Position zur eigenen Rendite.
