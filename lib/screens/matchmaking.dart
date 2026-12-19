@@ -252,6 +252,8 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with TickerProvid
                 ),
               ),
             ],
+            const SizedBox(height: 14),
+            Opacity(opacity: fade, child: _tactic(context, o, c1)),
             const Spacer(),
             ClipRRect(
               borderRadius: BorderRadius.circular(99),
@@ -325,6 +327,50 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with TickerProvid
       ),
     );
   }
+
+  /// Kleiner Taktik-Hinweis zum Gegner, damit man sich vor der Depot-Wahl etwas überlegen kann.
+  Widget _tactic(BuildContext context, Player o, Color c1) {
+    final app = context.app;
+    final p = context.pal;
+    final s = o.strategy;
+    final text = s != null
+        ? '${app.tr('Taktik des Gegners', "Opponent's tactic")}: ${s.name2(app.lang)}. ${_counter(app, s)}'
+        : app.tr(
+            'Überleg dir deine Taktik: Breit streuen ist sicherer, Einzelwerte bringen mehr Chance und mehr Risiko.',
+            'Plan your tactic: spreading wide is safer, single stocks bring more chance and more risk.',
+          );
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: p.card,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: c1.withValues(alpha: .35)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.lightbulb_outline, color: c1, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(text, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _counter(AppState app, BotStrategy s) => switch (s) {
+    BotStrategy.world => app.tr('Sehr breit gestreut. Mit gezielten Wetten kannst du ihn schlagen.', 'Very broad. Targeted bets can beat it.'),
+    BotStrategy.tech => app.tr('Viel Tech: stark im Aufschwung, wackelt bei Rückschlägen.', 'Lots of tech: strong in rallies, shaky in dips.'),
+    BotStrategy.dividend => app.tr('Ruhige Dividendenwerte: wenig Schwankung, wenig Tempo.', 'Calm dividend stocks: little swing, little speed.'),
+    BotStrategy.allWeather => app.tr(
+      'Allwetter mit Anleihen und Gold: schwer zu schlagen, wenn es kracht.',
+      'All-weather with bonds and gold: hard to beat when markets crash.',
+    ),
+    BotStrategy.crypto => app.tr('Mit Krypto: große Sprünge nach oben und unten.', 'With crypto: big jumps up and down.'),
+    BotStrategy.gold => app.tr('Viel Gold: sicherer Hafen, aber träge im Aufschwung.', 'Lots of gold: safe haven, but slow in rallies.'),
+    BotStrategy.emerging => app.tr('Schwellenländer: viel Chance, viel Schwankung.', 'Emerging markets: much chance, much swing.'),
+    BotStrategy.quality => app.tr('Qualitätsaktien: solide Firmen, wenig Streuung.', 'Quality stocks: solid firms, little spread.'),
+  };
 }
 
 /// Radar: wandernder Strahl und Ringe, die nach außen laufen.
