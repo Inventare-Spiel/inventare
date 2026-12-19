@@ -3,15 +3,18 @@ import 'dart:async';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 
-/// Musikstücke (assets/audio, selbst erzeugt mit tools/audio/synth.py, frei von Rechten).
+/// Musikstücke (assets/audio, selbst komponiert mit tools/audio/orchestral.py, frei von Rechten).
+/// Stücke derselben [family] haben gleiches Tempo und gleiche Länge: der Wechsel blendet im Takt über.
 enum Track {
-  menu('audio/menu.mp3', 0.35), // Start, Einführung
-  game('audio/spiel.mp3', 0.30), // im Spiel
-  search('audio/gegnersuche.mp3', 0.40); // dramatisch bei der Gegnersuche
+  menu('audio/insel-saga.mp3', 0.34, 'insel'), // Start, Einführung
+  game('audio/insel-saga.mp3', 0.34, 'insel'), // Insel, Liga, Profil …
+  match('audio/insel-saga-match.mp3', 0.36, 'insel'), // Matches und Duelle
+  search('audio/gegnersuche.mp3', 0.42, 'suche'); // dramatisch bei der Gegnersuche
 
   final String asset;
   final double volume;
-  const Track(this.asset, this.volume);
+  final String family;
+  const Track(this.asset, this.volume, this.family);
 }
 
 /// Hintergrundmusik in Dauerschleife und leise Klick-Geräusche.
@@ -90,19 +93,38 @@ class Music {
   Future<void> _apply() async {
     if (!active || !_unlocked || !_enabled) return;
     try {
-      if (_playing != _want) {
+      if (_playing?.asset != _want.asset) {
         final old = _player;
+        final from = _playing;
         final next = _spare ??= AudioPlayer();
         _spare = old;
         _player = next;
         _playing = _want;
+        // Gleiche Familie (ruhig <-> Match): an derselben Stelle weiterspielen und länger überblenden
+        final sameFamily = from != null && from.family == _want.family && old != null;
+        Duration? at;
+        if (sameFamily) {
+          try {
+            at = await old.getCurrentPosition();
+          } catch (_) {}
+        }
         await next.setReleaseMode(ReleaseMode.loop);
         await next.setVolume(0);
-        await next.play(AssetSource(_want.asset));
+        await next.play(AssetSource(_want.asset), position: at);
         playing.value = true;
         // Weicher Übergang: altes Stück aus-, neues einblenden
-        unawaited(_fade(next, 0, _want.volume, const Duration(milliseconds: 1400)));
-        if (old != null) unawaited(_fade(old, old.volume, 0, const Duration(milliseconds: 1400)).then((_) => old.stop()));
+        final d = Duration(milliseconds: sameFamily ? 2400 : 1400);
+        unawaited(_fade(next, 0, _want.volume, d));
+        if (old != null) {
+          unawaited(
+            _fade(old, old.volume, 0, d).then((done) {
+              if (done && _player != old) old.stop();
+            }),
+          );
+        }
+      } else if (_playing != _want) {
+        _playing = _want; // gleiches Stück (Menü -> Spiel): einfach weiterlaufen lassen
+        unawaited(_fade(_player!, _player!.volume, _want.volume, const Duration(milliseconds: 600)));
       } else if (_player?.state != PlayerState.playing) {
         await _player?.resume();
         playing.value = true;
@@ -113,16 +135,23 @@ class Music {
     }
   }
 
-  Future<void> _fade(AudioPlayer p, double from, double to, Duration d) async {
+  final Map<AudioPlayer, int> _fadeGen = {};
+
+  /// Blendet die Lautstärke über. Ein neuerer Übergang auf demselben Player bricht diesen ab (Ergebnis false).
+  Future<bool> _fade(AudioPlayer p, double from, double to, Duration d) async {
+    final gen = (_fadeGen[p] ?? 0) + 1;
+    _fadeGen[p] = gen;
     const steps = 20;
     for (var i = 1; i <= steps; i++) {
       await Future<void>.delayed(d ~/ steps);
+      if (_fadeGen[p] != gen) return false;
       try {
         await p.setVolume(from + (to - from) * i / steps);
       } catch (_) {
-        return;
+        return false;
       }
     }
+    return true;
   }
 
   /// Musik-Symbol am Rand: an/aus. Antippen zählt auch als erste Berührung.

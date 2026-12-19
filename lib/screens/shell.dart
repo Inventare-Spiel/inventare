@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../audio/music.dart';
 import '../state/app_state.dart';
 import 'builder.dart';
 import 'estate.dart';
@@ -17,6 +18,22 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> {
+  // Matches-Tab: Match-Version der Musik, sonst die ruhige. Der Wechsel blendet im Takt über.
+  void _music() => Music.instance.base(shellTab.value == 0 ? Track.match : Track.game);
+
+  @override
+  void initState() {
+    super.initState();
+    shellTab.addListener(_music);
+    _music();
+  }
+
+  @override
+  void dispose() {
+    shellTab.removeListener(_music);
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.app;

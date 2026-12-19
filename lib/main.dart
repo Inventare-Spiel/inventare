@@ -31,7 +31,7 @@ class InventareApp extends StatelessWidget {
       child: ListenableBuilder(
         listenable: state,
         builder: (context, _) {
-          Music.instance.base(state.disclaimerAccepted && state.introDone ? Track.game : Track.menu);
+          if (!(state.disclaimerAccepted && state.introDone)) Music.instance.base(Track.menu); // im Spiel wählt die Shell je nach Tab
           return MaterialApp(
             title: 'Inventare',
             debugShowCheckedModeBanner: false,

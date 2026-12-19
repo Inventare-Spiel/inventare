@@ -290,10 +290,11 @@ class LevelsView extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      // Hintergrund in der Farbe des Rangs, zu dem dieses Level gehört
       decoration: BoxDecoration(
-        color: Color.lerp(p.card2, Colors.black, .25),
+        gradient: rankBg(titles[rankIndex(l)], p.card2, .6),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: big ? p.acc.withValues(alpha: .45) : p.line),
+        border: Border.all(color: Color(titles[rankIndex(l)].edge).withValues(alpha: big ? .7 : .3)),
       ),
       child: Row(
         children: [
@@ -303,9 +304,9 @@ class LevelsView extends StatelessWidget {
               children: [
                 Text(
                   '$l',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: p.sub),
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: Color(0xE6FFFFFF)),
                 ),
-                Text('★' * rankStars(l), style: TextStyle(fontSize: 9, color: p.faint)),
+                Text('★' * rankStars(l), style: const TextStyle(fontSize: 9, color: Color(0xFFFFD36B))),
               ],
             ),
           ),
@@ -323,7 +324,11 @@ class LevelsView extends StatelessWidget {
                       Flexible(
                         child: Text(
                           u.text(app.lang),
-                          style: TextStyle(fontSize: 13, fontWeight: u.big ? FontWeight.w700 : FontWeight.w400, color: u.big ? p.text : p.sub),
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: u.big ? FontWeight.w700 : FontWeight.w400,
+                            color: u.big ? Colors.white : const Color(0xD9FFFFFF),
+                          ),
                         ),
                       ),
                     ],
@@ -343,6 +348,13 @@ class LevelsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(appBar: AppBar(), body: const LevelsView());
 }
+
+/// Farbverlauf des Rangs, mit [mix] Anteil der Kartenfarbe abgedunkelt.
+LinearGradient rankBg(PlayerTitle t, Color card, double mix) => LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: [Color.lerp(Color(t.c1), card, mix)!, Color.lerp(Color(t.c2), Colors.black, mix * .5)!],
+);
 
 /// Rang-Popup: wo du stehst, wie viel bis zum nächsten Stern fehlt und welche Titel noch kommen.
 Future<void> showRankSheet(BuildContext context) => showModalBottomSheet<void>(
@@ -400,15 +412,15 @@ class RankView extends StatelessWidget {
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(18),
-                color: p.acc.withValues(alpha: .14),
-                border: Border.all(color: p.acc, width: 1.6),
+                gradient: rankBg(titles[i], p.card2, .35),
+                border: Border.all(color: Color(titles[i].edge), width: 1.6),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
                     app.tr('DU BIST HIER', 'YOU ARE HERE'),
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: .8, color: p.acc),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: .8, color: Color(titles[i].edge)),
                   ),
                   const SizedBox(height: 8),
                   TitlePlate(title: titles[i], lang: app.lang, rank: i + 1, stars: rankStars(lv), big: true),
@@ -430,7 +442,12 @@ class RankView extends StatelessWidget {
             Container(
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: Color.lerp(p.card2, Colors.black, .35)),
+              // Hintergrund in der Farbe des Rangs, gedämpft, damit die Schrift lesbar bleibt
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                gradient: rankBg(titles[i], p.card2, .5),
+                border: Border.all(color: Color(titles[i].edge).withValues(alpha: .45)),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -442,7 +459,7 @@ class RankView extends StatelessWidget {
                       const SizedBox(width: 8),
                       Text(
                         '${_k(xpForLevel(titles[i].level))} XP',
-                        style: TextStyle(fontSize: 12, color: p.sub, fontWeight: FontWeight.w700),
+                        style: const TextStyle(fontSize: 12, color: Color(0xE6FFFFFF), fontWeight: FontWeight.w800),
                       ),
                     ],
                   ),
@@ -459,7 +476,7 @@ class RankView extends StatelessWidget {
                               RewardIcon(u.kind, id: u.id, size: 20),
                               const SizedBox(width: 5),
                               Flexible(
-                                child: Text(u.text(app.lang), style: TextStyle(fontSize: 12, color: p.sub)),
+                                child: Text(u.text(app.lang), style: const TextStyle(fontSize: 12, color: Color(0xD9FFFFFF))),
                               ),
                             ],
                           ),

@@ -181,7 +181,7 @@ def option_a(match):
 def option_b(match):
     """„Insel-Saga“: Wiegender 6/8, E-Moll/G-Dur, Flöte/Whistle über Harfe, im B-Teil Chor, Hörner, Trommeln."""
     bpb = 3  # 6/8: ein Takt = 3 Viertel
-    s = Song(126 if not match else 138, bpb)
+    s = Song(126, bpb)  # gleiches Tempo in beiden Versionen: der Übergang kann im Takt überblenden
     s.inst(0, HARP, 96, 54, 50); s.inst(1, CELLO, 86, 44, 60); s.inst(2, STR1, 76, 64, 80); s.inst(3, WHISTLE, 84, 72, 70)
     s.inst(4, HORN, 104, 56, 80); s.inst(5, TIMP, 96, 64, 60); s.inst(6, NYLON, 82, 84, 40); s.inst(7, CHOIR, 72, 64, 90)
     s.progs[DR] = (0, 90, 64, 40, 0)
@@ -303,5 +303,55 @@ def option_c(match):
     s.render(sys.argv[3], len(prog) * 4)
 
 
+def option_search(_):
+    """Gegnersuche: Insel-Saga-Motiv in Moll, treibende Streicher-Ostinati, Taikos, Blechbläser-Stöße,
+    Chor und eine Steigerung über 16 Takte."""
+    s = Song(124)
+    s.inst(0, STR1, 96, 64, 70); s.inst(1, CELLO, 104, 44, 50); s.inst(2, BRASS, 100, 64, 70); s.inst(3, HORN, 108, 54, 80)
+    s.inst(4, TIMP, 110, 64, 60); s.inst(5, CHOIR, 84, 64, 90); s.inst(6, TREM, 90, 80, 70); s.inst(7, TAIKO, 112, 60, 50)
+    s.inst(8, PIZZ, 90, 74, 40)
+    s.progs[DR] = (0, 100, 64, 40, 0)
+    prog = [('E', 'm'), ('C', ''), ('D', ''), ('B', 'm')] * 2 + [('E', 'm'), ('C', ''), ('A', 'm'), ('B', '')] * 2
+    motif = ['E5', 'G5', 'A5', 'B5']
+    for bar, (root, kind) in enumerate(prog):
+        t = bar * 4
+        grow = bar / 15  # 0 -> 1
+        ch = triad(root, kind, 3)
+        if kind == '' and root == 'B':
+            ch = [p('B3'), p('D#4'), p('F#4')]
+        lo = ch[0] - 12 if ch[0] - 12 >= p('E2') else ch[0]
+        # Cello/Bass-Ostinato in Achteln
+        for k in range(8):
+            s.note(1, lo + (12 if k in (3, 6) else 0), t + k * .5, .4, 84 if k % 2 == 0 else 70)
+        # Streicher-Sechzehntel ab Takt 5
+        if bar >= 4:
+            for k in range(16):
+                s.note(8, ch[(k // 2) % 3] + 12, t + k * .25, .2, 56 + int(20 * grow) + (10 if k % 4 == 0 else 0))
+        s.chord(6, [c + 12 for c in ch], t, 4, 48 + int(30 * grow))
+        # Taiko-Muster
+        for k, v in [(0, 110), (.75, 70), (1.5, 90), (2, 100), (3, 84), (3.5, 96)]:
+            s.note(7, p('C3'), t + k, .5, v)
+        drums(s, t, 36, 90); drums(s, t + 2, 36, 80); drums(s, t + 2.5, 36, 60)
+        if bar % 4 == 3:
+            for k in range(8):
+                s.note(4, p('E2') + 7, t + 2 + k * .25, .25, 50 + k * 8)
+        else:
+            s.note(4, lo if lo <= p('F3') else lo - 12, t, 1.5, 96)
+        # Blechbläser-Stöße und Motiv
+        s.chord(2, [c + 12 for c in ch], t, .5, 92)
+        s.chord(2, [c + 12 for c in ch], t + 1.5, .5, 80)
+        if bar >= 8:
+            for k, n in enumerate(motif):
+                s.note(3, p(n) - 12 + (2 if root == 'C' and k == 3 else 0), t + k, .95, 92)
+            s.chord(5, [c + 12 for c in ch], t, 4, 64)
+        if bar == 15:
+            drums(s, t + 3, 49, 90)
+            for k in range(4):
+                drums(s, t + 2 + k * .5, 47 - k * 2, 90)
+        if bar % 4 == 0:
+            drums(s, t, 49, 64 + int(30 * grow))
+    s.render(sys.argv[3], len(prog) * 4)
+
+
 opt, mode = sys.argv[1], sys.argv[2]
-{'A': option_a, 'B': option_b, 'C': option_c}[opt](mode == 'match')
+{'A': option_a, 'B': option_b, 'C': option_c, 'S': option_search}[opt](mode == 'match')
