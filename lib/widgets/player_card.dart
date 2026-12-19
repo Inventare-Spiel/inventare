@@ -108,6 +108,22 @@ class PlayerInfo {
 
 /// Profil eines Freundes. Bis der Server echte Profile liefert, stabil aus dem Namen abgeleitet.
 PlayerInfo friendInfo(String name) {
+  final cp = cloudProfiles[name];
+  if (cp != null) {
+    final tier = Tier.values.asNameMap()[cp.tier] ?? Tier.bronze;
+    return PlayerInfo(
+      name: cp.name,
+      isBot: false,
+      portraitId: cp.portrait,
+      frameId: cp.frame,
+      titleIndex: cp.titleIndex.clamp(0, titles.length - 1),
+      tier: tier,
+      bestTier: tier,
+      lp: cp.lp,
+      bestStreak: cp.bestStreak,
+      record: cp.record.length == 3 ? cp.record : const [0, 0, 0],
+    );
+  }
   final h = name.codeUnits.fold<int>(3, (a, c) => (a * 29 + c) & 0x7fffffff);
   final w = 4 + h % 14, d = h % 4, l = 2 + (h ~/ 7) % 10;
   return PlayerInfo.other(name: name, isBot: false, tier: Tier.values[h % 6], lp: 300 + h % 2400, record: [w, d, l]);

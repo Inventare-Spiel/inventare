@@ -6,9 +6,11 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'dart:async';
 import 'dart:math';
 
 import '../data/catalog.dart';
+import '../data/cloud.dart';
 import '../data/league.dart';
 import '../logic/fees.dart';
 import '../logic/league.dart';
@@ -30,10 +32,23 @@ const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 bool get hasBackend => supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
 
+/// Liga und Kurse vom Server erst, wenn dort Kursabruf und Saison-Abrechnung laufen:
+/// zusätzlich --dart-define=SERVER_LEAGUE=true. Bis dahin: Konten, Spielstand und Freunde
+/// über den Server, Liga und Kurse simuliert.
+const serverLeague = bool.fromEnvironment('SERVER_LEAGUE');
+
+/// Echte Profile von Freunden, nach Spielername. player_card.dart liest sie für friendInfo().
+final Map<String, CloudProfile> cloudProfiles = {};
+
 class AppState extends ChangeNotifier {
   late final PriceRepository prices;
   late final LeagueService league;
   SharedPreferences? _prefs;
+  Cloud? cloud; // nur mit Server
+  String? cloudError; // letzte Fehlermeldung vom Server, für die Einstellungen
+  Timer? _syncTimer;
+  bool _applyingCloud = false;
+  final Map<String, String> _friendIds = {}; // Spielername -> Konto-ID
 
   List<UserIndex> indices = [];
   bool disclaimerAccepted = false;
@@ -95,6 +110,9 @@ class AppState extends ChangeNotifier {
   Future<void> init() async {
     if (hasBackend) {
       await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseAnonKey);
+      cloud = Cloud(Supabase.instance.client);
+    }
+    if (hasBackend && serverLeague) {
       final c = Supabase.instance.client;
       prices = SupabasePriceRepository(c);
       league = SupabaseLeagueService(c);
@@ -103,6 +121,20 @@ class AppState extends ChangeNotifier {
       league = DemoLeagueService(prices);
     }
     _prefs = await SharedPreferences.getInstance();
+    if (cloud != null) {
+      try {
+        await cloud!.ensureSession();
+        await _pullSave();
+      } catch (e) {
+        cloudError = '$e';
+      }
+    }
+    await _load();
+    if (cloud != null) unawaited(_afterLoadSync());
+  }
+
+  /// Liest den Spielstand aus dem Gerätespeicher.
+  Future<void> _load() async {
     final raw = _prefs!.getString('indices');
     indices = raw == null ? [_starter] : (jsonDecode(raw) as List).map((e) => UserIndex.fromJson(Map<String, dynamic>.from(e as Map))).toList();
     if (indices.isEmpty) indices = [_starter];
@@ -120,7 +152,7 @@ class AppState extends ChangeNotifier {
     lastActiveDay = _prefs!.getString('lastDay');
     bricks = _prefs!.getInt('bricks') ?? Bricks.starter;
     final es = _prefs!.getString('estate');
-    if (es != null) estate = Map<String, int>.from(jsonDecode(es) as Map);
+    estate = es != null ? Map<String, int>.from(jsonDecode(es) as Map) : {'trade': 1};
     doneMissions = (_prefs!.getStringList('missions') ?? []).toSet();
     readLessons = (_prefs!.getStringList('lessons') ?? []).toSet();
     final ms = _prefs!.getString('matches');
@@ -141,12 +173,12 @@ class AppState extends ChangeNotifier {
     seasonTitles = _prefs!.getInt('seasonTitles') ?? 0;
     seasonTitleTiers = (_prefs!.getStringList('seasonTitleTiers') ?? const []).toSet();
     final sx = _prefs!.getString('seasonXp');
-    if (sx != null) seasonXp = Map<String, int>.from(jsonDecode(sx) as Map);
+    seasonXp = sx != null ? Map<String, int>.from(jsonDecode(sx) as Map) : {};
     passItems = (_prefs!.getStringList('passItems') ?? const []).toSet();
     portraitId = _prefs!.getString('portrait') ?? 'broker';
     frameId = _prefs!.getString('frame') ?? 'plain';
     friends = _prefs!.getStringList('friends') ?? [];
-    friendIn = _prefs!.getStringList('friendIn') ?? ['Mara_Invest', 'Kai.Dividende']; // Demo, bis der Server Anfragen zustellt
+    friendIn = _prefs!.getStringList('friendIn') ?? (hasBackend ? [] : ['Mara_Invest', 'Kai.Dividende']); // Demo ohne Server
     friendOut = _prefs!.getStringList('friendOut') ?? [];
     friendCode = _prefs!.getString('friendCode') ?? 'INV-${1000 + Random().nextInt(9000)}';
     await _prefs!.setString('friendCode', friendCode);
@@ -223,6 +255,167 @@ class AppState extends ChangeNotifier {
   void notifyListeners() {
     _claimAchievements();
     super.notifyListeners();
+    _scheduleSync();
+  }
+
+  // ---------------- Server: Spielstand, Profil, Freunde ----------------
+
+  bool get isGuest => cloud?.isGuest ?? true;
+  String? get accountEmail => cloud?.email;
+
+  static const _localOnly = {'_savedAt', '_cloudUser'};
+
+  /// Alle gespeicherten Werte als JSON, mit Typ, damit sie genau so zurückkommen.
+  Map<String, dynamic> _snapshot() => {
+    for (final k in _prefs!.getKeys())
+      if (!_localOnly.contains(k))
+        k: switch (_prefs!.get(k)) {
+          final bool v => {'b': v},
+          final int v => {'i': v},
+          final double v => {'d': v},
+          final String v => {'s': v},
+          final List v => {'l': v.cast<String>()},
+          _ => null,
+        },
+  }..removeWhere((_, v) => v == null);
+
+  Future<void> _restore(Map<String, dynamic> data) async {
+    for (final k in _prefs!.getKeys().toList()) {
+      if (!_localOnly.contains(k)) await _prefs!.remove(k);
+    }
+    for (final e in data.entries) {
+      final v = Map<String, dynamic>.from(e.value as Map);
+      if (v.containsKey('b')) await _prefs!.setBool(e.key, v['b'] as bool);
+      if (v.containsKey('i')) await _prefs!.setInt(e.key, (v['i'] as num).toInt());
+      if (v.containsKey('d')) await _prefs!.setDouble(e.key, (v['d'] as num).toDouble());
+      if (v.containsKey('s')) await _prefs!.setString(e.key, v['s'] as String);
+      if (v.containsKey('l')) await _prefs!.setStringList(e.key, (v['l'] as List).cast<String>());
+    }
+  }
+
+  /// Holt den Spielstand vom Server, wenn er neuer ist als der auf dem Gerät
+  /// oder wenn auf diesem Gerät zuletzt ein anderes Konto gespielt hat.
+  Future<void> _pullSave() async {
+    final c = cloud!;
+    final remote = await c.loadSave();
+    final sameUser = _prefs!.getString('_cloudUser') == c.uid;
+    final localAt = sameUser ? (_prefs!.getInt('_savedAt') ?? 0) : -1;
+    if (remote != null && remote.savedAt > localAt) {
+      await _restore(remote.data);
+      await _prefs!.setInt('_savedAt', remote.savedAt);
+    } else if (remote == null && !sameUser && _prefs!.getString('_cloudUser') != null) {
+      // Neues Konto auf einem Gerät, auf dem schon jemand gespielt hat: frisch anfangen.
+      await _restore(const {});
+    }
+    await _prefs!.setString('_cloudUser', c.uid!);
+  }
+
+  void _scheduleSync() {
+    if (cloud == null || _prefs == null || _applyingCloud) return;
+    _syncTimer?.cancel();
+    _syncTimer = Timer(const Duration(seconds: 3), () => unawaited(_pushSave()));
+  }
+
+  /// Spielstand und Profil auf den Server schreiben.
+  Future<void> _pushSave() async {
+    final c = cloud;
+    if (c == null || c.uid == null) return;
+    try {
+      final at = DateTime.now().millisecondsSinceEpoch;
+      await _prefs!.setInt('_savedAt', at);
+      await c.storeSave(_snapshot(), at);
+      await _pushProfile();
+      cloudError = null;
+    } catch (e) {
+      cloudError = '$e';
+    }
+  }
+
+  Future<void> _pushProfile() async {
+    final p = await cloud!.storeProfile({
+      'name': displayName == 'Du' ? 'Spieler' : displayName,
+      'portrait': portraitId,
+      'frame': frameId,
+      'title_index': titles.indexWhere((t) => t.id == titleId).clamp(0, titles.length - 1),
+      'tier': tier.name,
+      'lp': myLp,
+      'best_streak': bestStreak,
+      'record': myRecord,
+    });
+    if (p.friendCode != friendCode) {
+      friendCode = p.friendCode;
+      await _prefs!.setString('friendCode', friendCode);
+      _applyingCloud = true;
+      super.notifyListeners();
+      _applyingCloud = false;
+    }
+  }
+
+  Future<void> _afterLoadSync() async {
+    try {
+      await _pushProfile();
+      await refreshFriends();
+    } catch (e) {
+      cloudError = '$e';
+    }
+  }
+
+  /// Freundesliste vom Server laden.
+  Future<void> refreshFriends() async {
+    final c = cloud;
+    if (c == null) return;
+    final f = await c.loadFriends();
+    _friendIds.clear();
+    cloudProfiles.clear();
+    for (final p in [...f.friends, ...f.incoming, ...f.outgoing]) {
+      _friendIds[p.name] = p.id;
+      cloudProfiles[p.name] = p;
+    }
+    friends = [for (final p in f.friends) p.name];
+    friendIn = [for (final p in f.incoming) p.name];
+    friendOut = [for (final p in f.outgoing) p.name];
+    await _prefs?.setStringList('friends', friends);
+    await _prefs?.setStringList('friendIn', friendIn);
+    await _prefs?.setStringList('friendOut', friendOut);
+    _applyingCloud = true;
+    super.notifyListeners();
+    _applyingCloud = false;
+  }
+
+  /// Gast-Konto mit E-Mail und Passwort sichern. Liefert eine Fehlermeldung oder null.
+  Future<String?> secureAccount(String email, String password) async {
+    try {
+      await cloud!.secureAccount(email, password);
+      notifyListeners();
+      return null;
+    } on AuthException catch (e) {
+      return e.message;
+    }
+  }
+
+  /// Mit einem gesicherten Konto anmelden und dessen Spielstand laden.
+  Future<String?> signIn(String email, String password) async {
+    try {
+      await _pushSave(); // aktueller Stand des alten Kontos zuerst sichern
+      await cloud!.signIn(email, password);
+      await _pullSave();
+      await _load();
+      await _afterLoadSync();
+      notifyListeners();
+      return null;
+    } on AuthException catch (e) {
+      return e.message;
+    }
+  }
+
+  /// Abmelden: Das Gerät startet mit einem neuen Gast-Konto.
+  Future<void> signOut() async {
+    await _pushSave();
+    await cloud!.signOut();
+    await _pullSave();
+    await _load();
+    await _afterLoadSync();
+    notifyListeners();
   }
 
   Future<void> setPortrait(String id) async {
@@ -571,6 +764,15 @@ class AppState extends ChangeNotifier {
   Future<String> sendFriendRequest(String raw) async {
     final name = raw.trim();
     if (name.isEmpty) return 'empty';
+    if (cloud != null) {
+      try {
+        final r = await cloud!.sendFriendRequest(name);
+        await refreshFriends();
+        return r;
+      } catch (e) {
+        return 'error';
+      }
+    }
     if (name == displayName || name.toUpperCase() == friendCode) return 'self';
     if (friends.contains(name) || friendOut.contains(name)) return 'already';
     if (friendIn.remove(name)) {
@@ -584,22 +786,38 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> acceptFriend(String name) async {
+    if (cloud != null && _friendIds[name] != null) {
+      await cloud!.acceptFriend(_friendIds[name]!);
+      return refreshFriends();
+    }
     if (!friendIn.remove(name)) return;
     if (!friends.contains(name)) friends.add(name);
     await _saveFriends();
   }
 
   Future<void> declineFriend(String name) async {
+    if (cloud != null && _friendIds[name] != null) {
+      await cloud!.removeFriendship(_friendIds[name]!);
+      return refreshFriends();
+    }
     friendIn.remove(name);
     await _saveFriends();
   }
 
   Future<void> cancelFriendRequest(String name) async {
+    if (cloud != null && _friendIds[name] != null) {
+      await cloud!.removeFriendship(_friendIds[name]!);
+      return refreshFriends();
+    }
     friendOut.remove(name);
     await _saveFriends();
   }
 
   Future<void> removeFriend(String name) async {
+    if (cloud != null && _friendIds[name] != null) {
+      await cloud!.removeFriendship(_friendIds[name]!);
+      return refreshFriends();
+    }
     friends.remove(name);
     await _saveFriends();
   }

@@ -21,7 +21,10 @@ class FriendsCard extends StatelessWidget {
     final open = app.friendIn.length;
     return AppCard(
       key: const Key('friendsCard'),
-      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FriendsScreen())),
+      onTap: () {
+        app.refreshFriends().ignore();
+        Navigator.push(context, MaterialPageRoute(builder: (_) => const FriendsScreen()));
+      },
       child: Row(
         children: [
           Container(
@@ -117,6 +120,9 @@ class FriendsScreen extends StatelessWidget {
       'friends' => app.tr('Ihr seid jetzt befreundet', 'You are now friends'),
       'already' => app.tr('Schon befreundet oder angefragt', 'Already friends or requested'),
       'self' => app.tr('Das bist du selbst', "That's you"),
+      'notfound' => app.tr('Niemanden mit diesem Namen oder Code gefunden', 'No player with this name or code'),
+      'ambiguous' => app.tr('Mehrere Spieler heißen so. Bitte den Freundescode nehmen', 'Several players have this name. Please use the friend code'),
+      'error' => app.tr('Keine Verbindung zum Server', 'No connection to the server'),
       _ => app.tr('Bitte einen Namen eingeben', 'Please enter a name'),
     };
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
@@ -141,89 +147,92 @@ class FriendsScreen extends StatelessWidget {
         icon: const Icon(Icons.person_add_alt_1_rounded),
         label: Text(app.tr('Hinzufügen', 'Add')),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-        children: [
-          AppCard(
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+      body: RefreshIndicator(
+        onRefresh: app.refreshFriends,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+          children: [
+            AppCard(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Label(app.tr('Dein Freundescode', 'Your friend code')),
+                        Text(app.friendCode, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 22, letterSpacing: 1.5)),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: app.tr('Kopieren', 'Copy'),
+                    icon: const Icon(Icons.copy_rounded),
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: app.friendCode));
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(app.tr('Code kopiert', 'Code copied'))));
+                    },
+                  ),
+                ],
+              ),
+            ),
+            if (app.friendIn.isNotEmpty) ...[
+              section(app.tr('Anfragen', 'Requests')),
+              for (final n in app.friendIn)
+                _row(
+                  context,
+                  n,
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Label(app.tr('Dein Freundescode', 'Your friend code')),
-                      Text(app.friendCode, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 22, letterSpacing: 1.5)),
+                      IconButton(
+                        key: Key('decline_$n'),
+                        tooltip: app.tr('Ablehnen', 'Decline'),
+                        icon: Icon(Icons.close_rounded, color: p.sub),
+                        onPressed: () => app.declineFriend(n),
+                      ),
+                      FilledButton(
+                        key: Key('accept_$n'),
+                        style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+                        onPressed: () => app.acceptFriend(n),
+                        child: Text(app.tr('Annehmen', 'Accept')),
+                      ),
                     ],
                   ),
                 ),
-                IconButton(
-                  tooltip: app.tr('Kopieren', 'Copy'),
-                  icon: const Icon(Icons.copy_rounded),
-                  onPressed: () {
-                    Clipboard.setData(ClipboardData(text: app.friendCode));
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(app.tr('Code kopiert', 'Code copied'))));
-                  },
+            ],
+            section('${app.tr('Freunde', 'Friends')} · ${app.friends.length}'),
+            if (app.friends.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                child: Label(
+                  app.tr(
+                    'Noch keine Freunde. Tippe auf „Hinzufügen“ oder in der Liga auf einen Spieler.',
+                    'No friends yet. Tap “Add” or a player in your league.',
+                  ),
                 ),
-              ],
-            ),
-          ),
-          if (app.friendIn.isNotEmpty) ...[
-            section(app.tr('Anfragen', 'Requests')),
-            for (final n in app.friendIn)
+              ),
+            for (final n in app.friends)
               _row(
                 context,
                 n,
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      key: Key('decline_$n'),
-                      tooltip: app.tr('Ablehnen', 'Decline'),
-                      icon: Icon(Icons.close_rounded, color: p.sub),
-                      onPressed: () => app.declineFriend(n),
-                    ),
-                    FilledButton(
-                      key: Key('accept_$n'),
-                      style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
-                      onPressed: () => app.acceptFriend(n),
-                      child: Text(app.tr('Annehmen', 'Accept')),
-                    ),
-                  ],
+                onTap: () => showPlayerCard(context, friendInfo(n)),
+                trailing: PopupMenuButton<String>(
+                  onSelected: (_) => app.removeFriend(n),
+                  itemBuilder: (_) => [PopupMenuItem(value: 'rm', child: Text(app.tr('Freund entfernen', 'Remove friend')))],
                 ),
               ),
-          ],
-          section('${app.tr('Freunde', 'Friends')} · ${app.friends.length}'),
-          if (app.friends.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-              child: Label(
-                app.tr(
-                  'Noch keine Freunde. Tippe auf „Hinzufügen“ oder in der Liga auf einen Spieler.',
-                  'No friends yet. Tap “Add” or a player in your league.',
+            if (app.friendOut.isNotEmpty) ...[
+              section(app.tr('Gesendet', 'Sent')),
+              for (final n in app.friendOut)
+                _row(
+                  context,
+                  n,
+                  sub: app.tr('wartet auf Antwort', 'waiting for reply'),
+                  trailing: TextButton(onPressed: () => app.cancelFriendRequest(n), child: Text(app.tr('Zurückziehen', 'Withdraw'))),
                 ),
-              ),
-            ),
-          for (final n in app.friends)
-            _row(
-              context,
-              n,
-              onTap: () => showPlayerCard(context, friendInfo(n)),
-              trailing: PopupMenuButton<String>(
-                onSelected: (_) => app.removeFriend(n),
-                itemBuilder: (_) => [PopupMenuItem(value: 'rm', child: Text(app.tr('Freund entfernen', 'Remove friend')))],
-              ),
-            ),
-          if (app.friendOut.isNotEmpty) ...[
-            section(app.tr('Gesendet', 'Sent')),
-            for (final n in app.friendOut)
-              _row(
-                context,
-                n,
-                sub: app.tr('wartet auf Antwort', 'waiting for reply'),
-                trailing: TextButton(onPressed: () => app.cancelFriendRequest(n), child: Text(app.tr('Zurückziehen', 'Withdraw'))),
-              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
