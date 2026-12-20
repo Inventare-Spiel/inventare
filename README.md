@@ -99,6 +99,10 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   Liga-Popup mit kurzen Chips und runden Status-Abzeichen, Liga-Weg beginnt bei der eigenen Liga, gesperrte Ligen behalten ihre Farbe.
   Saison-Pass: Tipp auf jede Belohnung zeigt sie groß. Siegquote statt Bilanz in Spielerprofil und Rangliste.
 - **Gebäude:** In der Liste steht nur der Gesamteffekt nach dem nächsten Ausbau, ein Tipp zeigt alle Stufen im Popup.
+- **Lernen:** 7 Lektionen (lib/data/learn_content.dart) mit Abschnitten, Studien-Karte ("Was die Forschung sagt": SPIVA, Sharpe,
+  Fama/French, Bessembinder, Vanguard 2026 zur Schiefe der Aktienrenditen, Barber/Odean, Morningstar, Dimson/Marsh/Staunton u. a.),
+  "Merke"-Kasten und Multiple-Choice-Quiz am Ende. Abschließen (XP, Bausteine) geht erst, wenn alle Fragen richtig sind;
+  bei Fehlern wird das Quiz mit neu gemischten Antworten wiederholt.
 - **Testlabor (v1.9):** Design B: Depot-Karte in Blau/Türkis, jede Position als Kachel mit eigener ruhiger Farbe (labColors in builder.dart), hell und dunkel.
 - **Liga (v1.8):** Liga-Popup öffnet bei der angetippten Liga (showLeaguesSheet). Fremde Profile zeigen die letzten 5 Matches statt der Siegquote.
 
