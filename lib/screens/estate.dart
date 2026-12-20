@@ -200,15 +200,7 @@ class _EstateScreenState extends State<EstateScreen> {
                   height: boxH,
                   child: Stack(
                     children: [
-                      // Weiche Ränder oben und unten: die Insel geht in den Hintergrund über
-                      ShaderMask(
-                        blendMode: BlendMode.dstIn,
-                        shaderCallback: (r) => const LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Color(0x00000000), Color(0xFF000000), Color(0xFF000000), Color(0x00000000)],
-                          stops: [0, .1, .9, 1],
-                        ).createShader(r),
+                      ClipRect(
                         child: Stack(
                           children: [
                             const Positioned.fill(child: ColoredBox(color: Color(0xFF3DB2E0))),
