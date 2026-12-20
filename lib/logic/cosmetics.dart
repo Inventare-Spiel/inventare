@@ -82,6 +82,7 @@ const frames = [
   FrameDef('veteran', 'Krisen-Veteran', 'Crisis veteran', 'Sieg, obwohl der Welt-ETF fällt', 'Win while the world ETF falls', rarity: Rarity.rare),
   FrameDef('halving', 'Halving', 'Halving', 'Bankturm gebaut', 'Bank tower built', glow: 0xFFF7931A, shape: FrameShape.oct, rarity: Rarity.rare),
   FrameDef('bear', 'Bärenmarkt', 'Bear market', 'Tresorbank Stufe 3', 'Vault bank level 3', shape: FrameShape.shield, rarity: Rarity.rare),
+  FrameDef('scholar', 'Gelehrter', 'Scholar', 'Alle Lektionen abgeschlossen', 'All lessons completed', glow: 0xFFE9C46A, rarity: Rarity.epic),
   FrameDef('deco', 'Art-déco-Börse', 'Art deco exchange', 'ab Rang 6', 'from rank 6', rarity: Rarity.rare, rank: 6),
   FrameDef('bull', 'Bullenmarkt', 'Bull market', '5 Siege in Folge', '5 wins in a row', glow: 0xFFF59E0B, rarity: Rarity.epic),
   FrameDef('neon', 'Neon-Trader', 'Neon trader', 'Handelssaal Stufe 3', 'Trading hall level 3', glow: 0xFF22D3EE, shape: FrameShape.oct, rarity: Rarity.epic),
@@ -184,6 +185,7 @@ bool frameUnlocked(
   int seasonWins = 0,
   int seasonTitles = 0,
   Set<String> titleTiers = const {},
+  bool allLessons = false,
   DateTime? now,
 }) {
   return switch (f.id) {
@@ -203,6 +205,7 @@ bool frameUnlocked(
     'champion' => seasonTitles >= 1,
     'contrarian' => contrarianWin,
     'apex' => titanWin,
+    'scholar' => allLessons,
     'throne_epic' => titleTiers.contains(Tier.epic.name),
     'throne_legend' => titleTiers.contains(Tier.legendary.name),
     _ => false,

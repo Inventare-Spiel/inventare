@@ -13,6 +13,7 @@ const F=[
  {id:"legend",de:"Legendär",en:"Legendary",req:["Liga Legendär","Legendary league"]},
  {id:"bear",de:"Bärenmarkt",en:"Bear market",req:["Tresorbank Stufe 3","Vault bank level 3"],sh:"shield"},
  {id:"neon",de:"Neon-Trader",en:"Neon trader",req:["Handelssaal Stufe 3","Trading hall level 3"],sh:"oct"},
+ {id:"scholar",de:"Gelehrter",en:"Scholar",req:["Alle Lektionen abgeschlossen","All lessons completed"]},
  {id:"deco",de:"Art-déco-Börse",en:"Art deco exchange",req:["ab Rang 7","from rank 7"]},
  {id:"halving",de:"Halving",en:"Halving",req:["Bankturm gebaut","Bank tower built"],sh:"oct"},
  {id:"emerald",de:"Smaragd-Orden",en:"Emerald order",req:["Liga Platin","Platinum league"],sh:"hex"},
@@ -38,6 +39,7 @@ const MAT={
  obsid:["#4b5563","#1f2937","#09090b","#000000"],
  copper:["#ffedd5","#fb923c","#9a3412","#3b1206"],
  teal:["#ccfbf1","#2dd4bf","#0f766e","#042f2e"],
+ wood:["#e9c48f","#9a5f2e","#5a2e12","#241004"],
  plat:["#ffffff","#e2e8f0","#94a3b8","#1e293b"],
  amethyst:["#f5e8ff","#c084fc","#6b21a8","#2e0a4a"],
  sun:["#fffbe0","#ffcf3a","#c2410c","#4a1600"],
@@ -54,7 +56,7 @@ const shapeOf=id=>(F.find(f=>f.id===id)||{}).sh||"sq";
 function clipFor(id){const k=shapeOf(id);return k==="sq"?null:SP(k,50)}
 function frame(id,u,lang){const g="f"+u,de=lang!=="en";
 if(id==="plain")return`<rect x="6" y="6" width="88" height="88" rx="14" fill="none" stroke="#64748b" stroke-width="3"/>`;
-const m={bronze:"bronze",silver:"silver",bull:"gold",gold:"gold",winter:"ice",bell:"gold",veteran:"steel",diamond:"sapph",legend:"gold",bear:"blood",neon:"neon",deco:"gold",halving:"copper",emerald:"emer",ruby:"ruby",obsidian:"obsid",champion:"gold",contrarian:"teal",apex:"plat",throne_epic:"amethyst",throne_legend:"sun"}[id],M=MAT[m];
+const m={bronze:"bronze",silver:"silver",bull:"gold",gold:"gold",winter:"ice",bell:"gold",veteran:"steel",diamond:"sapph",legend:"gold",bear:"blood",neon:"neon",deco:"gold",halving:"copper",emerald:"emer",ruby:"ruby",obsidian:"obsid",champion:"gold",contrarian:"teal",apex:"plat",throne_epic:"amethyst",throne_legend:"sun",scholar:"wood"}[id],M=MAT[m];
 let d=`<linearGradient id="${g}m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${M[0]}"/><stop offset=".3" stop-color="${M[1]}"/><stop offset=".55" stop-color="${M[2]}"/><stop offset=".75" stop-color="${M[1]}"/><stop offset="1" stop-color="${M[2]}"/></linearGradient><linearGradient id="${g}v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${M[0]}"/><stop offset=".5" stop-color="${M[1]}"/><stop offset="1" stop-color="${M[2]}"/></linearGradient>`;
 const gemC={bronze:"#ef4444",silver:"#3b82f6",bull:"#22c55e",gold:"#dc2626",winter:"#e0f2fe",bell:"#f59e0b",veteran:"#ef4444",diamond:"#60a5fa",legend:"#a855f7"}[id];
 const gem=(x,y,r,c)=>`<circle cx="${x}" cy="${y}" r="${r+2.2}" fill="url(#${g}m)" stroke="${M[3]}" stroke-width=".8"/><circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/><circle cx="${x}" cy="${y}" r="${r}" fill="url(#${g}gs)"/><ellipse cx="${x-r*.35}" cy="${y-r*.4}" rx="${r*.38}" ry="${r*.25}" fill="#fff" opacity=".85"/>`;
@@ -152,6 +154,24 @@ case"throne_legend":{const rb="#7f1d1d";d+=`<radialGradient id="${g}sun" cx=".5"
  post=corners()+`<g transform="translate(50 -8)"><path d="M-28 12L-32-12L-16-1L-7-18L0-8L7-18L16-1L32-12L28 12Z" fill="url(#${g}m)" stroke="${M[3]}" stroke-width="1"/><path d="M-28 12H28V17H-28Z" fill="url(#${g}m)" stroke="${M[3]}"/></g>`+gem(50,-24,3.6,"#dc2626")+gem(33,-8,2.6,"#f59e0b")+gem(67,-8,2.6,"#f59e0b")+gem(1,50,4.8,"#dc2626")+gem(99,50,4.8,"#dc2626")+
  `<path d="M14 100l-8 12 7-1 3 6 6-12zM86 100l8 12-7-1-3 6-6-12z" fill="${rb}" stroke="#450a0a" stroke-width=".6"/>`+
  `<path d="M16 98h68l-4 6 4 6H16l4-6z" fill="${rb}" stroke="url(#${g}m)" stroke-width="2.2"/><text x="50" y="106.6" text-anchor="middle" font-family="Inter Tight,Arial" font-weight="900" font-size="6.4" letter-spacing=".5" fill="#fff6c2">#1 ${de?"LEGENDÄR":"LEGENDARY"}</text>`;break}
+case"scholar":{const br="#e9c46a",ink="#1e3a8a",bk=["#7f1d1d","#14532d","#1e3a8a","#6b21a8","#92400e"];
+ d+=`<linearGradient id="${g}br" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".45" stop-color="${br}"/><stop offset="1" stop-color="#8a5a12"/></linearGradient><linearGradient id="${g}pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffbeb"/><stop offset="1" stop-color="#e7d7b0"/></linearGradient>`;
+ // Buchrücken links und rechts wie ein kleines Regal
+ const spine=(x,y,w,h,c,k)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx=".8" fill="${c}" stroke="#1a0b02" stroke-width=".5"/><path d="M${x} ${y+2.2}h${w}M${x} ${y+h-2.2}h${w}" stroke="url(#${g}br)" stroke-width=".9"/>${k%2?`<rect x="${x+w/2-.6}" y="${y+h/2-3}" width="1.2" height="6" fill="url(#${g}br)"/>`:""}`;
+ const shelf=(sd)=>{let o="",x=sd>0?101:-1;const ws=[5.2,4.2,5.8,4.6],hs=[34,28,37,26];for(let k=0;k<4;k++){const w=ws[k];x+=sd>0?0:-w;o+=spine(x,76-hs[k],w,hs[k],bk[(k+(sd>0?2:0))%5],k);x+=sd>0?w+.4:-.4}return o+`<rect x="${sd>0?100:-20.4}" y="76" width="20.4" height="2.6" rx=".6" fill="url(#${g}v)" stroke="${M[3]}" stroke-width=".5"/>`};
+ pre=shelf(1)+shelf(-1);
+ // Ecken in Messing
+ const bc=(x,y,sx,sy)=>`<path d="M${x} ${y+sy*14}V${y+sy*3}Q${x} ${y} ${x+sx*3} ${y}H${x+sx*14}l${-sx*3} ${sy*3}H${x+sx*6}Q${x+sx*3} ${y+sy*3} ${x+sx*3} ${y+sy*6}V${y+sy*11}Z" fill="url(#${g}br)" stroke="#5a3a06" stroke-width=".6"/>`;
+ post=`<path d="${inner}" fill="none" stroke="url(#${g}br)" stroke-width="1.2"/>`+bc(-2,-2,1,1)+bc(102,-2,-1,1)+bc(-2,102,1,-1)+bc(102,102,-1,-1)+
+ [[1,30],[99,30]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="2.6" fill="url(#${g}br)" stroke="#5a3a06" stroke-width=".5"/><circle cx="${x}" cy="${y}" r="1.2" fill="${ink}"/>`).join("")+
+ // offenes Buch mit Doktorhut oben
+ `<g transform="translate(50 1)"><path d="M0 4C-6-1-16-2-24 0V9C-16 7-6 8 0 12C6 8 16 7 24 9V0C16-2 6-1 0 4Z" fill="#5a2e12" stroke="#241004" stroke-width=".7"/><path d="M0 3C-6-2-15-3-22-1V7C-15 5-6 6 0 10Z" fill="url(#${g}pg)" stroke="#8a6a3a" stroke-width=".4"/><path d="M0 3C6-2 15-3 22-1V7C15 5 6 6 0 10Z" fill="url(#${g}pg)" stroke="#8a6a3a" stroke-width=".4"/><path d="M0 3V10" stroke="#8a6a3a" stroke-width=".6"/>${[0,1,2].map(k=>`<path d="M-18 ${1.2+k*2}C-12 ${0+k*2}-6 ${.6+k*2}-3 ${3+k*2}M18 ${1.2+k*2}C12 ${0+k*2} 6 ${.6+k*2} 3 ${3+k*2}" fill="none" stroke="#a8977a" stroke-width=".45"/>`).join("")}</g>`+
+ `<g transform="translate(50 -10)"><path d="M-7 3v4c0 2 3 3 7 3s7-1 7-3V3z" fill="#111827" stroke="#000" stroke-width=".5"/><path d="M0-6L15 0L0 6L-15 0Z" fill="#1f2937" stroke="#000" stroke-width=".6"/><path d="M0-6L15 0L0 1L-15 0Z" fill="#374151"/><circle r="1.3" fill="url(#${g}br)"/><path d="M0 0L11 3V10" fill="none" stroke="url(#${g}br)" stroke-width=".9"/><path d="M11 9.5l-1.6 5h3.2z" fill="url(#${g}br)"/></g>`+
+ // Bücherstapel unten mit Titel
+ `<g transform="translate(50 99)"><rect x="-22" y="7" width="44" height="6" rx="1.2" fill="${bk[1]}" stroke="#1a0b02" stroke-width=".6"/><path d="M-22 9h44M-22 11h44" stroke="url(#${g}br)" stroke-width=".5" opacity=".8"/><rect x="-26" y="-5" width="52" height="12" rx="1.6" fill="${bk[0]}" stroke="#1a0b02" stroke-width=".7"/><rect x="-24" y="-3.4" width="48" height="8.8" rx="1" fill="none" stroke="url(#${g}br)" stroke-width=".7"/><text y="3.3" text-anchor="middle" font-family="Georgia,Times New Roman,serif" font-weight="700" font-size="6.4" letter-spacing=".8" fill="#fde68a">${de?"GELEHRTER":"SCHOLAR"}</text></g>`+
+ // Schreibfeder rechts unten
+ `<g transform="translate(96 84) rotate(35)"><path d="M0-22C5-16 5-4 1 6L0 9L-1 6C-4-4-4-16 0-22Z" fill="#f8fafc" stroke="#94a3b8" stroke-width=".5"/><path d="M0-20V9" stroke="#94a3b8" stroke-width=".5"/>${[-14,-9,-4,1].map(y=>`<path d="M0 ${y}l3 -2.5M0 ${y}l-3 -2.5" stroke="#cbd5e1" stroke-width=".4"/>`).join("")}<path d="M-.8 9h1.6L0 14z" fill="url(#${g}br)"/></g>`;
+ break}
 case"legend":pre=rays("#ffd36b",.5)+bigWing(1,7)+bigWing(-1,7);post=corners()+sideArcs()+gem(1,50,4.4,"#dc2626")+gem(99,50,4.4,"#dc2626")+`<path d="M30 4l5-16 8 9 7-14 7 14 8-9 5 16z" fill="url(#${g}m)" stroke="${M[3]}"/>`+gem(50,-10,2.6,"#a855f7")+gem(38,-1,1.8,"#3b82f6")+gem(62,-1,1.8,"#22c55e")+plate(de?"LEGENDÄR":"LEGENDARY","#4c1d95","#fff3b0");break;}
 return`<defs>${d}</defs>${pre}${s}${post}`}
 if(typeof module!=="undefined")module.exports={F,frame,clipFor,SP};
