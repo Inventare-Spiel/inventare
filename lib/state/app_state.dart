@@ -199,6 +199,13 @@ class AppState extends ChangeNotifier {
     if (o != Outcome.stayed) await setTier(nextTier(tier, o));
   }
 
+  /// Ewige Rendite: Summe und Anzahl aller je abgerechneten Matches (bleibt über alle Saisons).
+  double lifeReturnSum = 0;
+  int lifeMatches = 0;
+
+  /// Durchschnittliche Rendite pro Match über die ganze Spielzeit (null ohne Matches).
+  double? get eternalReturn => lifeMatches == 0 ? null : lifeReturnSum / lifeMatches;
+
   // ---------------- Liga-Gruppe ----------------
 
   /// Gruppe der laufenden (oder zuletzt gespielten) Saison.
@@ -331,6 +338,15 @@ class AppState extends ChangeNotifier {
     bailoutsUsed = Map<String, int>.from(jsonDecode(_prefs!.getString('bailouts') ?? '{}') as Map);
     winStreak = _prefs!.getInt('winStreak') ?? 0;
     bestStreak = _prefs!.getInt('bestStreak') ?? 0;
+    lifeReturnSum = _prefs!.getDouble('lifeRetSum') ?? 0;
+    lifeMatches = _prefs!.getInt('lifeMatches') ?? 0;
+    if (lifeMatches == 0) {
+      // ältere Spielstände: aus den gespeicherten Matches nachholen
+      for (final m in matches.where((m) => m.settled && m.finalMine != null)) {
+        lifeReturnSum += m.finalMine!;
+        lifeMatches++;
+      }
+    }
     crisisWin = _prefs!.getBool('crisisWin') ?? false;
     contrarianWin = _prefs!.getBool('contrarianWin') ?? false;
     titanWin = _prefs!.getBool('titanWin') ?? false;
@@ -812,6 +828,8 @@ class AppState extends ChangeNotifier {
       _gainXp(gain);
       bricks += sc.bricks + perks.extraBricksPerMatch;
       matches[i] = m.copyWith(settledLp: sc.total, finalMine: me, finalTheirs: opp, finalBench: bench);
+      lifeReturnSum += me;
+      lifeMatches++;
       changed = true;
     }
     if (!changed) return;
@@ -824,6 +842,8 @@ class AppState extends ChangeNotifier {
     await _prefs?.setString('bailouts', jsonEncode(bailoutsUsed));
     await _prefs?.setInt('winStreak', winStreak);
     await _prefs?.setInt('bestStreak', bestStreak);
+    await _prefs?.setDouble('lifeRetSum', lifeReturnSum);
+    await _prefs?.setInt('lifeMatches', lifeMatches);
     await _prefs?.setBool('crisisWin', crisisWin);
     await _prefs?.setBool('contrarianWin', contrarianWin);
     await _prefs?.setBool('titanWin', titanWin);

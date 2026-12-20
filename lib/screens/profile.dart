@@ -8,7 +8,6 @@ import 'points_analysis.dart';
 import '../models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
-import '../widgets/coin.dart';
 import '../widgets/common.dart';
 import '../widgets/tier_badge.dart';
 import '../widgets/profile_avatar.dart';
@@ -165,10 +164,15 @@ class ProfileScreen extends StatelessWidget {
             crossAxisSpacing: 8,
             childAspectRatio: 2.2,
             children: [
+              _tile(
+                context,
+                app.tr('Ewige Rendite', 'All-time return'),
+                app.eternalReturn == null ? '–' : pct(app.eternalReturn!, sign: true),
+                (app.eternalReturn ?? 0) >= 0 ? p.up : p.down,
+              ),
+              _tile(context, app.tr('Inselwert', 'Island value'), '${app.perks.estateValue}', const Color(0xFFFF8A5B)),
               _tile(context, app.tr('Serie', 'Streak'), '${app.streak} ${app.tr('Tage', 'days')}', const Color(0xFFFFB020)),
-              _tile(context, app.tr('Bausteine', 'Bricks'), '${app.bricks}', const Color(0xFFFF8A5B), icon: const CoinIcon(size: 18)),
               _tile(context, app.tr('Lektionen', 'Lessons'), '${app.readLessons.length}', const Color(0xFF7C86E8)),
-              _tile(context, app.tr('Inselwert', 'Island value'), '${app.perks.estateValue}', p.up),
             ],
           ),
           AppCard(
@@ -209,7 +213,7 @@ class ProfileScreen extends StatelessWidget {
         Label(label),
         Row(
           children: [
-            Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+            Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, height: 1.15)),
             if (icon != null) ...[const SizedBox(width: 6), icon],
           ],
         ),
