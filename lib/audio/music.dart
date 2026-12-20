@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 
+import 'splash_music.dart';
+
 /// Musikstücke (assets/audio, selbst komponiert mit tools/audio/orchestral.py, frei von Rechten).
 /// Stücke derselben [family] haben gleiches Tempo und gleiche Länge: der Wechsel blendet im Takt über.
 enum Track {
@@ -82,6 +84,11 @@ class Music {
     await play(_stack.removeLast());
   }
 
+  /// Beim Start: Spielt schon die Lademusik, ist Ton erlaubt und die Insel-Saga übernimmt gleich.
+  Future<void> takeOverSplash() async {
+    if (active && !_unlocked && splashMusicPlaying()) await kick();
+  }
+
   /// Erste Berührung: Ton ist jetzt erlaubt.
   Future<void> kick() async {
     if (!active || _unlocked) return;
@@ -112,8 +119,11 @@ class Music {
         await next.setVolume(0);
         await next.play(AssetSource(_want.asset), position: at);
         playing.value = true;
-        // Weicher Übergang: altes Stück aus-, neues einblenden
-        final d = Duration(milliseconds: sameFamily ? 2400 : 1400);
+        // Weicher Übergang: altes Stück aus-, neues einblenden. Das erste Stück übernimmt
+        // langsam von der Lademusik („Horizont“ im Ladebildschirm).
+        final fromSplash = old == null && splashMusicPlaying();
+        if (fromSplash) splashMusicHandOver(4000);
+        final d = Duration(milliseconds: fromSplash ? 4000 : (sameFamily ? 2400 : 1400));
         unawaited(_fade(next, 0, _want.volume, d));
         if (old != null) {
           unawaited(

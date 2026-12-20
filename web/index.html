@@ -113,13 +113,13 @@
         'Tipp: Schlägst du auch den Welt-ETF, gibt es Bonuspunkte.',
         'Tipp: Gebäude auf deiner Insel bringen dir Vorteile in jedem Match.',
         'Tipp: Breit streuen schützt vor bösen Überraschungen.',
-        'Tipp: Jeden Monat startet eine neue Liga-Saison.',
+        'Tipp: Jede Woche startet eine neue Liga-Saison.',
         'Tipp: Die Besten deiner Gruppe steigen auf, bis Legendär.'
       ] : [
         'Tip: Beat the world ETF too for bonus points.',
         'Tip: Buildings on your island give you perks in every match.',
         'Tip: Spreading your bets protects against nasty surprises.',
-        'Tip: A new league season starts every month.',
+        'Tip: A new league season starts every week.',
         'Tip: The best in your group move up, all the way to Legendary.'
       ];
       if (!de) {
@@ -146,6 +146,43 @@
         }
       };
       window.addEventListener('flutter-first-frame', function () { window.inventareSplash.done(); });
+
+      // Lademusik „Horizont“: blendet sanft ein. Browser erlauben Ton oft erst nach dem ersten Tippen,
+      // dann startet sie beim ersten Tipp. Die App übernimmt danach mit einem Übergang in die Insel-Saga.
+      var music = new Audio('splash/horizont.mp3'), started = false, fadeT = null;
+      music.loop = true; music.volume = 0; music.preload = 'auto';
+      function fadeTo(v, ms, then) {
+        clearInterval(fadeT);
+        var from = music.volume, n = Math.max(1, Math.round(ms / 50)), k = 0;
+        fadeT = setInterval(function () {
+          k++; music.volume = Math.max(0, Math.min(1, from + (v - from) * k / n));
+          if (k >= n) { clearInterval(fadeT); if (then) then(); }
+        }, 50);
+      }
+      var musicOn = true;
+      try { musicOn = localStorage.getItem('flutter.music') !== 'false'; } catch (e) {}
+      function startMusic() {
+        if (!musicOn || started || window.inventareMusic.handedOver) return;
+        started = true;
+        var pr = music.play();
+        if (pr && pr.then) pr.then(function () { fadeTo(0.4, 6000); }, function () { started = false; });
+        else fadeTo(0.4, 6000);
+      }
+      window.inventareMusic = {
+        handedOver: false,
+        playing: function () { return started && !music.paused; },
+        handOver: function (ms) {
+          window.inventareMusic.handedOver = true;
+          fadeTo(0, ms, function () { music.pause(); });
+        }
+      };
+      startMusic();
+      window.addEventListener('pointerdown', startMusic, true);
+      window.addEventListener('keydown', startMusic, true);
+      // Ist die App geladen und lief noch keine Lademusik, übernimmt die App direkt (kein späterer Start mehr).
+      window.addEventListener('flutter-first-frame', function () {
+        if (!started) window.inventareMusic.handedOver = true;
+      });
     })();
   </script>
   <script src="flutter_bootstrap.js" async></script>

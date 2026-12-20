@@ -18,6 +18,8 @@ Future<void> main() async {
   final state = AppState();
   await state.init();
   runApp(InventareApp(state: state));
+  // Nach dem ersten Bild: von der Lademusik fließend in die Insel-Saga
+  WidgetsBinding.instance.addPostFrameCallback((_) => Music.instance.takeOverSplash());
 }
 
 class InventareApp extends StatelessWidget {
