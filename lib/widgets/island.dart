@@ -274,6 +274,18 @@ class IslandPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.save();
     canvas.scale(k);
+    // Meer (wie der Verlauf in tools/art/island.js), weit über den Bildrand hinaus, damit eine größere Ansicht nahtlos bleibt
+    const vb = Rect.fromLTWH(0, 0, IslandView.vw, IslandView.vh);
+    canvas.drawRect(
+      vb.inflate(2000),
+      Paint()
+        ..shader = RadialGradient(
+          radius: .72,
+          colors: const [Color(0xFF7FDCEF), Color(0xFF3DB2E0), Color(0xFF1F7FC4)],
+          stops: const [0, .5, 1],
+          transform: _EllipseFit(vb),
+        ).createShader(vb),
+    );
     final base = _pics['assets/island/base.svg'];
     if (base != null) _drawSvg(canvas, 'assets/island/base.svg', base, k * dpr);
     IslandSky.drawWaves(canvas, t);
@@ -394,6 +406,20 @@ class IslandPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(IslandPainter old) => true;
+}
+
+/// Streckt einen kreisförmigen Verlauf auf das Seitenverhältnis des Rechtecks (wie SVG objectBoundingBox).
+class _EllipseFit extends GradientTransform {
+  final Rect box;
+  const _EllipseFit(this.box);
+  @override
+  Matrix4? transform(Rect bounds, {TextDirection? textDirection}) {
+    final c = bounds.center, s = math.min(bounds.width, bounds.height);
+    return Matrix4.identity()
+      ..translateByDouble(c.dx, c.dy, 0, 1)
+      ..scaleByDouble(bounds.width / s, bounds.height / s, 1, 1)
+      ..translateByDouble(-c.dx, -c.dy, 0, 1);
+  }
 }
 
 /// Ein bewegliches Ding auf der Insel (Rasterkoordinaten).

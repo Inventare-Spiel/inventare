@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -19,6 +21,9 @@ class EstateScreen extends StatefulWidget {
 }
 
 class _EstateScreenState extends State<EstateScreen> {
+  /// Höhe von Titel und Übersicht über der Insel (ungefähr; der Rest des Bildschirms gehört der Insel).
+  static const _headerH = 196.0;
+
   String _sel = 'hq';
   final _rowKeys = {for (final b in buildings) b.id: GlobalKey()};
   TransformationController? _islandZoom;
@@ -71,246 +76,255 @@ class _EstateScreenState extends State<EstateScreen> {
     final xpIn = lvMax ? 0 : app.xp - xpForLevel(app.level), xpNeed = lvMax ? 0 : xpForLevel(app.level + 1) - xpForLevel(app.level);
     const pad = EdgeInsets.symmetric(horizontal: 18);
     return SafeArea(
-      child: ListView(
-        padding: EdgeInsets.zero,
-        children: [
-          Padding(
-            padding: pad,
-            child: ScreenTitle(
-              app.tr('Deine Insel', 'Your island'),
-              trailing: IconButton(
-                key: const Key('earnInfo'),
-                tooltip: app.tr('XP und Bausteine', 'XP and bricks'),
-                icon: const Icon(Icons.info_outline),
-                onPressed: () => showEarnInfo(context),
+      child: LayoutBuilder(
+        builder: (context, vp) => ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            Padding(
+              padding: pad,
+              child: ScreenTitle(
+                app.tr('Deine Insel', 'Your island'),
+                trailing: IconButton(
+                  key: const Key('earnInfo'),
+                  tooltip: app.tr('XP und Bausteine', 'XP and bricks'),
+                  icon: const Icon(Icons.info_outline),
+                  onPressed: () => showEarnInfo(context),
+                ),
               ),
             ),
-          ),
-          // Übersicht: Level oben, darunter Bausteine, Inselwert und Plätze in gleich breiten Feldern
-          Padding(
-            padding: pad,
-            child: Container(
-              key: const Key('islandStats'),
-              decoration: BoxDecoration(
-                color: p.card,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: p.line),
-              ),
-              child: Column(
-                children: [
-                  InkWell(
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
-                    onTap: () => showLevelsSheet(context),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                      child: Row(
-                        children: [
-                          CircleAvatar(
-                            radius: 17,
-                            backgroundColor: p.acc2,
-                            child: Text(
-                              '${app.level}',
-                              style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.white),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text('Level ${app.level}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                                    ),
-                                    Text(
-                                      lvMax ? 'MAX' : '$xpIn / $xpNeed XP',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
-                                        color: p.sub,
-                                        fontFeatures: const [FontFeature.tabularFigures()],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 5),
-                                Progress(levelProgress(app.xp), height: 6),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Icon(Icons.chevron_right_rounded, color: p.faint),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Divider(height: 1, color: p.line),
-                  IntrinsicHeight(
-                    child: Row(
-                      children: [
-                        Expanded(child: _stat(context, const CoinIcon(size: 22), '${app.bricks}', app.tr('Bausteine', 'Bricks'))),
-                        VerticalDivider(width: 1, color: p.line),
-                        Expanded(
-                          child: _stat(
-                            context,
-                            const Icon(Icons.location_city_rounded, size: 22, color: Color(0xFFFF8A5B)),
-                            '${perks.estateValue}',
-                            app.tr('Inselwert', 'Island value'),
-                          ),
-                        ),
-                        VerticalDivider(width: 1, color: p.line),
-                        Expanded(
-                          child: _stat(
-                            context,
-                            const Icon(Icons.grid_view_rounded, size: 20, color: Color(0xFF7CC46C)),
-                            '$plots/${buildings.length}',
-                            app.tr('Plätze', 'Plots'),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          LayoutBuilder(
-            builder: (context, c) {
-              // Ganze Insel sichtbar, randlos; zum Hineinzoomen wird schärfer gerastert (1,6-fach)
-              const sharp = 1.6;
-              final cw = c.maxWidth, w = cw * sharp, h = w * IslandView.vh / IslandView.vw;
-              final boxH = cw * IslandView.vh / IslandView.vw;
-              final fit = 1 / sharp;
-              return SizedBox(
-                height: boxH,
-                child: Stack(
+            // Übersicht: Level oben, darunter Bausteine, Inselwert und Plätze in gleich breiten Feldern
+            Padding(
+              padding: pad,
+              child: Container(
+                key: const Key('islandStats'),
+                decoration: BoxDecoration(
+                  color: p.card,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: p.line),
+                ),
+                child: Column(
                   children: [
-                    // Weiche Ränder oben und unten: die Insel geht in den Hintergrund über
-                    ShaderMask(
-                      blendMode: BlendMode.dstIn,
-                      shaderCallback: (r) => const LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0x00000000), Color(0xFF000000), Color(0xFF000000), Color(0x00000000)],
-                        stops: [0, .1, .9, 1],
-                      ).createShader(r),
-                      child: Stack(
-                        children: [
-                          const Positioned.fill(child: ColoredBox(color: Color(0xFF2C93D2))),
-                          InteractiveViewer(
-                            transformationController: _islandZoom ??= TransformationController(Matrix4.diagonal3Values(fit, fit, 1)),
-                            constrained: false,
-                            minScale: fit,
-                            maxScale: 1.7,
-                            boundaryMargin: EdgeInsets.zero,
-                            child: SizedBox(
-                              width: w,
-                              height: h,
-                              child: IslandView(
-                                levels: app.estate,
-                                playerLevel: app.level,
-                                selected: _sel,
-                                onSelect: _jump,
-                                tab: shellTab,
-                                onCoin: () async {
-                                  final ok = await app.collectIslandCoin();
-                                  if (!context.mounted) return;
-                                  ScaffoldMessenger.of(context)
-                                    ..hideCurrentSnackBar()
-                                    ..showSnackBar(
-                                      SnackBar(
-                                        duration: const Duration(seconds: 2),
-                                        content: Text(
-                                          ok
-                                              ? app.tr('+1 Münze vom Containerschiff', '+1 coin from the container ship')
-                                              : app.tr('Für heute hast du alle Schiffsmünzen gesammelt.', "You've collected all ship coins for today."),
-                                        ),
-                                      ),
-                                    );
-                                },
-                                upgradable: {
-                                  for (final b in buildings)
-                                    if (app.level >= b.levelReq && (app.estate[b.id] ?? 0) < maxBuildingLevel && app.bricks >= app.costFor(b)) b.id,
-                                },
+                    InkWell(
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+                      onTap: () => showLevelsSheet(context),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 17,
+                              backgroundColor: p.acc2,
+                              child: Text(
+                                '${app.level}',
+                                style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.white),
                               ),
                             ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text('Level ${app.level}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                                      ),
+                                      Text(
+                                        lvMax ? 'MAX' : '$xpIn / $xpNeed XP',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: p.sub,
+                                          fontFeatures: const [FontFeature.tabularFigures()],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 5),
+                                  Progress(levelProgress(app.xp), height: 6),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Icon(Icons.chevron_right_rounded, color: p.faint),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Divider(height: 1, color: p.line),
+                    IntrinsicHeight(
+                      child: Row(
+                        children: [
+                          Expanded(child: _stat(context, const CoinIcon(size: 22), '${app.bricks}', app.tr('Bausteine', 'Bricks'))),
+                          VerticalDivider(width: 1, color: p.line),
+                          Expanded(
+                            child: _stat(
+                              context,
+                              const Icon(Icons.location_city_rounded, size: 22, color: Color(0xFFFF8A5B)),
+                              '${perks.estateValue}',
+                              app.tr('Inselwert', 'Island value'),
+                            ),
+                          ),
+                          VerticalDivider(width: 1, color: p.line),
+                          Expanded(
+                            child: _stat(
+                              context,
+                              const Icon(Icons.grid_view_rounded, size: 20, color: Color(0xFF7CC46C)),
+                              '$plots/${buildings.length}',
+                              app.tr('Plätze', 'Plots'),
+                            ),
                           ),
                         ],
-                      ),
-                    ),
-                    Positioned(
-                      right: 12,
-                      bottom: 14,
-                      child: Column(
-                        children: [
-                          _zoomBtn(Icons.add, app.tr('Hineinzoomen', 'Zoom in'), () => _zoom(1.4, cw, boxH, minScale: fit, maxScale: 1.7)),
-                          const SizedBox(height: 6),
-                          _zoomBtn(Icons.remove, app.tr('Herauszoomen', 'Zoom out'), () => _zoom(1 / 1.4, cw, boxH, minScale: fit, maxScale: 1.7)),
-                        ],
-                      ),
-                    ),
-                    Positioned(
-                      left: 14,
-                      bottom: 16,
-                      child: IgnorePointer(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(color: const Color(0x990B1220), borderRadius: BorderRadius.circular(99)),
-                          child: Text(app.tr('Tippen, wischen, zoomen', 'Tap, swipe, zoom'), style: const TextStyle(fontSize: 11, color: Colors.white)),
-                        ),
                       ),
                     ),
                   ],
                 ),
-              );
-            },
-          ),
-          Padding(
-            padding: pad,
-            child: AppCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(app.tr('Deine Gebäude', 'Your buildings'), style: const TextStyle(fontWeight: FontWeight.w600)),
-                      ),
-                      if (app.blueprints > 0)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(color: const Color(0x335AA0FF), borderRadius: BorderRadius.circular(99)),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.architecture_rounded, size: 14, color: Color(0xFF8CC0FF)),
-                              const SizedBox(width: 4),
-                              Text(
-                                app.tr('Bauplan ×${app.blueprints}: −50 %', 'Blueprint ×${app.blueprints}: −50 %'),
-                                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF8CC0FF)),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  for (final (i, x) in buildings.indexed) ...[if (i > 0) Divider(height: 1, color: p.line), _buildingRow(context, x)],
-                  const SizedBox(height: 6),
-                  Label(
-                    app.tr(
-                      'Boni ändern nur Punkte und Gebühren, nie die Kursentwicklung. Backtests rechnen immer ohne Boni.',
-                      'Boosts only change points and fees, never price moves. Backtests never include bonuses.',
-                    ),
-                  ),
-                ],
               ),
             ),
-          ),
-          const SizedBox(height: 24),
-        ],
+            const SizedBox(height: 4),
+            LayoutBuilder(
+              builder: (context, c) {
+                // Ganze Insel sichtbar, randlos; zum Hineinzoomen wird schärfer gerastert (1,6-fach)
+                const sharp = 1.6;
+                final cw = c.maxWidth, w = cw * sharp, h = w * IslandView.vh / IslandView.vw;
+                // Die Insel füllt den ersten Bildschirm unter Titel und Übersicht; die Gebäudeliste folgt beim Scrollen.
+                final fitH = cw * IslandView.vh / IslandView.vw;
+                final boxH = math.max(fitH, vp.maxHeight - _headerH);
+                final fit = 1 / sharp;
+                // Start leicht vergrößert (Meer an den Seiten fällt weg), höchstens so, dass die Insel die Höhe gut füllt
+                final start = fit * math.min(1.2, math.max(1.0, boxH * .82 / fitH));
+                final start0 = Matrix4.identity()
+                  ..translateByDouble((cw - w * start) / 2, (boxH - h * start) / 2 - h * start * .04, 0, 1)
+                  ..scaleByDouble(start, start, 1, 1);
+                return SizedBox(
+                  height: boxH,
+                  child: Stack(
+                    children: [
+                      // Weiche Ränder oben und unten: die Insel geht in den Hintergrund über
+                      ShaderMask(
+                        blendMode: BlendMode.dstIn,
+                        shaderCallback: (r) => const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0x00000000), Color(0xFF000000), Color(0xFF000000), Color(0x00000000)],
+                          stops: [0, .1, .9, 1],
+                        ).createShader(r),
+                        child: Stack(
+                          children: [
+                            const Positioned.fill(child: ColoredBox(color: Color(0xFF3DB2E0))),
+                            InteractiveViewer(
+                              transformationController: _islandZoom ??= TransformationController(start0),
+                              constrained: false,
+                              minScale: fit,
+                              maxScale: 1.7,
+                              boundaryMargin: EdgeInsets.symmetric(horizontal: cw * .2, vertical: boxH),
+                              child: SizedBox(
+                                width: w,
+                                height: h,
+                                child: IslandView(
+                                  levels: app.estate,
+                                  playerLevel: app.level,
+                                  selected: _sel,
+                                  onSelect: _jump,
+                                  tab: shellTab,
+                                  onCoin: () async {
+                                    final ok = await app.collectIslandCoin();
+                                    if (!context.mounted) return;
+                                    ScaffoldMessenger.of(context)
+                                      ..hideCurrentSnackBar()
+                                      ..showSnackBar(
+                                        SnackBar(
+                                          duration: const Duration(seconds: 2),
+                                          content: Text(
+                                            ok
+                                                ? app.tr('+1 Münze vom Containerschiff', '+1 coin from the container ship')
+                                                : app.tr('Für heute hast du alle Schiffsmünzen gesammelt.', "You've collected all ship coins for today."),
+                                          ),
+                                        ),
+                                      );
+                                  },
+                                  upgradable: {
+                                    for (final b in buildings)
+                                      if (app.level >= b.levelReq && (app.estate[b.id] ?? 0) < maxBuildingLevel && app.bricks >= app.costFor(b)) b.id,
+                                  },
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Positioned(
+                        right: 12,
+                        bottom: 14,
+                        child: Column(
+                          children: [
+                            _zoomBtn(Icons.add, app.tr('Hineinzoomen', 'Zoom in'), () => _zoom(1.4, cw, boxH, minScale: fit, maxScale: 1.7)),
+                            const SizedBox(height: 6),
+                            _zoomBtn(Icons.remove, app.tr('Herauszoomen', 'Zoom out'), () => _zoom(1 / 1.4, cw, boxH, minScale: fit, maxScale: 1.7)),
+                          ],
+                        ),
+                      ),
+                      Positioned(
+                        left: 14,
+                        bottom: 16,
+                        child: IgnorePointer(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(color: const Color(0x990B1220), borderRadius: BorderRadius.circular(99)),
+                            child: Text(app.tr('Tippen, wischen, zoomen', 'Tap, swipe, zoom'), style: const TextStyle(fontSize: 11, color: Colors.white)),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+            Padding(
+              padding: pad,
+              child: AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(app.tr('Deine Gebäude', 'Your buildings'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                        ),
+                        if (app.blueprints > 0)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(color: const Color(0x335AA0FF), borderRadius: BorderRadius.circular(99)),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.architecture_rounded, size: 14, color: Color(0xFF8CC0FF)),
+                                const SizedBox(width: 4),
+                                Text(
+                                  app.tr('Bauplan ×${app.blueprints}: −50 %', 'Blueprint ×${app.blueprints}: −50 %'),
+                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF8CC0FF)),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    for (final (i, x) in buildings.indexed) ...[if (i > 0) Divider(height: 1, color: p.line), _buildingRow(context, x)],
+                    const SizedBox(height: 6),
+                    Label(
+                      app.tr(
+                        'Boni ändern nur Punkte und Gebühren, nie die Kursentwicklung. Backtests rechnen immer ohne Boni.',
+                        'Boosts only change points and fees, never price moves. Backtests never include bonuses.',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+          ],
+        ),
       ),
     );
   }
