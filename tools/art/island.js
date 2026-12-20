@@ -22,33 +22,67 @@ function lighthouse(x, y) {
 }
 // Stadtplan: Spielgebäude (aus estate) und feste Deko-Kacheln
 const DECO = [["houses0", 1, 0], ["school", 3, 0], ["houses1", 5, 0], ["park", 3, 1], ["pond", 5, 1], ["houses2", 0, 2], ["houses3", 3, 2], ["mall", 4, 2], ["parking", 5, 2], ["houses4", 0, 3], ["houses5", 3, 3], ["sports", 4, 3], ["houses1", 5, 3]];
+// Natürliche Küstenlinie um das Raster (Superellipse mit sanften Buchten), Rand e in Rasterfeldern
+function coast(e, amp = .08, dz = 0, seed = 0, n = 180) {
+  const cx = (GX - 1) / 2, cy = (GY - 1) / 2, a0 = cx + e, b0 = cy + e; let d = "";
+  for (let i = 0; i < n; i++) {
+    const t = i / n * Math.PI * 2, c = Math.cos(t), sn = Math.sin(t);
+    const bump = amp * (.55 * Math.sin(3 * t + seed) + .3 * Math.sin(5 * t + 2 + seed) + .15 * Math.sin(11 * t + seed * 2));
+    const x = cx + (a0 + bump) * Math.sign(c) * Math.pow(Math.abs(c), .42), y = cy + (b0 + bump) * Math.sign(sn) * Math.pow(Math.abs(sn), .42);
+    const [px, py] = P(x, y); d += (i ? "L" : "M") + f(px) + " " + f(py + dz);
+  }
+  return d + "Z";
+}
+const rnd = k => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x) };
+function bush(x, y, s = 1, c = "#3f9a45") { return `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(4 * s)}" ry="${f(1.6 * s)}" fill="#0b1220" opacity=".15"/><circle cx="${f(x - 1.6 * s)}" cy="${f(y - 1.8 * s)}" r="${f(2.2 * s)}" fill="${c}"/><circle cx="${f(x + 1.4 * s)}" cy="${f(y - 1.6 * s)}" r="${f(2 * s)}" fill="${shade(c, -.1)}"/><circle cx="${f(x)}" cy="${f(y - 3 * s)}" r="${f(2.3 * s)}" fill="${shade(c, .15)}"/><circle cx="${f(x - .6 * s)}" cy="${f(y - 3.8 * s)}" r="${f(.9 * s)}" fill="${shade(c, .45)}"/>` }
+function flowers(x, y, k) { const cs = ["#f472b6", "#fde047", "#ffffff", "#fb923c", "#a78bfa"]; let o = ""; for (let i = 0; i < 5; i++) o += `<circle cx="${f(x + (rnd(k + i) - .5) * 7)}" cy="${f(y + (rnd(k + i + 9) - .5) * 3)}" r=".75" fill="${cs[(k + i) % 5]}"/>`; return o }
+function tree2(x, y, s = 1, k = 0) { const c = ["#3f9a45", "#4caf50", "#2f8a4a"][k % 3]; return `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(4 * s)}" ry="${f(1.6 * s)}" fill="#0b1220" opacity=".18"/><path d="M${f(x)} ${f(y)}v${f(-5 * s)}" stroke="#7a4a22" stroke-width="${f(1.3 * s)}"/><circle cx="${f(x)}" cy="${f(y - 8 * s)}" r="${f(4.6 * s)}" fill="${c}"/><circle cx="${f(x - 1.8 * s)}" cy="${f(y - 9.4 * s)}" r="${f(2.4 * s)}" fill="${shade(c, .25)}"/><circle cx="${f(x + 2 * s)}" cy="${f(y - 6.6 * s)}" r="${f(2 * s)}" fill="${shade(c, -.12)}"/>` }
+function rock(x, y, s = 1) { return `<path d="M${f(x - 4 * s)} ${f(y)}Q${f(x - 3 * s)} ${f(y - 3.6 * s)} ${f(x)} ${f(y - 3.8 * s)}Q${f(x + 3.4 * s)} ${f(y - 3 * s)} ${f(x + 4 * s)} ${f(y)}Z" fill="#8b8f96"/><path d="M${f(x)} ${f(y - 3.8 * s)}Q${f(x + 3.4 * s)} ${f(y - 3 * s)} ${f(x + 4 * s)} ${f(y)}H${f(x + .6 * s)}Z" fill="#6b7078"/><path d="M${f(x - 5 * s)} ${f(y + .3)}q2.5 -1.2 5 0t5 0" stroke="#fff" stroke-width=".7" fill="none" opacity=".8"/>` }
+function umbrella(x, y, c) { return `<path d="M${f(x)} ${f(y)}v-8" stroke="#6b4a2c" stroke-width=".7"/><path d="M${f(x - 5)} ${f(y - 7)}Q${f(x)} ${f(y - 12)} ${f(x + 5)} ${f(y - 7)}Z" fill="${c}"/><path d="M${f(x - 1.7)} ${f(y - 7.2)}Q${f(x)} ${f(y - 11.6)} ${f(x + 1.7)} ${f(y - 7.2)}Z" fill="#fff"/><rect x="${f(x + 1.5)}" y="${f(y - 1)}" width="5" height="2" rx=".6" fill="${c}" opacity=".85" transform="rotate(20 ${f(x + 1.5)} ${f(y)})"/>` }
 function islandBase() {
-  let s = `<defs><radialGradient id="isea" cx=".5" cy=".55" r=".75"><stop offset="0" stop-color="#5fd0f2"/><stop offset=".55" stop-color="#2a9ad6"/><stop offset="1" stop-color="#155a9c"/></radialGradient><linearGradient id="igr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#93dc7d"/><stop offset="1" stop-color="#55b061"/></linearGradient><linearGradient id="icl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c8a26a"/><stop offset="1" stop-color="#8a6438"/></linearGradient></defs>`;
+  let s = `<defs><radialGradient id="isea" cx=".5" cy=".5" r=".72"><stop offset="0" stop-color="#7fdcef"/><stop offset=".5" stop-color="#3db2e0"/><stop offset="1" stop-color="#1f7fc4"/></radialGradient><linearGradient id="igr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9be27f"/><stop offset=".6" stop-color="#77c95f"/><stop offset="1" stop-color="#5cb352"/></linearGradient><linearGradient id="icl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b98a55"/><stop offset=".5" stop-color="#9a6b3e"/><stop offset="1" stop-color="#6e4a2a"/></linearGradient><linearGradient id="isand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbeac0"/><stop offset="1" stop-color="#f2d596"/></linearGradient></defs>`;
   s += `<rect width="${VW}" height="${VH}" fill="url(#isea)"/>`;
-  for (let k = 0; k < 18; k++) { const x = (k * 61) % 410 + 4, y = 10 + ((k * 37) % 280); s += `<path d="M${x} ${y}q5-3 10 0t10 0" fill="none" stroke="#e0f4ff" stroke-opacity=".45" stroke-width="1.1"/>` }
-  s += `<path d="${rounded(.85, .3, 6)}" fill="#7fe0f5" opacity=".55"/>`;
-  s += `<path d="${rounded(.55, .28, 14)}" fill="url(#icl)"/>`;
-  s += `<path d="${rounded(.55, .28, 7)}" fill="#a77d47"/>`;
-  s += `<path d="${rounded(.55, .28)}" fill="#f3dfa8"/>`;
-  s += `<path d="${rounded(.45, .26)}" fill="url(#igr)"/>`;
+  // Glitzern auf dem Wasser
+  for (let k = 0; k < 26; k++) { const x = rnd(k) * VW, y = rnd(k + 50) * VH; s += `<path d="M${f(x)} ${f(y - 1.4)}l.9 1.4l-.9 1.4l-.9-1.4z" fill="#fff" opacity="${f(.25 + rnd(k + 9) * .35)}"/>` }
+  // Flachwasser und Riff
+  s += `<path d="${coast(1.12, .12, 6, 1)}" fill="#9be7f1" opacity=".55"/><path d="${coast(.94, .1, 4, 1)}" fill="#c4f3f2" opacity=".55"/>`;
+  // Kliff mit Erdschichten
+  s += `<path d="${coast(.74, .07, 18)}" fill="#5e3f24"/><path d="${coast(.74, .07, 15)}" fill="url(#icl)"/><path d="${coast(.74, .07, 9)}" fill="none" stroke="#7a5634" stroke-width="1.2" opacity=".7"/>`;
+  s += `<path d="${coast(.76, .07, 2)}" fill="#ffffff" opacity=".85"/>`;
+  s += `<path d="${coast(.74, .07)}" fill="url(#isand)"/>`;
+  s += `<path d="${coast(.5, .1, 0, 2)}" fill="url(#igr)" stroke="#5aa84a" stroke-width=".8"/>`;
+  // Grasbüschel
+  for (let k = 0; k < 70; k++) { const x = -.45 + rnd(k + 200) * (GX - .1), y = -.45 + rnd(k + 300) * (GY - .1); const fx = x - Math.round(x), fy = y - Math.round(y); if (Math.abs(fx) < .45 && Math.abs(fy) < .45) continue; if (Math.abs(fx) > .38 && Math.abs(fy) > .38) { } const [px, py] = P(x, y); s += `<path d="M${f(px - 1)} ${f(py)}l.6-2M${f(px)} ${f(py)}v-2.4M${f(px + 1)} ${f(py)}l-.5-2" stroke="#4f9a3f" stroke-width=".45"/>` }
   // Straßen (Asphalt mit Mittellinie und Gehweg)
   const line = (x0, y0, x1, y1, st) => { const a = P(x0, y0), b = P(x1, y1); return `<path d="M${f(a[0])} ${f(a[1])}L${f(b[0])} ${f(b[1])}" ${st}/>` };
   const roads = [];
   for (let k = .5; k < GX - 1; k++) roads.push([k, -.42, k, GY - .58]);
   for (let k = .5; k < GY - 1; k++) roads.push([-.42, k, GX - .58, k]);
-  for (const r of roads) s += line(...r, `stroke="#d9d4c7" stroke-width="9" stroke-linecap="round"`);
-  for (const r of roads) s += line(...r, `stroke="#5b6472" stroke-width="7" stroke-linecap="round"`);
+  for (const r of roads) s += line(...r, `stroke="#e3ddd0" stroke-width="9.5" stroke-linecap="round"`);
+  for (const r of roads) s += line(...r, `stroke="#5f6877" stroke-width="7" stroke-linecap="round"`);
   for (const r of roads) s += line(...r, `stroke="#f8fafc" stroke-width=".6" stroke-dasharray="3 3" opacity=".8"`);
   // Grundstücke
   for (let gx = 0; gx < GX; gx++) for (let gy = 0; gy < GY; gy++) {
     const pts = [P(gx - .4, gy - .4), P(gx + .4, gy - .4), P(gx + .4, gy + .4), P(gx - .4, gy + .4)];
     s += `<path d="M${pts.map(p => f(p[0]) + " " + f(p[1])).join("L")}Z" fill="#7cc46c" stroke="#5fa356" stroke-width=".6"/>`;
   }
-  // Palmen am Strand
-  s += palm(...P(-.48, .9), .85) + palm(...P(-.45, 1.9), .8, -1) + palm(...P(2.4, -.5), .85, -1) + palm(...P(4.4, -.48), .8) + palm(...P(5.5, 1.1), .85) + palm(...P(5.45, 2.6), .8, -1) + palm(...P(.5, 3.52), .8) + palm(...P(4.1, 3.52), .85, -1);
+  // Wald und Büsche am hinteren Rand, Blumen und Büsche am Strandweg
+  for (let i = 0; i < GX; i++) { const [x, y] = P(i + .1, -.68); s += tree2(x, y, .8 + rnd(i) * .25, i) }
+  for (let j = 0; j < GY; j++) { const [x, y] = P(-.68, j + .2); s += tree2(x, y, .75 + rnd(j + 7) * .25, j + 1) }
+  for (const [x0, y0, k] of [[1.5, -.62, 1], [3.5, -.6, 2], [-.6, 1.5, 3], [-.62, .5, 4], [5.55, .5, 5], [5.55, 2.5, 6], [3.5, 3.58, 7], [.5, 3.58, 8], [4.5, 3.56, 9]]) { const [x, y] = P(x0, y0); s += (k % 2 ? bush(x, y, .7) : "") + flowers(x + 3, y + 1, k) }
+  // Palmen und Strandleben
+  s += palm(...P(-.6, 2.9), .8) + palm(...P(2.4, -.66), .85, -1) + palm(...P(5.62, 1.1), .85) + palm(...P(5.6, 3.1), .8, -1) + palm(...P(.9, 3.66), .8) + palm(...P(4.1, 3.66), .85, -1) + palm(...P(-.66, -.4), .8);
+  s += umbrella(...P(5.66, 1.9), "#ef4444") + umbrella(...P(5.7, 2.35), "#3b82f6") + umbrella(...P(3.1, 3.7), "#f59e0b");
+  // Felsen im Wasser und kleine Nachbarinsel
+  s += rock(...P(6.75, -.5), 1) + rock(...P(6.6, -.1), .6) + rock(...P(-1.25, 3.3), .8) + rock(...P(4.2, -1.45), .7);
+  { const [x, y] = P(.6, -1.75); s += `<ellipse cx="${f(x)}" cy="${f(y + 3)}" rx="18" ry="7" fill="#9be7f1" opacity=".6"/><ellipse cx="${f(x)}" cy="${f(y + 2)}" rx="12" ry="4.6" fill="#8a6438"/><ellipse cx="${f(x)}" cy="${f(y)}" rx="12" ry="4.6" fill="#f6e2b0"/><ellipse cx="${f(x - 1)}" cy="${f(y - .6)}" rx="7" ry="2.6" fill="#86d273"/>` + palm(x + 1, y - .5, .7) + bush(x - 5, y, .5) }
+  // Steg mit Segelboot (rechts)
+  { const w = .09; const pl = (x0, x1, z) => [P(x0, 2.2 - w), P(x1, 2.2 - w), P(x1, 2.2 + w), P(x0, 2.2 + w)].map(p => f(p[0]) + " " + f(p[1] - z)).join("L");
+    for (let i = 0; i <= 4; i++) { const p = P(5.7 + i * .2, 2.2 + w); s += `<rect x="${f(p[0] - .5)}" y="${f(p[1] - 2)}" width="1" height="4" fill="#5e3f24"/>` }
+    s += `<path d="M${pl(5.6, 6.55, 1.5)}Z" fill="#b07f4e" stroke="#7a5634" stroke-width=".5"/>` + boat(...P(6.45, 2.55), .7) }
   // Kai am Hafen
   const q = [P(1.55, 3.4), P(2.45, 3.4), P(2.45, 3.95), P(1.55, 3.95)];
-  s += `<path d="M${q.map(p => f(p[0]) + " " + f(p[1] + 2)).join("L")}Z" fill="#64748b"/><path d="M${q.map(p => f(p[0]) + " " + f(p[1])).join("L")}Z" fill="#94a3b8" stroke="#475569" stroke-width=".6"/>`;
+  s += `<path d="M${q.map(p => f(p[0]) + " " + f(p[1] + 3)).join("L")}Z" fill="#5b6470"/><path d="M${q.map(p => f(p[0]) + " " + f(p[1])).join("L")}Z" fill="#a3abb5" stroke="#5b6470" stroke-width=".6"/>`;
   for (let i = 0; i < 4; i++) { const b = P(1.65 + i * .25, 3.93); s += `<circle cx="${f(b[0])}" cy="${f(b[1])}" r="1" fill="#1f2937"/>` }
   s += lighthouse(...P(2.6, -1.25));
   return s;

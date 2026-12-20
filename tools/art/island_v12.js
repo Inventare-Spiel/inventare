@@ -1,0 +1,154 @@
+// Insel-Stadt (eigene Zeichnung), viewBox 0 0 420 300.
+// Gebäude und Stadt-Deko stehen auf den Rasterpunkten gx = 0..5, gy = 0..3: P(gx, gy).
+const VW = 420, VH = 300, OX = 170, OY = 88, TW = 40, TH = 20, GX = 6, GY = 4, SC = TW / 48;
+const P = (x, y) => [OX + (x - y) * TW, OY + (x + y) * TH];
+const f = n => +n.toFixed(1);
+const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16); const m = c => Math.max(0, Math.min(255, Math.round(k >= 0 ? c + (255 - c) * k : c * (1 + k)))); return "#" + [n >> 16, (n >> 8) & 255, n & 255].map(c => m(c).toString(16).padStart(2, "0")).join("") };
+function rounded(e, k, dz = 0) { // abgerundete Grundfläche um das Raster, Rand e
+  const x0 = -e, y0 = -e, x1 = GX - 1 + e, y1 = GY - 1 + e;
+  const pts = [P(x0, y0), P(x1, y0), P(x1, y1), P(x0, y1)].map(([x, y]) => [x, y + dz]);
+  let d = "";
+  for (let i = 0; i < 4; i++) { const a = pts[(i + 3) % 4], p = pts[i], n = pts[(i + 1) % 4]; const s = [p[0] + (a[0] - p[0]) * k, p[1] + (a[1] - p[1]) * k], e = [p[0] + (n[0] - p[0]) * k, p[1] + (n[1] - p[1]) * k]; d += (i ? "L" : "M") + f(s[0]) + " " + f(s[1]) + "Q" + f(p[0]) + " " + f(p[1]) + " " + f(e[0]) + " " + f(e[1]) }
+  return d + "Z";
+}
+function palm(x, y, s = 1, flip = 1) {
+  return `<g transform="translate(${x} ${y}) scale(${s * flip} ${s})"><ellipse cx="0" cy="0" rx="6" ry="2.2" fill="#0b1220" opacity=".2"/><path d="M0 0C1-6 3-12 2-18" stroke="#8a5a2b" stroke-width="2" fill="none" stroke-linecap="round"/><g fill="#2f9e4f"><path d="M2-18C-3-21-8-20-11-16C-7-18-3-18 2-18Z"/><path d="M2-18C6-22 11-21 14-17C10-19 6-19 2-18Z"/><path d="M2-18C0-24 4-27 8-27C5-25 3-22 2-18Z"/><path d="M2-18C-2-23-6-25-9-24C-5-23-2-21 2-18Z" fill="#3fbf63"/></g><circle cx="1" cy="-17" r="1.3" fill="#7c4a1e"/></g>`;
+}
+function boat(x, y, s = 1) {
+  return `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-10 0H10L7 4H-7Z" fill="#f8fafc" stroke="#334155" stroke-width=".6"/><path d="M0 0V-16" stroke="#334155" stroke-width=".8"/><path d="M0-15L9-2H0Z" fill="#fff"/><path d="M0-13L-6-2H0Z" fill="#f2c14e"/><path d="M-12 6q4-2 8 0t8 0t8 0" stroke="#e0f4ff" stroke-width=".8" fill="none" opacity=".7"/></g>`;
+}
+function lighthouse(x, y) {
+  return `<g transform="translate(${x} ${y})"><ellipse cx="0" cy="2" rx="16" ry="6" fill="#64748b"/><ellipse cx="0" cy="0" rx="14" ry="5" fill="#94a3b8"/><path d="M-5 0L-3.6-26H3.6L5 0Z" fill="#f8fafc"/><path d="M-4.6-6H4.6L4.4-10H-4.4ZM-4.1-16H4.1L3.9-20H-3.9Z" fill="#dc2626"/><rect x="-4.6" y="-31" width="9.2" height="5" rx="1" fill="#1f2937"/><rect x="-3.4" y="-30" width="6.8" height="3.2" fill="#fde68a"/><path d="M-5.6-31L0-36L5.6-31Z" fill="#dc2626"/><path d="M4-29L24-34V-24Z" fill="#fde68a" opacity=".25"/></g>`;
+}
+// Stadtplan: Spielgebäude (aus estate) und feste Deko-Kacheln
+const DECO = [["houses0", 1, 0], ["school", 3, 0], ["houses1", 5, 0], ["park", 3, 1], ["pond", 5, 1], ["houses2", 0, 2], ["houses3", 3, 2], ["mall", 4, 2], ["parking", 5, 2], ["houses4", 0, 3], ["houses5", 3, 3], ["sports", 4, 3], ["houses1", 5, 3]];
+function islandBase() {
+  let s = `<defs><radialGradient id="isea" cx=".5" cy=".55" r=".75"><stop offset="0" stop-color="#5fd0f2"/><stop offset=".55" stop-color="#2a9ad6"/><stop offset="1" stop-color="#155a9c"/></radialGradient><linearGradient id="igr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#93dc7d"/><stop offset="1" stop-color="#55b061"/></linearGradient><linearGradient id="icl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c8a26a"/><stop offset="1" stop-color="#8a6438"/></linearGradient></defs>`;
+  s += `<rect width="${VW}" height="${VH}" fill="url(#isea)"/>`;
+  for (let k = 0; k < 18; k++) { const x = (k * 61) % 410 + 4, y = 10 + ((k * 37) % 280); s += `<path d="M${x} ${y}q5-3 10 0t10 0" fill="none" stroke="#e0f4ff" stroke-opacity=".45" stroke-width="1.1"/>` }
+  s += `<path d="${rounded(.85, .3, 6)}" fill="#7fe0f5" opacity=".55"/>`;
+  s += `<path d="${rounded(.55, .28, 14)}" fill="url(#icl)"/>`;
+  s += `<path d="${rounded(.55, .28, 7)}" fill="#a77d47"/>`;
+  s += `<path d="${rounded(.55, .28)}" fill="#f3dfa8"/>`;
+  s += `<path d="${rounded(.45, .26)}" fill="url(#igr)"/>`;
+  // Straßen (Asphalt mit Mittellinie und Gehweg)
+  const line = (x0, y0, x1, y1, st) => { const a = P(x0, y0), b = P(x1, y1); return `<path d="M${f(a[0])} ${f(a[1])}L${f(b[0])} ${f(b[1])}" ${st}/>` };
+  const roads = [];
+  for (let k = .5; k < GX - 1; k++) roads.push([k, -.42, k, GY - .58]);
+  for (let k = .5; k < GY - 1; k++) roads.push([-.42, k, GX - .58, k]);
+  for (const r of roads) s += line(...r, `stroke="#d9d4c7" stroke-width="9" stroke-linecap="round"`);
+  for (const r of roads) s += line(...r, `stroke="#5b6472" stroke-width="7" stroke-linecap="round"`);
+  for (const r of roads) s += line(...r, `stroke="#f8fafc" stroke-width=".6" stroke-dasharray="3 3" opacity=".8"`);
+  // Grundstücke
+  for (let gx = 0; gx < GX; gx++) for (let gy = 0; gy < GY; gy++) {
+    const pts = [P(gx - .4, gy - .4), P(gx + .4, gy - .4), P(gx + .4, gy + .4), P(gx - .4, gy + .4)];
+    s += `<path d="M${pts.map(p => f(p[0]) + " " + f(p[1])).join("L")}Z" fill="#7cc46c" stroke="#5fa356" stroke-width=".6"/>`;
+  }
+  // Palmen am Strand
+  s += palm(...P(-.48, .9), .85) + palm(...P(-.45, 1.9), .8, -1) + palm(...P(2.4, -.5), .85, -1) + palm(...P(4.4, -.48), .8) + palm(...P(5.5, 1.1), .85) + palm(...P(5.45, 2.6), .8, -1) + palm(...P(.5, 3.52), .8) + palm(...P(4.1, 3.52), .85, -1);
+  // Kai am Hafen
+  const q = [P(1.55, 3.4), P(2.45, 3.4), P(2.45, 3.95), P(1.55, 3.95)];
+  s += `<path d="M${q.map(p => f(p[0]) + " " + f(p[1] + 2)).join("L")}Z" fill="#64748b"/><path d="M${q.map(p => f(p[0]) + " " + f(p[1])).join("L")}Z" fill="#94a3b8" stroke="#475569" stroke-width=".6"/>`;
+  for (let i = 0; i < 4; i++) { const b = P(1.65 + i * .25, 3.93); s += `<circle cx="${f(b[0])}" cy="${f(b[1])}" r="1" fill="#1f2937"/>` }
+  s += lighthouse(...P(2.6, -1.25));
+  return s;
+}
+// ---------- Leben auf der Insel: Containerschiffe, Autos, Leute ----------
+// Alle Wege in Rasterkoordinaten; Tiefe = x + y (wie die Gebäude), damit nichts über ein Gebäude läuft.
+const SHIP_DOCK = { dur: 48, pts: [[-4.5, 4.35], [2, 4.35], [2, 4.35], [9, 4.35]], times: [0, .3, .55, 1] };
+const SHIP_FAR = { dur: 70, pts: [[-1.9, -5], [-1.9, 7]] };
+const CARS = [
+  { c: "#ef4444", v: .32, route: [[.5, .5], [4.5, .5], [4.5, 2.5], [.5, 2.5]], loop: 1 },
+  { c: "#2563eb", v: .28, route: [[3.5, 2.5], [3.5, .5], [1.5, .5], [1.5, 2.5]], loop: 1, off: .4 },
+  { c: "#f8fafc", v: .3, park: 1, route: [[.5, 2.5], [4.5, 2.5], [4.5, 2.22], [4.76, 2.22, 14], [4.5, 2.22], [4.5, .5], [2.5, .5], [2.5, 2.5]], loop: 1 },
+  { c: "#16a34a", v: .27, park: 1, off: .5, route: [[1.5, .5], [4.5, .5], [4.5, 1.78], [5.24, 1.78, 16], [4.5, 1.78], [4.5, 2.5], [1.5, 2.5]], loop: 1 },
+  { c: "#facc15", v: .26, route: [[2.5, -.4], [2.5, 3.4], [2.5, -.4]], loop: 1, off: .6 },
+];
+const WALKERS = [ // Leute aus dem Parlament, Einkäufer, Spaziergänger
+  { c: "#1e3a8a", v: .16, route: [[4, .44], [4, .58], [1.6, .58], [1.6, 1.42], [3.4, 1.42], [3.4, .58], [4, .58]] },
+  { c: "#9f1239", v: .14, route: [[4, .44], [4, .58], [4.42, .58], [4.42, 2.4], [4.42, .58], [4, .58]], off: .3 },
+  { c: "#166534", v: .15, route: [[4.62, 2.42], [4.62, 2.58], [3.9, 2.58], [3.9, 2.45], [3.9, 2.58], [4.62, 2.58]] },
+  { c: "#f59e0b", v: .12, route: [[-.3, 1.58], [5.3, 1.58], [-.3, 1.58]], off: .2 },
+  { c: "#7c3aed", v: .13, route: [[.58, -.3], [.58, 3.3], [.58, -.3]], off: .5 },
+  { c: "#ea580c", v: .1, route: [[1.7, 3.42], [2.3, 3.42], [2.3, 3.62], [1.7, 3.62]], loop: 1 },
+  { c: "#0ea5e9", v: .11, route: [[3.6, 3.42], [4.4, 3.42], [4.4, 2.6], [3.6, 2.6]], loop: 1, off: .5 },
+];
+// Position auf einer Route mit Wartezeiten; liefert [x, y, dx, dy]
+function routeAt(r, t) {
+  const segs = []; let total = 0;
+  const pts = r.loop ? [...r.route, r.route[0]] : r.route;
+  for (let i = 0; i < pts.length; i++) {
+    if (pts[i][2]) { segs.push({ w: pts[i][2], a: pts[i], b: pts[i] }); total += pts[i][2] }
+    if (i < pts.length - 1) { const d = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]) / r.v; segs.push({ w: d, a: pts[i], b: pts[i + 1] }); total += d }
+  }
+  let rest = ((t + (r.off || 0) * total) % total + total) % total;
+  let last = [1, 0];
+  for (const sg of segs) {
+    const dx = sg.b[0] - sg.a[0], dy = sg.b[1] - sg.a[1];
+    if (dx || dy) last = [dx, dy];
+    if (rest <= sg.w) { const k = sg.w ? rest / sg.w : 0; return [sg.a[0] + dx * k, sg.a[1] + dy * k, ...last, dx || dy ? -1 : k] }
+    rest -= sg.w;
+  }
+  const e = pts[pts.length - 1]; return [e[0], e[1], ...last, -1];
+}
+function routeLen(p) { let l = 0; for (let i = 1; i < p.length; i++)l += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return l - 1e-6 }
+function shipAt(t) {
+  const d = SHIP_DOCK, f = (t / d.dur) % 1; let i = 0; while (i < d.times.length - 2 && f > d.times[i + 1]) i++;
+  const k = (f - d.times[i]) / (d.times[i + 1] - d.times[i]), a = d.pts[i], b = d.pts[i + 1];
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+}
+// Liste der beweglichen Dinge zum Zeitpunkt t (Sekunden)
+function lifeObjects(t) {
+  const o = [];
+  const [sx, sy] = shipAt(t); o.push({ k: "ship", x: sx, y: sy, ax: 1, big: 1 });
+  const ff = (t / SHIP_FAR.dur) % 1, a = SHIP_FAR.pts[0], b = SHIP_FAR.pts[1];
+  o.push({ k: "ship", x: a[0], y: a[1] + (b[1] - a[1]) * ff, ax: 0, big: 0 });
+  for (const c of CARS) { const [x, y, dx, dy, wf] = routeAt(c, t);
+    if (c.park && wf >= 0) { // geparkt: Fahrer steigt aus, geht ins Einkaufszentrum und kommt zurück
+      const path = [[x - .1, y], [4.62, y], [4.62, 2.44], [4.15, 2.44]];
+      const go = wf < .08 ? -1 : wf < .4 ? (wf - .08) / .32 : wf < .6 ? -1 : wf < .92 ? 1 - (wf - .6) / .32 : -1;
+      if (go >= 0) { const [px, py] = routeAt({ route: path, v: 1 }, go * routeLen(path)); o.push({ k: "person", x: px, y: py, c: c.c === "#f8fafc" ? "#be185d" : "#0f766e", step: Math.floor(t * 4) % 2 }) }
+    } const ax = Math.abs(dx) >= Math.abs(dy) ? 1 : 0; const sg = ax ? Math.sign(dx) : Math.sign(dy); const lane = .06 * sg; o.push({ k: "car", x: ax ? x : x - lane, y: ax ? y + lane : y, ax, c: c.c, dir: sg < 0 ? -1 : 1 }) }
+  for (const w of WALKERS) { const [x, y] = routeAt(w, t); o.push({ k: "person", x, y, c: w.c, step: Math.floor(t * 4 + x * 9) % 2 }) }
+  for (let i = 0; i < 2; i++) { const a = t * .35 + i * Math.PI; o.push({ k: "duck", x: 5 + .1 * Math.cos(a) + .02, y: 1 + .07 * Math.sin(a) + .02, d: 6.05 }) }
+  return o;
+}
+// Iso-Quader in Rasterkoordinaten (Breite/Länge in Kacheln, Höhe in Pixel)
+function isoBox(x0, y0, x1, y1, z0, z1, c, top, side) {
+  const q = (x, y, z) => { const p = P(x, y); return f(p[0]) + " " + f(p[1] - z) };
+  return `<path d="M${q(x0, y1, z0)}L${q(x1, y1, z0)}L${q(x1, y1, z1)}L${q(x0, y1, z1)}Z" fill="${c}"/><path d="M${q(x1, y1, z0)}L${q(x1, y0, z0)}L${q(x1, y0, z1)}L${q(x1, y1, z1)}Z" fill="${side}"/><path d="M${q(x0, y0, z1)}L${q(x1, y0, z1)}L${q(x1, y1, z1)}L${q(x0, y1, z1)}Z" fill="${top}"/>`;
+}
+const SHADE = { "#16a34a": "#15803d", "#ef4444": "#b91c1c", "#2563eb": "#1e40af", "#f8fafc": "#cbd5e1", "#facc15": "#ca8a04" };
+function lifeSvg(o) {
+  if (o.k === "car") { // gleiche Größe wie die geparkten Autos der Parkplatz-Grafik
+    const L = .088, W = .048, { x, y } = o, d = o.dir || 1;
+    const R = (u0, u1, v0, v1) => { const q = o.ax ? [x + u0 * d, y + v0, x + u1 * d, y + v1] : [x + v0, y + u0 * d, x + v1, y + u1 * d]; return [Math.min(q[0], q[2]), Math.min(q[1], q[3]), Math.max(q[0], q[2]), Math.max(q[1], q[3])] };
+    const sh = o.ax ? [x - L - .01, y - W + .02, x + L + .03, y + W + .03] : [x - W + .02, y - L - .01, x + W + .03, y + L + .03];
+    const pt = (a, b) => { const p = P(a, b); return f(p[0]) + " " + f(p[1]) };
+    const dk = SHADE[o.c] || o.c, top = { "#ef4444": "#f87171", "#2563eb": "#3b82f6", "#f8fafc": "#ffffff", "#facc15": "#fde047", "#16a34a": "#22c55e" }[o.c] || o.c;
+    let s = `<path d="M${pt(sh[0], sh[1])}L${pt(sh[2], sh[1])}L${pt(sh[2], sh[3])}L${pt(sh[0], sh[3])}Z" fill="#000" opacity=".2"/>`;
+    s += isoBox(...R(-L * .8, L * .8, -W * .92, W * .92), 0, .9, "#1f2937", "#1f2937", "#111827");
+    s += isoBox(...R(-L, L, -W, W), .7, 2.2, o.c, top, dk);
+    s += isoBox(...R(-L * .55, L * .35, -W * .82, W * .82), 2.2, 3.6, "#cfe8ff", top, "#8fb8e0");
+    for (const v of [[-W * .8, -W * .35], [W * .35, W * .8]]) s += isoBox(...R(L * .9, L, ...v), 1.2, 1.9, "#fff3b0", "#fff3b0", "#fde68a");
+    for (const v of [[-W * .8, -W * .4], [W * .4, W * .8]]) s += isoBox(...R(-L, -L * .9, ...v), 1.2, 1.8, "#dc2626", "#ef4444", "#b91c1c");
+    return s;
+  }
+  if (o.k === "ship") { // Containerschiff mit bunten Containern, Brücke hinten
+    const L = o.big ? .62 : .5, W = o.big ? .13 : .11, { x, y } = o; const ax = o.ax;
+    const R = (u0, u1, v0, v1) => ax ? [x + u0, y + v0, x + u1, y + v1] : [x + v0, y + u0, x + v1, y + u1];
+    let s = `<path d="M${(() => { const a = P(...(ax ? [x - L - .05, y + W + .06] : [x + W + .06, y - L - .05])), b = P(...(ax ? [x + L + .1, y + W + .06] : [x + W + .06, y + L + .1])); return f(a[0]) + " " + f(a[1] + 1) + "Q" + f((a[0] + b[0]) / 2) + " " + f((a[1] + b[1]) / 2 + 4) + " " + f(b[0]) + " " + f(b[1] + 1) })()}" stroke="#e0f4ff" stroke-width="1" fill="none" opacity=".7"/>`;
+    s += isoBox(...R(-L, L, -W, W), -1, 3, "#1f2937", "#334155", "#111827");
+    s += isoBox(...R(L, L + .08, -W * .6, W * .6), -1, 3, "#1f2937", "#334155", "#111827");
+    const cols = ["#ef4444", "#2563eb", "#f59e0b", "#16a34a", "#f8fafc", "#0ea5e9", "#a855f7"];
+    const n = o.big ? 5 : 4, seg = (2 * L - .2) / n;
+    for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) { const u0 = -L + .2 + i * seg; s += isoBox(...R(u0, u0 + seg - .015, -W + .02 + j * W, -.005 + j * W), 3 + (i % 2) * 0, 5.5 + ((i + j) % 2) * 2.5, cols[(i * 2 + j + (o.big ? 0 : 3)) % 7], shade(cols[(i * 2 + j + (o.big ? 0 : 3)) % 7], .2), shade(cols[(i * 2 + j + (o.big ? 0 : 3)) % 7], -.25)) }
+    s += isoBox(...R(-L + .02, -L + .17, -W * .8, W * .8), 3, 10, "#f8fafc", "#e2e8f0", "#cbd5e1");
+    const fpt = P(...(ax ? [x - L + .1, y] : [x, y - L + .1])); s += `<rect x="${f(fpt[0] - .8)}" y="${f(fpt[1] - 14)}" width="1.6" height="4" fill="#ef4444"/>`;
+    return s;
+  }
+  if (o.k === "person") { const p = P(o.x, o.y); const l = o.step ? .7 : -.7; return `<g transform="translate(${f(p[0])} ${f(p[1])})"><path d="M-.5 0L${-.5 + l * .5}-2M.5 0L${.5 - l * .5}-2" stroke="#334155" stroke-width=".7"/><path d="M-1.1-4.6H1.1L1-1.8H-1Z" fill="${o.c}"/><circle cy="-5.7" r="1.1" fill="#f1c7a5"/></g>` }
+  if (o.k === "duck") { const p = P(o.x, o.y); return `<g transform="translate(${f(p[0])} ${f(p[1])})"><ellipse rx="1.6" ry=".9" fill="#f8fafc"/><circle cx="1" cy="-1" r=".7" fill="#16a34a"/><path d="M1.6-1l.8.2-.8.2z" fill="#f59e0b"/></g>` }
+  return "";
+}
+if (typeof module !== "undefined") module.exports = { islandBase, lifeObjects, lifeSvg, P, DECO, VW, VH, SC, GX, GY };

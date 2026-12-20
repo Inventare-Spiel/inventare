@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../logic/estate.dart';
+import 'building_anims.dart';
 import 'island_sky.dart';
 
 /// Isometrische Insel-Stadt. Grundfläche, Gebäude und Stadt-Deko sind SVG-Grafiken
@@ -295,6 +296,8 @@ class IslandPainter extends CustomPainter {
           canvas.translate(o.dx - 50 * IslandView.sc, o.dy - 90 * IslandView.sc);
           canvas.scale(IslandView.sc);
           _drawSvg(canvas, s.$3, pic, k * IslandView.sc * dpr);
+          final anims = BuildingAnims.forPath(s.$3);
+          if (anims != null) BuildingAnims.draw(canvas, anims, t);
           canvas.restore();
         },
       ));
