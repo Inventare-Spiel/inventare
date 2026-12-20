@@ -104,6 +104,9 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   "Merke"-Kasten und Multiple-Choice-Quiz am Ende. Abschließen (XP, Bausteine) geht erst, wenn alle Fragen richtig sind;
   bei Fehlern wird das Quiz mit neu gemischten Antworten wiederholt. Wer alle Lektionen schafft, bekommt den epischen Rahmen
   "Gelehrter" (Bücherregal, offenes Buch mit Doktorhut, Schreibfeder; tools/art/frames.js).
+- **Hilfe (Profil, Fragezeichen oben rechts):** alle Bereiche mit "wo finde ich das" und Suche (lib/screens/help.dart).
+  Suchen springt direkt hin: Tab wechseln, dann Seite oder Popup öffnen (goToHelpTarget). Gesperrte Rahmen und Profilbilder
+  zeigen per Tipp, wie man sie bekommt, mit "Hinführen" zur passenden Stelle.
 - **Testlabor (v1.9):** Design B: Depot-Karte in Blau/Türkis, jede Position als Kachel mit eigener ruhiger Farbe (labColors in builder.dart), hell und dunkel.
 - **Liga (v1.8):** Liga-Popup öffnet bei der angetippten Liga (showLeaguesSheet). Fremde Profile zeigen die letzten 5 Matches statt der Siegquote.
 
