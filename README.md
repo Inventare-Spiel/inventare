@@ -102,7 +102,8 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
 - **Lernen:** 7 Lektionen (lib/data/learn_content.dart) mit Abschnitten, Studien-Karte ("Was die Forschung sagt": SPIVA, Sharpe,
   Fama/French, Bessembinder, Vanguard 2026 zur Schiefe der Aktienrenditen, Barber/Odean, Morningstar, Dimson/Marsh/Staunton u. a.),
   "Merke"-Kasten und Multiple-Choice-Quiz am Ende. Abschließen (XP, Bausteine) geht erst, wenn alle Fragen richtig sind;
-  bei Fehlern wird das Quiz mit neu gemischten Antworten wiederholt.
+  bei Fehlern wird das Quiz mit neu gemischten Antworten wiederholt. Wer alle Lektionen schafft, bekommt den epischen Rahmen
+  "Gelehrter" (Bücherregal, offenes Buch mit Doktorhut, Schreibfeder; tools/art/frames.js).
 - **Testlabor (v1.9):** Design B: Depot-Karte in Blau/Türkis, jede Position als Kachel mit eigener ruhiger Farbe (labColors in builder.dart), hell und dunkel.
 - **Liga (v1.8):** Liga-Popup öffnet bei der angetippten Liga (showLeaguesSheet). Fremde Profile zeigen die letzten 5 Matches statt der Siegquote.
 

@@ -13,6 +13,7 @@ import '../audio/music.dart';
 import '../data/catalog.dart';
 import '../data/cloud.dart';
 import '../data/league.dart';
+import '../data/learn_content.dart';
 import '../logic/fees.dart';
 import '../logic/league.dart';
 import '../logic/cohort.dart';
@@ -394,6 +395,7 @@ class AppState extends ChangeNotifier {
         seasonWins: seasonRecord.values.fold(0, (m, r) => r[0] > m ? r[0] : m),
         seasonTitles: seasonTitles,
         titleTiers: seasonTitleTiers,
+        allLessons: lessons.every((l) => readLessons.contains(l.id)),
       );
 
   AchStats get achStats {

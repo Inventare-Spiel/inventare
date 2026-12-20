@@ -6,7 +6,9 @@ import '../data/learn_content.dart';
 import '../logic/progression.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import '../logic/cosmetics.dart';
 import '../widgets/common.dart';
+import '../widgets/profile_avatar.dart';
 
 class LearnScreen extends StatelessWidget {
   const LearnScreen({super.key});
@@ -62,6 +64,8 @@ class LearnScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(app.tr('Lektionen', 'Lessons'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 10),
+                _ScholarReward(done: lessons.where((l) => app.readLessons.contains(l.id)).length),
                 for (final l in lessons)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
@@ -250,7 +254,11 @@ class _LessonScreenState extends State<LessonScreen> {
             onPressed: done || !_passed
                 ? null
                 : () async {
+                    final before = app.isFrameUnlocked(scholarFrame);
                     await app.markLesson(l.id);
+                    if (!before && app.isFrameUnlocked(scholarFrame) && context.mounted) {
+                      await showScholarUnlocked(context);
+                    }
                     if (context.mounted) Navigator.pop(context);
                   },
             child: Text(
@@ -354,6 +362,88 @@ class _LessonScreenState extends State<LessonScreen> {
       ),
     );
   }
+}
+
+FrameDef get scholarFrame => frames.firstWhere((f) => f.id == 'scholar');
+
+/// Belohnung für alle Lektionen: Rahmen "Gelehrter" mit Fortschritt.
+class _ScholarReward extends StatelessWidget {
+  final int done;
+  const _ScholarReward({required this.done});
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    final p = context.pal;
+    final unlocked = app.isFrameUnlocked(scholarFrame);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
+      decoration: BoxDecoration(
+        color: p.card2,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: p.line),
+      ),
+      child: Row(
+        children: [
+          ProfileAvatar(portrait: app.portrait, frame: scholarFrame, size: 64, lang: app.lang, locked: !unlocked),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  unlocked
+                      ? app.tr('Rahmen „Gelehrter“ freigeschaltet', 'Scholar frame unlocked')
+                      : app.tr('Belohnung: Rahmen „Gelehrter“', 'Reward: Scholar frame'),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 2),
+                Label(
+                  unlocked
+                      ? app.tr('Du findest ihn im Profil bei den Rahmen.', 'You can find it in your profile under frames.')
+                      : app.tr(
+                          'Schließe alle ${lessons.length} Lektionen ab. Noch ${lessons.length - done} offen.',
+                          'Complete all ${lessons.length} lessons. ${lessons.length - done} to go.',
+                        ),
+                ),
+                const SizedBox(height: 6),
+                Progress(done / lessons.length, height: 6),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+Future<void> showScholarUnlocked(BuildContext context) {
+  final app = context.app;
+  return showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(app.tr('Neuer Rahmen freigeschaltet!', 'New frame unlocked!'), textAlign: TextAlign.center),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ProfileAvatar(portrait: app.portrait, frame: scholarFrame, size: 170, lang: app.lang),
+          const SizedBox(height: 12),
+          Text(app.tr('Gelehrter', 'Scholar'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          Label(app.tr('Für alle Lektionen mit bestandenem Quiz.', 'For completing every lesson and quiz.'), align: TextAlign.center),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(app.tr('Später', 'Later'))),
+        FilledButton(
+          onPressed: () async {
+            await app.setFrame('scholar');
+            if (ctx.mounted) Navigator.pop(ctx);
+          },
+          child: Text(app.tr('Anlegen', 'Equip')),
+        ),
+      ],
+    ),
+  );
 }
 
 class RiskCheckScreen extends StatefulWidget {

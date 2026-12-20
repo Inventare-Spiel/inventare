@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inventare/data/learn_content.dart';
+import 'package:inventare/logic/cosmetics.dart';
 import 'package:inventare/screens/learn.dart';
 import 'package:inventare/state/app_state.dart';
 import 'package:inventare/theme.dart';
@@ -83,5 +84,19 @@ void main() {
     expect(btn.onPressed, isNotNull);
     await tester.runAsync(() async => btn.onPressed!());
     expect(app.readLessons, contains(l.id));
+  });
+
+  testWidgets('Rahmen Gelehrter erst nach allen Lektionen', (tester) async {
+    SharedPreferences.setMockInitialValues({'disclaimer': true, 'lang': 'de'});
+    final app = AppState();
+    await tester.runAsync(() => app.init());
+    final f = frames.firstWhere((f) => f.id == 'scholar');
+    expect(f.rarity, Rarity.epic);
+    for (final l in lessons.skip(1)) {
+      await tester.runAsync(() => app.markLesson(l.id));
+    }
+    expect(app.isFrameUnlocked(f), isFalse);
+    await tester.runAsync(() => app.markLesson(lessons.first.id));
+    expect(app.isFrameUnlocked(f), isTrue);
   });
 }
