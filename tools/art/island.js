@@ -41,7 +41,8 @@ function rock(x, y, s = 1) { return `<path d="M${f(x - 4 * s)} ${f(y)}Q${f(x - 3
 function umbrella(x, y, c) { return `<path d="M${f(x)} ${f(y)}v-8" stroke="#6b4a2c" stroke-width=".7"/><path d="M${f(x - 5)} ${f(y - 7)}Q${f(x)} ${f(y - 12)} ${f(x + 5)} ${f(y - 7)}Z" fill="${c}"/><path d="M${f(x - 1.7)} ${f(y - 7.2)}Q${f(x)} ${f(y - 11.6)} ${f(x + 1.7)} ${f(y - 7.2)}Z" fill="#fff"/><rect x="${f(x + 1.5)}" y="${f(y - 1)}" width="5" height="2" rx=".6" fill="${c}" opacity=".85" transform="rotate(20 ${f(x + 1.5)} ${f(y)})"/>` }
 function islandBase(o = {}) {
   let s = `<defs><radialGradient id="isea" cx=".5" cy=".5" r=".72"><stop offset="0" stop-color="#7fdcef"/><stop offset=".5" stop-color="#3db2e0"/><stop offset="1" stop-color="#1f7fc4"/></radialGradient><linearGradient id="igr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9be27f"/><stop offset=".6" stop-color="#77c95f"/><stop offset="1" stop-color="#5cb352"/></linearGradient><linearGradient id="icl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b98a55"/><stop offset=".5" stop-color="#9a6b3e"/><stop offset="1" stop-color="#6e4a2a"/></linearGradient><linearGradient id="isand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbeac0"/><stop offset="1" stop-color="#f2d596"/></linearGradient></defs>`;
-  if (!o.clear) s += `<rect width="${VW}" height="${VH}" fill="url(#isea)"/>`;
+  // Ohne Meer-Fläche: die App malt das Meer selbst, auch über den Bildrand hinaus
+  if (!o.clear && !o.noSeaRect) s += `<rect width="${VW}" height="${VH}" fill="url(#isea)"/>`;
   // Glitzern auf dem Wasser
   if (!o.clear) for (let k = 0; k < 26; k++) { const x = rnd(k) * VW, y = rnd(k + 50) * VH; s += `<path d="M${f(x)} ${f(y - 1.4)}l.9 1.4l-.9 1.4l-.9-1.4z" fill="#fff" opacity="${f(.25 + rnd(k + 9) * .35)}"/>` }
   // Flachwasser und Riff
