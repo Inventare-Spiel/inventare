@@ -18,11 +18,15 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   Echte Spieler kommen immer zuerst (gleiche Liga, möglichst ähnliche LP), nur der Rest wird mit Bots aufgefüllt.
   Bots sind überall mit „BOT“ gekennzeichnet und halten feste Strategie-Depots (z. B. Welt-ETF-Fan, Tech-Jäger),
   die sich mit echten Kursen bewegen. Logik: `lib/logic/matchmaking.dart`. Der Server muss dieselben Regeln umsetzen.
-- **Insel:** Isometrische Insel mit eigenen Wahrzeichen je Gebäude (Glas-Büroturm mit Fonds-Logo, Handelssaal mit
-  Kurs-Laufband, goldener Bulle, Tresortür, Kuppel mit Doktorhut, Wolkenkratzer mit Radar, Containerhafen,
-  Tempel mit Euro-Giebel, Börse mit Glocke). Grafiken als SVG in assets/island und assets/buildings,
-  erzeugt aus tools/art (Node). Unter der Insel stehen alle Gebäude mit Symbol, Stufe, Kosten für den nächsten Ausbau und dem,
-  was die nächste Stufe bringt.
+- **Insel:** Isometrische Insel mit Strand, Kliff, Riff und Nachbarinsel, randlos und ganz sichtbar (zoomen zum Erkunden).
+  Wahrzeichen im ruhigen, realistischen Look: Backstein-Akademie mit Uhrturm, gläserner Handelssaal mit Laufband
+  und Video-Ecke, Bronze-Bulle, Konzernzentrale, Art-déco-Fondshaus, Spiegelglas-Bankturm, Containerterminal,
+  Börsen-Tempel mit Glocke, Parlament mit Glaskuppel, Granit-Tresorbank und Zentralbank mit Kupferdach.
+  Grafiken als SVG in assets/island und assets/buildings, erzeugt aus tools/art (Node, `node mkassets.js`).
+  Bewegte Teile (Fahnen, Uhren, Laufbänder, Kurs-Bildschirme, Kran, Rauch, Brunnen, Fensterlichter, Warnlichter)
+  zeichnet lib/widgets/building_anims.dart live; ihre Lage kommt aus lib/widgets/building_anim_data.dart (erzeugt).
+  Oben stehen Level, Bausteine, Inselwert und Plätze in einer Übersicht, unter der Insel alle Gebäude mit Symbol,
+  Stufe, Kosten für den nächsten Ausbau und dem, was die nächste Stufe bringt.
 - **Liga:** Monatssaison in Gruppen zu 30, Bronze bis Legendär. Die Besten steigen auf, die Letzten ab.
   Aufsteigen kann nur, wer mindestens 3 Matches beendet hat. Jede Liga schaltet neue Anlageklassen frei,
   bringt eine Belohnung beim Erreichen, einen XP-Bonus pro Match (Silber +5 % bis Legendär +30 %)

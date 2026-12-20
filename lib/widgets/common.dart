@@ -183,6 +183,7 @@ class Progress extends StatelessWidget {
             Container(color: p.line2),
             FractionallySizedBox(
               widthFactor: value.clamp(0, 1).toDouble(),
+              heightFactor: 1,
               child: DecoratedBox(
                 decoration: BoxDecoration(gradient: LinearGradient(colors: [p.up, p.acc])),
               ),
