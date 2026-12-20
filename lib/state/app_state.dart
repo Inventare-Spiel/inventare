@@ -16,6 +16,7 @@ import '../data/league.dart';
 import '../logic/fees.dart';
 import '../logic/league.dart';
 import '../logic/cohort.dart';
+import '../logic/intraday.dart';
 import '../logic/match.dart';
 import '../logic/matchmaking.dart';
 import '../data/prices.dart';
@@ -646,39 +647,39 @@ class AppState extends ChangeNotifier {
     ];
   }
 
-  /// Renditen (ich, Gegner, Welt-ETF) eines Matches zum aktuellen Stand.
-  /// Demo: Rendite eines historischen Monats, auf einen Tag skaliert, anteilig zur Laufzeit.
-  Future<double Function(String)> _monthReturn(Match m) async {
-    final syms = {...m.mine.map((h) => h.symbol), ...m.theirs.map((h) => h.symbol), benchmarkSymbol};
-    final px = await prices.monthly(syms, 24);
-    final len = px.values.map((l) => l.length).reduce(min);
-    final k = 1 + (m.id.hashCode.abs() % (len - 1));
-    return (String s) {
-      final l = px[s]!;
-      final o = l.length - len;
-      return (l[o + k].close / l[o + k - 1].close - 1) * dayReturnScale;
-    };
+  /// Anzahl 5-Minuten-Schritte seit Match-Start (höchstens bis Match-Ende).
+  static int _steps(Match m, [DateTime? now]) {
+    final t = now ?? DateTime.now();
+    final until = t.isBefore(m.end) ? t : m.end;
+    return max(0, Intraday.stepIndex(until) - Intraday.stepIndex(m.start));
   }
 
-  static double _port(List<Holding> h, double Function(String) ret) {
-    final tw = h.fold<double>(0, (a, x) => a + x.weight);
-    return tw == 0 ? 0 : h.fold<double>(0, (a, x) => a + x.weight / tw * ret(x.symbol));
+  AssetClass _cls(String s) => assetBySymbol(s).assetClass;
+
+  /// Verlauf über den Tag (ich, Gegner, Welt-ETF) je 5 Minuten seit Match-Start,
+  /// aus den simulierten Tageskursen (logic/intraday.dart). Gebühren sind abgezogen.
+  (List<double>, List<double>, List<double>) matchPaths(Match m, [DateTime? now]) {
+    final n = _steps(m, now);
+    final fee = m.feesPaid / m.capital;
+    final me = Intraday.portfolio(m.mine, _cls, m.start, n);
+    for (var k = 1; k < me.length; k++) {
+      me[k] -= fee;
+    }
+    return (me, Intraday.portfolio(m.theirs, _cls, m.start, n), Intraday.path(benchmarkSymbol, _cls(benchmarkSymbol), m.start, n));
   }
 
   Future<(double, double, double)> matchReturns(Match m) async {
     if (m.settled) return (m.finalMine!, m.finalTheirs!, m.finalBench!);
-    final ret = await _monthReturn(m);
-    final f = m.progress();
-    return (f * _port(m.mine, ret) - m.feesPaid / m.capital, f * _port(m.theirs, ret), f * ret(benchmarkSymbol));
+    final (a, b, c) = matchPaths(m);
+    return (a.last - (a.length == 1 ? m.feesPaid / m.capital : 0), b.last, c.last);
   }
 
   /// Beitrag jeder eigenen Position zur Match-Rendite, absteigend sortiert.
   Future<List<(String, double)>> matchContributions(Match m) async {
-    final ret = await _monthReturn(m);
-    final f = m.settled ? 1.0 : m.progress();
+    final n = _steps(m);
     final tw = m.mine.fold<double>(0, (a, x) => a + x.weight);
     if (tw == 0) return [];
-    return [for (final h in m.mine) (h.symbol, f * h.weight / tw * ret(h.symbol))]..sort((a, b) => b.$2.compareTo(a.$2));
+    return [for (final h in m.mine) (h.symbol, h.weight / tw * Intraday.path(h.symbol, _cls(h.symbol), m.start, n).last)]..sort((a, b) => b.$2.compareTo(a.$2));
   }
 
   /// Noch nicht gezeigte Feiern, die älteste zuerst (siehe widgets/celebration.dart).

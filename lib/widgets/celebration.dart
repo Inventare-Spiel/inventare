@@ -18,7 +18,11 @@ class CelebrationLayer extends StatelessWidget {
     if (app.celebrations.isEmpty) return const SizedBox.shrink();
     final c = app.celebrations.first;
     return Positioned.fill(
-      child: _CelebrationView(key: ObjectKey(c), c: c, onDone: app.dismissCelebration),
+      // Liegt über dem Navigator (auch über geöffneten Seiten): eigenes Material für Schrift ohne Unterstreichung
+      child: Material(
+        type: MaterialType.transparency,
+        child: _CelebrationView(key: ObjectKey(c), c: c, onDone: app.dismissCelebration),
+      ),
     );
   }
 }

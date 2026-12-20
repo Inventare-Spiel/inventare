@@ -4,6 +4,7 @@ import 'package:inventare/logic/cosmetics.dart';
 import 'package:inventare/logic/estate.dart';
 import 'package:inventare/logic/level_rewards.dart';
 import 'package:inventare/logic/match.dart';
+import 'package:inventare/logic/intraday.dart';
 import 'package:inventare/logic/match_series.dart';
 import 'package:inventare/logic/progression.dart';
 import 'package:inventare/models.dart';
@@ -30,20 +31,24 @@ void main() {
   );
 
   test('Match-Diagramm: ganzes Match endet bei jetzt, 1 Std./6 Std. zeigen Veränderung im Fenster', () {
-    final start = DateTime(2026, 12, 1);
+    final start = DateTime(2026, 12, 1, 9);
     final m = Match(id: 'x1', opponent: 'Jonas', start: start, mine: const [Holding('IWDA', 1)], theirs: const [Holding('BTC', 1)]);
-    final now = start.add(const Duration(hours: 8));
-    const r = (0.031, -0.012, 0.008);
-    final mo = matchSeries(m, r, ChartRange.match, now: now);
+    const steps = 8 * Intraday.stepsPerHour;
+    final paths = (
+      Intraday.path('IWDA', AssetClass.etf, start, steps),
+      Intraday.path('BTC', AssetClass.crypto, start, steps),
+      Intraday.path('IWDA', AssetClass.etf, start, steps),
+    );
+    final mo = matchSeries(m, paths, ChartRange.match);
     expect(mo.nowX, closeTo(8 / matchHours, 0.01));
     expect(mo.me.last.$1, closeTo(mo.nowX, 1e-9));
-    expect(mo.me.last.$2, closeTo(0.031, 1e-9), reason: 'Kurve endet auf der echten Rendite');
-    expect(mo.opp.last.$2, closeTo(-0.012, 1e-9));
-    final d = matchSeries(m, r, ChartRange.hour, now: now);
+    expect(mo.me.last.$2, closeTo(paths.$1.last, 1e-9), reason: 'Kurve endet auf der Rendite');
+    expect(mo.opp.last.$2, closeTo(paths.$2.last, 1e-9));
+    final d = matchSeries(m, paths, ChartRange.hour);
     expect(d.nowX, 1);
     expect(d.me.first.$2, 0);
     expect(d.me.last.$1, 1);
-    final w = matchSeries(m, r, ChartRange.six, now: now);
+    final w = matchSeries(m, paths, ChartRange.six);
     expect(w.dMe, closeTo(w.me.last.$2, 1e-9));
   });
 

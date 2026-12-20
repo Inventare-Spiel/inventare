@@ -129,7 +129,7 @@ class _LeagueScreenState extends State<LeagueScreen> {
                       ),
                       Label(
                         app.tr(
-                          'Alle in deiner Gruppe sind am selben Tag bei 0 LP gestartet. Abrechnung Sonntag um Mitternacht, noch ${_left(st.season.end)}.',
+                          'Alle in deiner Gruppe sind am selben Tag bei 0 LP gestartet. Abrechnung Sonntag um Mitternacht (noch ${_left(st.season.end)}).',
                           'Everyone in your group started at 0 LP on the same day. Ends Sunday at midnight, ${_left(st.season.end, en: true)} left.',
                         ),
                       ),

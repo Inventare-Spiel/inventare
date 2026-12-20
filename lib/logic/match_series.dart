@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'intraday.dart';
 import 'match.dart';
 
 /// Zeitfenster für das Renditediagramm im Match (ein Match dauert einen Tag).
@@ -15,33 +16,15 @@ class MatchSeries {
   const MatchSeries(this.me, this.opp, this.bench, this.nowX, this.dMe, this.dOpp, this.dBench, this.ticks);
 }
 
-const _perHour = 12; // 5-Minuten-Werte
+const _perHour = Intraday.stepsPerHour; // 5-Minuten-Werte
 
-/// Baut aus den aktuellen Renditen (mine, theirs, bench) einen glaubwürdigen, festen
-/// Verlauf seit Match-Start (Brownsche Brücke, Seed = Match-ID).
-/// Solange der Server keine Intraday-Kurse liefert, ist das eine Darstellung, keine Kurshistorie.
-List<List<double>> _paths(Match m, (double, double, double) r, int steps) {
-  final n = max(1, steps);
-  List<double> bridge(double end, int seed, double volPerHour) {
-    final rnd = Random(m.id.hashCode ^ seed);
-    final w = <double>[0];
-    for (var i = 1; i <= n; i++) {
-      final u1 = max(rnd.nextDouble(), 1e-9), u2 = rnd.nextDouble();
-      w.add(w.last + sqrt(-2 * log(u1)) * cos(2 * pi * u2) * volPerHour / sqrt(_perHour.toDouble()));
-    }
-    return [for (var i = 0; i <= n; i++) w[i] - w[n] * i / n + end * i / n];
-  }
-
-  return [bridge(r.$1, 11, 0.0018), bridge(r.$2, 23, 0.0018), bridge(r.$3, 37, 0.0012)];
-}
-
-MatchSeries matchSeries(Match m, (double, double, double) r, ChartRange range, {DateTime? now, String lang = 'de'}) {
-  final t = now ?? DateTime.now();
+/// Diagramm aus den Tagesverläufen [paths] (ich, Gegner, Welt-ETF), je 5 Minuten seit Match-Start
+/// bis jetzt (siehe AppState.matchPaths).
+MatchSeries matchSeries(Match m, (List<double>, List<double>, List<double>) paths, ChartRange range, {String lang = 'de'}) {
   const total = matchHours * _perHour;
-  final elapsed = m.settled ? total : (t.difference(m.start).inMinutes * _perHour / 60).floor().clamp(1, total);
   final de = lang != 'en';
-  final paths = _paths(m, r, elapsed);
-  final nowIdx = elapsed;
+  final nowIdx = min(total, paths.$1.length - 1);
+  final ps = [paths.$1, paths.$2, paths.$3];
 
   // Fenster in Schritten
   final (win, ticks) = switch (range) {
@@ -64,7 +47,7 @@ MatchSeries matchSeries(Match m, (double, double, double) r, ChartRange range, {
     return out;
   }
 
-  final a = cut(paths[0]), b = cut(paths[1]), c = cut(paths[2]);
+  final a = cut(ps[0]), b = cut(ps[1]), c = cut(ps[2]);
   double delta(List<double> p) => full ? p[nowIdx] : p[nowIdx] - p[from];
-  return MatchSeries(a, b, c, nowX, delta(paths[0]), delta(paths[1]), delta(paths[2]), ticks);
+  return MatchSeries(a, b, c, nowX, delta(ps[0]), delta(ps[1]), delta(ps[2]), ticks);
 }

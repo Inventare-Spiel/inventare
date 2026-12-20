@@ -8,9 +8,6 @@ import 'estate.dart';
 const maxActiveMatches = 5; // Matches pro Kalendertag
 const matchHours = 24;
 
-/// Demo-Kurse liefern Monatsrenditen. Für einen Tag werden sie auf Tagesgröße skaliert
-/// (Schwankung wächst mit der Wurzel der Zeit, rund 21 Handelstage pro Monat).
-const dayReturnScale = 0.22;
 const matchCapital = 10000.0;
 const freeOrdersPerMatch = 3;
 

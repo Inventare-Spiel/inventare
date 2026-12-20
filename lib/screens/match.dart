@@ -111,7 +111,7 @@ class MatchScreen extends StatelessWidget {
                 ),
               ),
               MatchChart(
-                series: (range) => matchSeries(m, r, range, lang: app.lang),
+                series: (range) => matchSeries(m, app.matchPaths(m), range, lang: app.lang),
                 oppColor: Pal.tickers[2],
                 oppName: m.opponent,
               ),
