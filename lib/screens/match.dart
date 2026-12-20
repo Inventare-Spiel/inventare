@@ -471,8 +471,8 @@ class _Portfolio extends StatelessWidget {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Text(eur(h.weight * m.capital), style: const TextStyle(fontWeight: FontWeight.w800)),
-                        Text('${dec(h.weight * 100, 1)} %', style: TextStyle(fontSize: 11, color: p.sub)),
+                        Text(eur(app.matchHeld(m, h.symbol).toDouble()), style: const TextStyle(fontWeight: FontWeight.w800)),
+                        Text('${dec(app.matchHeld(m, h.symbol) / app.matchValue(m) * 100, 1)} %', style: TextStyle(fontSize: 11, color: p.sub)),
                       ],
                     ),
                     const SizedBox(width: 4),

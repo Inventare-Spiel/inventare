@@ -674,30 +674,62 @@ class AppState extends ChangeNotifier {
 
   AssetClass _cls(String s) => assetBySymbol(s).assetClass;
 
+  /// Kurs eines Werts relativ zum Match-Start (1,0 = Startkurs) je 5-Minuten-Schritt.
+  List<double> _rel(Match m, String sym, int n) => [for (final r in Intraday.path(sym, _cls(sym), m.start, n)) 1 + r];
+
+  /// Depot-Abschnitt, der im Schritt [k] galt: (Bestände, Bargeld).
+  (List<Holding>, double) _legAt(Match m, int k) {
+    final t = m.start.add(Duration(minutes: k * Intraday.stepMinutes));
+    for (final l in m.legs) {
+      if (t.isBefore(l.until)) return (l.holdings, l.cash);
+    }
+    return (m.mine, m.cash);
+  }
+
+  /// Eigene Wertentwicklung je 5 Minuten seit Start. Jeder Wert zählt erst ab seinem Kauf,
+  /// Verluste und Gewinne bis zu einem Verkauf bleiben im Bargeld. Gebühren sind abgezogen.
+  List<double> _myPath(Match m, int n) {
+    final syms = {for (final l in m.legs) ...l.holdings.map((h) => h.symbol), ...m.mine.map((h) => h.symbol)};
+    final px = {for (final s in syms) s: _rel(m, s, n)};
+    final fee = m.feesPaid / m.capital;
+    return [
+      for (var k = 0; k <= n; k++)
+        (() {
+          final (h, cash) = _legAt(m, k);
+          return cash + h.fold<double>(0, (a, x) => a + x.weight * px[x.symbol]![k]) - 1 - (k > 0 ? fee : 0);
+        })(),
+    ];
+  }
+
   /// Verlauf über den Tag (ich, Gegner, Welt-ETF) je 5 Minuten seit Match-Start,
-  /// aus den simulierten Tageskursen (logic/intraday.dart). Gebühren sind abgezogen.
+  /// aus den simulierten Tageskursen (logic/intraday.dart).
   (List<double>, List<double>, List<double>) matchPaths(Match m, [DateTime? now]) {
     final n = _steps(m, now);
-    final fee = m.feesPaid / m.capital;
-    final me = Intraday.portfolio(m.mine, _cls, m.start, n);
-    for (var k = 1; k < me.length; k++) {
-      me[k] -= fee;
-    }
-    return (me, Intraday.portfolio(m.theirs, _cls, m.start, n), Intraday.path(benchmarkSymbol, _cls(benchmarkSymbol), m.start, n));
+    return (_myPath(m, n), Intraday.portfolio(m.theirs, _cls, m.start, n), Intraday.path(benchmarkSymbol, _cls(benchmarkSymbol), m.start, n));
   }
 
   Future<(double, double, double)> matchReturns(Match m) async {
     if (m.settled) return (m.finalMine!, m.finalTheirs!, m.finalBench!);
     final (a, b, c) = matchPaths(m);
-    return (a.last - (a.length == 1 ? m.feesPaid / m.capital : 0), b.last, c.last);
+    return (a.length == 1 ? -m.feesPaid / m.capital : a.last, b.last, c.last);
   }
 
-  /// Beitrag jeder eigenen Position zur Match-Rendite, absteigend sortiert.
+  /// Beitrag jeder eigenen Position zur Match-Rendite (nur die Zeit, in der sie gehalten wurde), absteigend sortiert.
   Future<List<(String, double)>> matchContributions(Match m) async {
     final n = _steps(m);
-    final tw = m.mine.fold<double>(0, (a, x) => a + x.weight);
-    if (tw == 0) return [];
-    return [for (final h in m.mine) (h.symbol, h.weight / tw * Intraday.path(h.symbol, _cls(h.symbol), m.start, n).last)]..sort((a, b) => b.$2.compareTo(a.$2));
+    final out = <String, double>{};
+    var from = 0;
+    final segs = [for (final l in m.legs) (l.holdings, (min(n * 1.0, l.until.difference(m.start).inMinutes / Intraday.stepMinutes)).floor()), (m.mine, n)];
+    final px = <String, List<double>>{};
+    for (final (h, to) in segs) {
+      final b = to.clamp(from, n);
+      for (final x in h) {
+        final p = px.putIfAbsent(x.symbol, () => _rel(m, x.symbol, n));
+        out[x.symbol] = (out[x.symbol] ?? 0) + x.weight * (p[b] - p[from]);
+      }
+      from = b;
+    }
+    return [for (final e in out.entries) (e.key, e.value)]..sort((a, b) => b.$2.compareTo(a.$2));
   }
 
   /// Noch nicht gezeigte Feiern, die älteste zuerst (siehe widgets/celebration.dart).
@@ -757,46 +789,55 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
-  OrderPlan planMatchRebalance(Match m, List<Holding> to) => planRebalance(
-    from: m.mine,
-    to: to,
-    value: m.capital,
-    classOf: (s) => assetBySymbol(s).assetClass,
-    freeLeft: m.freeOrdersLeft,
-    discount: perks.feeDiscount,
-  );
-
-  Future<void> rebalanceMatch(Match m, List<Holding> to) async {
-    final plan = planMatchRebalance(m, to);
-    final i = matches.indexWhere((x) => x.id == m.id);
-    matches[i] = m.copyWith(mine: to, freeOrdersLeft: m.freeOrdersLeft - plan.freeUsed, feesPaid: m.feesPaid + plan.total);
-    await _saveMatches();
-    notifyListeners();
+  /// Aktueller Kurs eines Werts relativ zum Match-Start.
+  double _relNow(Match m, String sym) {
+    final n = _steps(m);
+    return _rel(m, sym, n)[n];
   }
 
-  /// Bargeld im Match (nicht investierter Teil des Startkapitals) in ganzen Euro.
-  int matchCash(Match m) => (m.capital * (1 - m.mine.fold<double>(0, (a, h) => a + h.weight))).round().clamp(0, m.capital.round());
+  /// Bargeld im Match in ganzen Euro.
+  int matchCash(Match m) => (m.capital * m.cash).round().clamp(0, 1 << 30);
 
-  /// Bestand eines Werts im Match in ganzen Euro.
-  int matchHeld(Match m, String sym) => (m.capital * m.mine.where((h) => h.symbol == sym).fold<double>(0, (a, h) => a + h.weight)).round();
+  /// Aktueller Wert einer Position im Match in ganzen Euro (mit Kursgewinnen oder -verlusten seit dem Kauf).
+  int matchHeld(Match m, String sym) => m.mine.where((h) => h.symbol == sym).fold<double>(0, (a, h) => a + m.capital * h.weight * _relNow(m, sym)).round();
 
-  /// Ziel-Depot nach Kauf (+) oder Verkauf (−) von [deltaEur] Euro.
-  List<Holding> tradedHoldings(Match m, String sym, int deltaEur) {
+  /// Aktueller Depotwert im Match in Euro (Positionen plus Bargeld, ohne Gebühren).
+  double matchValue(Match m) => m.capital * m.cash + m.mine.fold<double>(0, (a, h) => a + m.capital * h.weight * _relNow(m, h.symbol));
+
+  /// Kaufen (+) oder Verkaufen (−) von [deltaEur] Euro zum aktuellen Kurs. Gibt die Kosten zurück (Gebühr plus Spread).
+  /// Die Rendite des gekauften Teils zählt erst ab jetzt; der bisherige Verlauf bleibt als Abschnitt gespeichert.
+  Future<double> tradeMatch(Match m, String sym, int deltaEur) async {
     final cur = matchHeld(m, sym);
-    final next = (cur + deltaEur).clamp(0, cur + matchCash(m));
+    final cash = matchCash(m);
+    final next = (cur + deltaEur).clamp(0, cur + cash);
+    final d = next - cur;
+    if (d == 0) return 0;
+    final plan = planRebalance(
+      from: [Holding(sym, cur / m.capital)],
+      to: [Holding(sym, next / m.capital)],
+      value: m.capital,
+      classOf: (s) => assetBySymbol(s).assetClass,
+      freeLeft: m.freeOrdersLeft,
+      discount: perks.feeDiscount,
+    );
+    final now = DateTime.now();
+    final p = _relNow(m, sym);
+    final units = next / (m.capital * p);
     final h = [
       for (final x in m.mine)
         if (x.symbol != sym) x,
+      if (next > 0) Holding(sym, units),
     ];
-    if (next > 0) h.add(Holding(sym, next / m.capital));
-    return h;
-  }
-
-  /// Kaufen oder Verkaufen im laufenden Match. Gibt die Kosten zurück (Gebühr plus Spread).
-  Future<double> tradeMatch(Match m, String sym, int deltaEur) async {
-    final to = tradedHoldings(m, sym, deltaEur);
-    final plan = planMatchRebalance(m, to);
-    await rebalanceMatch(m, to);
+    final i = matches.indexWhere((x) => x.id == m.id);
+    matches[i] = m.copyWith(
+      mine: h,
+      cashShare: max(0.0, m.cash - d / m.capital),
+      legs: [...m.legs, MatchLeg(now, m.mine, m.cash)],
+      freeOrdersLeft: m.freeOrdersLeft - plan.freeUsed,
+      feesPaid: m.feesPaid + plan.total,
+    );
+    await _saveMatches();
+    notifyListeners();
     return plan.total;
   }
 
