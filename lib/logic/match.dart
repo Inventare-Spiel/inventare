@@ -15,7 +15,7 @@ const matchCapital = 10000.0;
 const freeOrdersPerMatch = 3;
 
 /// Mindestanzahl beendeter Matches in einer Saison, um aufsteigen zu können.
-const minMatchesForPromotion = 5;
+const minMatchesForPromotion = 3;
 
 /// Liga-Punkte (LP) pro Match. Niederlagen kosten spürbar weniger, als Siege bringen.
 /// Ein Match dauert einen Tag, darum zählen schon kleine Abstände (0,1 Prozentpunkte).

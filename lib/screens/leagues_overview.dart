@@ -74,8 +74,8 @@ class _LeaguesOverviewScreenState extends State<LeaguesOverviewScreen> {
             ),
           Label(
             app.tr(
-              'Richtwerte: so viele LP hatte der letzte Aufsteiger der Vorsaison. Match-Bonus und Saisonende-Bausteine gelten nur in deiner aktuellen Liga.',
-              'Benchmarks: LP of the last promoted player last season. Match bonus and season-end bricks apply only in your current league.',
+              'Jede Woche spielst du in einer 30er-Gruppe. Am Sonntag steigen die besten auf, die letzten ab. Match-Bonus und Saisonende-Bausteine gelten nur in deiner aktuellen Liga.',
+              'Every week you play in a group of 30. On Sunday the best move up, the last move down. Match bonus and season-end bricks apply only in your current league.',
             ),
           ),
         ],
@@ -136,14 +136,16 @@ class _LeagueCard extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text(
-                      t.lpToPromote > 0 ? app.tr('Aufstieg ab ca.', 'Promotion at about') : app.tr('Halten ab ca.', 'Stay up at about'),
-                      style: const TextStyle(fontSize: 11.5, color: Color(0xB3F5F7FB)),
-                    ),
-                    Text(
-                      '${dec((t.lpToPromote > 0 ? t.lpToPromote : 1500).toDouble(), 0)} LP',
-                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-                    ),
+                    if (t.promote > 0)
+                      Text(
+                        '▲ Top ${t.promote}',
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF7CF0A8)),
+                      ),
+                    if (t.relegate > 0)
+                      Text(
+                        app.tr('▼ letzte ${t.relegate}', '▼ last ${t.relegate}'),
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFFFF9B9B)),
+                      ),
                   ],
                 ),
               ],

@@ -15,6 +15,7 @@ import '../data/cloud.dart';
 import '../data/league.dart';
 import '../logic/fees.dart';
 import '../logic/league.dart';
+import '../logic/cohort.dart';
 import '../logic/match.dart';
 import '../logic/matchmaking.dart';
 import '../data/prices.dart';
@@ -133,13 +134,12 @@ class AppState extends ChangeNotifier {
       cloud = Cloud(Supabase.instance.client);
     }
     if (hasBackend && serverLeague) {
-      final c = Supabase.instance.client;
-      prices = SupabasePriceRepository(c);
-      league = SupabaseLeagueService(c);
+      prices = SupabasePriceRepository(Supabase.instance.client);
     } else {
       prices = DemoPriceRepository();
-      league = DemoLeagueService(prices);
     }
+    // Liga-Gruppen laufen über den Server, sobald einer da ist (sonst nur auf dem Gerät).
+    league = hasBackend && !isPortal ? SupabaseLeagueService(Supabase.instance.client) : LocalLeagueService();
     _prefs = await SharedPreferences.getInstance();
     if (cloud != null) {
       try {
@@ -154,6 +154,7 @@ class AppState extends ChangeNotifier {
     }
     await _load();
     if (cloud != null) unawaited(_afterLoadSync());
+    unawaited(ensureGroup().then((_) {}, onError: (_) {}));
   }
 
   bool _loading = false;
@@ -169,9 +170,8 @@ class AppState extends ChangeNotifier {
     await _rollSeason();
   }
 
-  /// Neue Woche, neue Saison: Wer in der alten Saison genug Matches beendet und den
-  /// Aufstiegs-Richtwert erreicht hat (und die Insel-Pflicht erfüllt), steigt auf.
-  /// Solange der Server die Gruppen nicht abrechnet, entscheidet der Richtwert der Liga.
+  /// Neue Woche, neue Saison: Abrechnung der alten Gruppe. Der Platz entscheidet
+  /// (Top-Plätze steigen auf, die letzten ab), siehe logic/cohort.dart.
   Future<void> _rollSeason() async {
     final seen = _prefs!.getString('seasonSeen');
     final now = seasonId;
@@ -179,14 +179,110 @@ class AppState extends ChangeNotifier {
     await _prefs!.setString('seasonSeen', now);
     // Umstellung von Monats- auf Wochensaisons: die alte Monatssaison nicht mehr abrechnen.
     if (seen == null || !seen.contains('-W')) return;
-    final rec = seasonRecord[seen] ?? const [0, 0, 0];
-    final finished = rec.fold(0, (a, b) => a + b);
-    final lp = perks.seasonStartBonus + (seasonLp[seen] ?? 0);
     bricks += tier.seasonEndBricks;
     await _prefs!.setInt('bricks', bricks);
-    if (finished >= minMatchesForPromotion && tier.lpToPromote > 0 && lp >= tier.lpToPromote && canPromoteFrom(tier, estate)) {
-      await setTier(Tier.values[tier.index + 1]);
+    final g = group;
+    if (g == null || g.season != seen) return; // in der alten Saison keiner Gruppe beigetreten
+    List<GroupMember> humans = const [];
+    try {
+      humans = await league.humans(g).timeout(const Duration(seconds: 6));
+    } catch (_) {}
+    final st = _buildStatus(g, humans, at: g.end, season: seen);
+    final rec = seasonRecord[seen] ?? const [0, 0, 0];
+    final finished = rec.fold(0, (a, b) => a + b);
+    final rank = st.myRank;
+    final before = tier;
+    final o = groupOutcome(tier, rank, finished, size: st.members.length, islandOk: canPromoteFrom(tier, estate));
+    lastSeason = SeasonResult(season: seen, tier: before, rank: rank, size: st.members.length, outcome: o, lp: st.me?.points ?? 0);
+    await _prefs!.setString('lastSeason', jsonEncode(lastSeason!.toJson()));
+    if (o != Outcome.stayed) await setTier(nextTier(tier, o));
+  }
+
+  // ---------------- Liga-Gruppe ----------------
+
+  /// Gruppe der laufenden (oder zuletzt gespielten) Saison.
+  LeagueGroup? group;
+
+  /// Ergebnis der letzten abgerechneten Saison (für die Liga-Seite).
+  SeasonResult? lastSeason;
+
+  /// Tritt der Gruppe der laufenden Saison bei (oder behält die bisherige).
+  Future<LeagueGroup> ensureGroup() async {
+    final g0 = group;
+    LeagueGroup g;
+    try {
+      g = await league.join(tier, current: g0);
+    } catch (_) {
+      g = await LocalLeagueService().join(tier, current: g0);
     }
+    if (g0?.id != g.id) {
+      group = g;
+      await _prefs?.setString('leagueGroup', jsonEncode(g.toJson()));
+    }
+    return g;
+  }
+
+  /// Rangliste der eigenen Gruppe: ich, echte Mitspieler (Server) und Bots, nach LP sortiert.
+  Future<LeagueStatus> leagueStatus() async {
+    final g = await ensureGroup();
+    List<GroupMember> humans = const [];
+    try {
+      humans = await league.humans(g);
+    } catch (_) {}
+    return _buildStatus(g, humans);
+  }
+
+  LeagueStatus _buildStatus(LeagueGroup g, List<GroupMember> humans, {DateTime? at, String? season}) {
+    final sid = season ?? g.season;
+    final me = GroupMember(
+      userId: 'me',
+      name: displayName,
+      points: perks.seasonStartBonus + (seasonLp[sid] ?? 0),
+      excessReturn: 0,
+      isMe: true,
+      holdings: current.holdings,
+      record: seasonRecord[sid] ?? const [0, 0, 0],
+      portraitId: portraitId,
+      frameId: frameId,
+    );
+    final others = humans.take(groupSize - 1).toList();
+    final unlockedHere = unlockedClasses(g.tier);
+    final bots = [
+      for (final b in groupBots(g, groupSize - 1 - others.length, at: at))
+        GroupMember(
+          userId: b.bot.id,
+          name: b.bot.name,
+          points: b.lp,
+          excessReturn: 0,
+          holdings: botPortfolio(b.bot.strategy!, (s) => assetBySymbol(s).assetClass, unlockedHere),
+          record: b.record,
+          isBot: true,
+          botStyleDe: b.bot.strategy!.name2('de'),
+          botStyleEn: b.bot.strategy!.name2('en'),
+        ),
+    ];
+    // Bei Gleichstand steht der Spieler vor Bots (wer früher dran war, zuerst).
+    final members = [me, ...others, ...bots]..sort((a, b) => b.points != a.points ? b.points.compareTo(a.points) : (a.isBot ? 1 : 0) - (b.isBot ? 1 : 0));
+    const wd = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+    const wdEn = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final day = g.startDay.weekday - 1;
+    return LeagueStatus(
+      season: currentSeason(g.startDay),
+      tier: g.tier,
+      groupName: tr('Start ${wd[day]} ${g.startDay.day}.${g.startDay.month}.', 'Start ${wdEn[day]} ${g.startDay.month}/${g.startDay.day}'),
+      members: members,
+      challenges: demoChallenges,
+      movesLeft: 0,
+      streak: streak,
+    );
+  }
+
+  /// Eigenen Stand an den Server melden (nur mit Server, Fehler stören das Spiel nicht).
+  Future<void> _reportLeague() async {
+    try {
+      final g = await ensureGroup();
+      await league.report(g, myLp, myRecord);
+    } catch (_) {}
   }
 
   Future<void> _loadInner() async {
@@ -199,6 +295,10 @@ class AppState extends ChangeNotifier {
         if (i.id == 'starter' && i.holdings.any((h) => h.symbol == 'BTC' || h.symbol == 'SGLD') && i.holdings.length == 6) _starter else i,
     ];
     disclaimerAccepted = _prefs!.getBool('disclaimer') ?? isPortal;
+    final gRaw = _prefs!.getString('leagueGroup');
+    group = gRaw == null ? null : LeagueGroup.fromJson(Map<String, dynamic>.from(jsonDecode(gRaw) as Map));
+    final lsRaw = _prefs!.getString('lastSeason');
+    lastSeason = lsRaw == null ? null : SeasonResult.fromJson(Map<String, dynamic>.from(jsonDecode(lsRaw) as Map));
     introDone = _prefs!.getBool('introDone') ?? _prefs!.containsKey('name');
     riskScore = _prefs!.getInt('risk');
     displayName = _prefs!.getString('name') ?? 'Du';
@@ -598,8 +698,21 @@ class AppState extends ChangeNotifier {
     if (!canStartMatch) return _dailyLimitText;
     // Echte Spieler zuerst. Solange der Server fehlt, ist die Warteschlange leer,
     // also gibt es einen Bot mit ähnlicher Stärke.
-    pendingOpponent = findOpponent(_meAsPlayer, const []);
+    pendingOpponent = _groupOpponent() ?? findOpponent(_meAsPlayer, const []);
     return null;
+  }
+
+  /// Gegner aus der eigenen Liga-Gruppe: ein Bot mit ähnlichen Punkten (zufällig unter den fünf nächsten).
+  Player? _groupOpponent() {
+    final g = group;
+    if (g == null || g.season != seasonId) return null;
+    final bots = groupBots(g, groupSize - 1);
+    if (bots.isEmpty) return null;
+    final me = myLp;
+    final near = [...bots]..sort((a, b) => (a.lp - me).abs().compareTo((b.lp - me).abs()));
+    final pick = near[Random().nextInt(min(5, near.length))];
+    final b = pick.bot;
+    return Player(id: b.id, name: b.name, lp: pick.lp, tier: tier, isBot: true, strategy: b.strategy, matchesPlayed: b.matchesPlayed);
   }
 
   Future<String?> startMatch(List<Holding> holdings) async {
@@ -670,6 +783,7 @@ class AppState extends ChangeNotifier {
 
   /// Rechnet beendete Matches ab: LP für die Saison, XP und Bausteine.
   Future<void> settleMatches() async {
+    if (_prefs != null) await _rollSeason();
     var changed = false;
     for (var i = 0; i < matches.length; i++) {
       final m = matches[i];
@@ -716,6 +830,7 @@ class AppState extends ChangeNotifier {
     await _prefs?.setInt('xp', xp);
     await _prefs?.setInt('bricks', bricks);
     notifyListeners();
+    unawaited(_reportLeague());
   }
 
   Future<void> _saveMatches() async => _prefs?.setString('matches', jsonEncode(matches.map((m) => m.toJson()).toList()));

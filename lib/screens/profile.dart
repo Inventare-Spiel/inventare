@@ -1,7 +1,6 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 
+import '../logic/match.dart' show minMatchesForPromotion;
 import '../logic/achievements.dart';
 import '../logic/progression.dart';
 import 'levels.dart';
@@ -352,8 +351,6 @@ class _LeagueRoadState extends State<LeagueRoad> {
     final app = context.app;
     final p = context.pal;
     final (nl, nd) = TierBadge.colors[next]!;
-    final goal = app.tier.lpToPromote;
-    final left = max(0, goal - lp);
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -373,18 +370,13 @@ class _LeagueRoadState extends State<LeagueRoad> {
                   app.tr('Aufstieg: ${next.name2(app.lang)}', 'Promotion: ${next.name2(app.lang)}'),
                   style: TextStyle(fontWeight: FontWeight.w800, color: nd),
                 ),
-                const SizedBox(height: 6),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(99),
-                  child: LinearProgressIndicator(
-                    value: goal == 0 ? 1 : (lp / goal).clamp(0, 1).toDouble(),
-                    minHeight: 8,
-                    backgroundColor: p.line2,
-                    valueColor: AlwaysStoppedAnimation(nd),
+                const SizedBox(height: 4),
+                Label(
+                  app.tr(
+                    'Die Top ${app.tier.promote} deiner Gruppe steigen am Sonntag auf (ab $minMatchesForPromotion Matches).',
+                    'The top ${app.tier.promote} of your group move up on Sunday (from $minMatchesForPromotion matches).',
                   ),
                 ),
-                const SizedBox(height: 4),
-                Label(left == 0 ? app.tr('Auf Aufstiegskurs', 'On track to promote') : app.tr('noch ca. $left LP', 'about $left LP to go')),
                 const SizedBox(height: 4),
                 Wrap(spacing: 6, runSpacing: 4, children: [_chip(next.reward(app.lang), nl, nd), _chip(unlockText(next, app.lang), nl, nd)]),
               ],

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../logic/cohort.dart';
+import '../logic/league.dart';
 import '../logic/estate.dart';
 import '../logic/match.dart';
 import '../models.dart';
@@ -24,7 +26,7 @@ class _LeagueScreenState extends State<LeagueScreen> {
 
   Future<LeagueStatus> _status() {
     final app = context.app;
-    return app.league.status(app.current.holdings, myLp: app.myLp, myRecord: app.myRecord);
+    return app.leagueStatus();
   }
 
   void _reload() => setState(() => _f = _status());
@@ -54,7 +56,8 @@ class _LeagueScreenState extends State<LeagueScreen> {
             child: ListView(
               padding: const EdgeInsets.symmetric(horizontal: 18),
               children: [
-                ScreenTitle(app.tr('Liga', 'League')),
+                ScreenTitle(app.tr('Liga', 'League'), over: '${app.tr('Saison', 'Season')} ${st.season.label(app.lang)} · ${st.groupName}'),
+                if (app.lastSeason != null && app.lastSeason!.season != st.season.id) _lastSeason(context, app.lastSeason!),
                 GestureDetector(
                   key: const Key('leagueHeader'),
                   onTap: () => showLeaguesSheet(context),
@@ -124,6 +127,12 @@ class _LeagueScreenState extends State<LeagueScreen> {
                           Label(app.tr('Siegquote · LP', 'Win rate · LP')),
                         ],
                       ),
+                      Label(
+                        app.tr(
+                          'Alle in deiner Gruppe sind am selben Tag bei 0 LP gestartet. Abrechnung Sonntag um Mitternacht, noch ${_left(st.season.end)}.',
+                          'Everyone in your group started at 0 LP on the same day. Ends Sunday at midnight, ${_left(st.season.end, en: true)} left.',
+                        ),
+                      ),
                       const SizedBox(height: 6),
                       for (var i = 0; i < st.members.length; i++) ...[
                         if (i == 0 && tier.promote > 0) _zone(context, true),
@@ -146,6 +155,48 @@ class _LeagueScreenState extends State<LeagueScreen> {
   }
 
   /// Aufstieg: Zone und wie viele aufsteigen.
+  static String _left(DateTime end, {bool en = false}) {
+    final d = end.difference(DateTime.now());
+    if (d.isNegative) return en ? '0 h' : '0 Std.';
+    if (d.inHours >= 24) return en ? '${d.inDays} d ${d.inHours % 24} h' : '${d.inDays} T. ${d.inHours % 24} Std.';
+    return en ? '${d.inHours} h ${d.inMinutes % 60} min' : '${d.inHours} Std. ${d.inMinutes % 60} Min.';
+  }
+
+  /// Ergebnis der letzten Saison: Platz und Auf-/Abstieg.
+  Widget _lastSeason(BuildContext context, SeasonResult r) {
+    final app = context.app;
+    final p = context.pal;
+    final (t, c, i) = switch (r.outcome) {
+      Outcome.promoted => (app.tr('Aufgestiegen!', 'Promoted!'), p.up, Icons.north_rounded),
+      Outcome.relegated => (app.tr('Abgestiegen', 'Relegated'), p.down, Icons.south_rounded),
+      Outcome.stayed => (app.tr('Liga gehalten', 'Stayed'), p.sub, Icons.horizontal_rule_rounded),
+    };
+    return Container(
+      margin: const EdgeInsets.only(top: 4, bottom: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: c.withValues(alpha: .12),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: c.withValues(alpha: .45)),
+      ),
+      child: Row(
+        children: [
+          Icon(i, color: c),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              app.tr(
+                'Letzte Saison: Platz ${r.rank} von ${r.size} in ${r.tier.name2('de')} · $t',
+                'Last season: rank ${r.rank} of ${r.size} in ${r.tier.name2('en')} · $t',
+              ),
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _promoRow(BuildContext context, Tier tier, int rank, int n) => Row(
     children: [
       Expanded(
