@@ -109,6 +109,15 @@ class _MatchesScreenState extends State<MatchesScreen> {
                                   children: [
                                     const PointsTable(),
                                     Padding(
+                                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+                                      child: Label(
+                                        app.tr(
+                                          'Kurse: werktags 8–22 Uhr, Krypto rund um die Uhr. Am Wochenende gelten Wochenend-Kurse (Prognose für Montag), Matches zählen normal.',
+                                          'Prices: weekdays 8am–10pm, crypto 24/7. On weekends, weekend prices (Monday forecast) apply and matches count normally.',
+                                        ),
+                                      ),
+                                    ),
+                                    Padding(
                                       padding: const EdgeInsets.symmetric(horizontal: 8),
                                       child: FilledButton(onPressed: () => Navigator.pop(context), child: Text(app.tr('Verstanden', 'Got it'))),
                                     ),

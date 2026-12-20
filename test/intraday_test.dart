@@ -55,9 +55,10 @@ void main() {
     expect((1 + a[24]) / (1 + a[12]) - 1, closeTo(b[12], 1e-9));
   });
 
-  test('Wochenende und Nacht: Aktien stehen, Krypto handelt weiter, Geldmarkt steigt gleichmäßig', () {
+  test('Wochenende ruhiger Wochenend-Kurs, nachts steht der Kurs, Geldmarkt steigt gleichmäßig', () {
     final sat = DateTime.utc(2026, 12, 19, 10);
-    expect(Intraday.path('SAP', AssetClass.stock, sat, day).last, 0);
+    final we = [for (var d = 0; d < 20; d++) Intraday.path('SAP', AssetClass.stock, DateTime.utc(2026, 1, 3 + 7 * d, 7), 14 * Intraday.stepsPerHour).last];
+    expect(_sd(we), inInclusiveRange(0.004, 0.02), reason: 'Wochenende bewegt sich, aber ruhiger');
     expect(Intraday.path('BTC', AssetClass.crypto, sat, day).last, isNot(0));
     final night = DateTime.utc(2026, 12, 15, 22);
     expect(Intraday.path('IWDA', AssetClass.etf, night, 6 * Intraday.stepsPerHour).last, 0);

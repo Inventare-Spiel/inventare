@@ -7,8 +7,9 @@ import '../models.dart';
 /// Jeder Wert hat zu jeder Uhrzeit genau einen Kurs: Alle Spieler sehen denselben
 /// Verlauf, und ein Match von 10 bis 10 Uhr am nächsten Tag misst genau diese Strecke.
 /// Nachgebildet werden die typischen Eigenschaften echter Tageskurse:
-/// - Handelszeiten: Aktien, ETFs & Co. bewegen sich werktags 8 bis 22 Uhr (deutsche Börsen
-///   mit Spätbörse), nachts und am Wochenende steht der Kurs. Krypto handelt rund um die Uhr.
+/// - Handelszeiten: Aktien, ETFs & Co. bewegen sich 8 bis 22 Uhr (deutsche Börsen mit Spätbörse),
+///   nachts steht der Kurs. Am Wochenende gibt es einen ruhigeren Wochenend-Kurs (wie der
+///   „Wochenend-DAX“ bei Brokern: Prognose für Montag). Krypto handelt rund um die Uhr.
 /// - Eröffnungslücke: der Kurs springt zum Handelsstart (Nachrichten über Nacht).
 /// - Mehr Bewegung zu Handelsbeginn, am US-Start (15:30) und kurz vor Schluss.
 /// - Gemeinsamer Markttrend: an schwachen Tagen fallen die meisten Werte gemeinsam.
@@ -90,12 +91,14 @@ class Intraday {
   static double _weight(int i, bool allDay) {
     final t = stepTime(i).add(const Duration(hours: 1)); // ≈ deutsche Zeit
     if (allDay) return 1 / (24 * stepsPerHour);
-    if (t.weekday >= DateTime.saturday) return 0;
     final m = t.hour * 60 + t.minute;
     if (m < _openHour * 60 || m >= _closeHour * 60) return 0;
+    // Wochenende: Wochenend-Kurs wie beim Broker (Prognose für Montag), ruhiger, ohne Eröffnungslücke
+    if (t.weekday >= DateTime.saturday) return _weekend / ((_closeHour - _openHour) * stepsPerHour);
     return _raw(m) / _dayTotal;
   }
 
+  static const _weekend = 0.35; // Anteil der Tagesschwankung an einem Wochenendtag
   static const _gap = 0.25; // Anteil der Tagesschwankung, der über Nacht entsteht
 
   static double _raw(int m) {
