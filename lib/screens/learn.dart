@@ -10,8 +10,32 @@ import '../logic/cosmetics.dart';
 import '../widgets/common.dart';
 import '../widgets/profile_avatar.dart';
 
-class LearnScreen extends StatelessWidget {
-  const LearnScreen({super.key});
+/// Bereiche im Lernen-Tab, zu denen z. B. die Hilfe-Suche springen kann.
+enum LearnSection { risk, lessons, glossary }
+
+class LearnScreen extends StatefulWidget {
+  /// Bereich, zu dem beim Öffnen gescrollt wird.
+  final LearnSection? focus;
+  const LearnScreen({super.key, this.focus});
+
+  @override
+  State<LearnScreen> createState() => _LearnScreenState();
+}
+
+class _LearnScreenState extends State<LearnScreen> {
+  final _keys = {for (final s in LearnSection.values) s: GlobalKey()};
+
+  @override
+  void initState() {
+    super.initState();
+    final f = widget.focus;
+    if (f != null && f != LearnSection.risk) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final c = _keys[f]!.currentContext;
+        if (c != null) Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 450), curve: Curves.easeOutCubic);
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -19,88 +43,94 @@ class LearnScreen extends StatelessWidget {
     final p = Theme.of(context);
     final risk = app.riskScore;
     return SafeArea(
-      child: ListView(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 18),
-        children: [
-          ScreenTitle(
-            app.tr('Lernen', 'Learn'),
-            trailing: Label(app.tr('${app.readLessons.length} von ${lessons.length} Lektionen', '${app.readLessons.length} of ${lessons.length} lessons')),
-          ),
-          AppCard(
-            hero: true,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Label(app.tr('Dein Risikoprofil', 'Your risk profile')),
-                Text(
-                  risk == null ? app.tr('Noch offen', 'Not set yet') : app.tr(riskNames[risk]!.$1, riskNames[risk]!.$2),
-                  style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    for (var i = 1; i <= 5; i++)
-                      Expanded(
-                        child: Padding(padding: const EdgeInsets.only(right: 4), child: Progress(risk != null && i <= risk ? 1 : 0, height: 8)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ScreenTitle(
+              app.tr('Lernen', 'Learn'),
+              trailing: Label(app.tr('${app.readLessons.length} von ${lessons.length} Lektionen', '${app.readLessons.length} of ${lessons.length} lessons')),
+            ),
+            AppCard(
+              key: _keys[LearnSection.risk],
+              hero: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Label(app.tr('Dein Risikoprofil', 'Your risk profile')),
+                  Text(
+                    risk == null ? app.tr('Noch offen', 'Not set yet') : app.tr(riskNames[risk]!.$1, riskNames[risk]!.$2),
+                    style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      for (var i = 1; i <= 5; i++)
+                        Expanded(
+                          child: Padding(padding: const EdgeInsets.only(right: 4), child: Progress(risk != null && i <= risk ? 1 : 0, height: 8)),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Label(
+                    risk == null
+                        ? app.tr('Finde in 4 Fragen heraus, welches Risiko zu dir passt.', 'Find out in 4 questions which risk level suits you.')
+                        : '${app.tr(riskTexts[risk]!.$1, riskTexts[risk]!.$2)} ${app.tr('Allgemeine Info, keine persönliche Empfehlung.', 'General information, not a personal recommendation.')}',
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RiskCheckScreen())),
+                    child: Text(risk == null ? app.tr('Risiko-Check starten', 'Start risk check') : app.tr('Risiko-Check wiederholen', 'Retake risk check')),
+                  ),
+                ],
+              ),
+            ),
+            AppCard(
+              key: _keys[LearnSection.lessons],
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(app.tr('Lektionen', 'Lessons'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 10),
+                  _ScholarReward(done: lessons.where((l) => app.readLessons.contains(l.id)).length),
+                  for (final l in lessons)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(
+                        app.readLessons.contains(l.id) ? Icons.check_circle : Icons.menu_book_outlined,
+                        color: app.readLessons.contains(l.id) ? p.colorScheme.secondary : p.colorScheme.primary,
                       ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Label(
-                  risk == null
-                      ? app.tr('Finde in 4 Fragen heraus, welches Risiko zu dir passt.', 'Find out in 4 questions which risk level suits you.')
-                      : '${app.tr(riskTexts[risk]!.$1, riskTexts[risk]!.$2)} ${app.tr('Allgemeine Info, keine persönliche Empfehlung.', 'General information, not a personal recommendation.')}',
-                ),
-                const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RiskCheckScreen())),
-                  child: Text(risk == null ? app.tr('Risiko-Check starten', 'Start risk check') : app.tr('Risiko-Check wiederholen', 'Retake risk check')),
-                ),
-              ],
-            ),
-          ),
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(app.tr('Lektionen', 'Lessons'), style: const TextStyle(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 10),
-                _ScholarReward(done: lessons.where((l) => app.readLessons.contains(l.id)).length),
-                for (final l in lessons)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(
-                      app.readLessons.contains(l.id) ? Icons.check_circle : Icons.menu_book_outlined,
-                      color: app.readLessons.contains(l.id) ? p.colorScheme.secondary : p.colorScheme.primary,
+                      title: Text(app.tr(l.titleDe, l.titleEn)),
+                      subtitle: Label('${l.minutes} ${app.tr('Min.', 'min')} · ${l.quiz.length} ${app.tr('Quizfragen', 'quiz questions')} · +${Xp.lesson} XP'),
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LessonScreen(l))),
                     ),
-                    title: Text(app.tr(l.titleDe, l.titleEn)),
-                    subtitle: Label('${l.minutes} ${app.tr('Min.', 'min')} · ${l.quiz.length} ${app.tr('Quizfragen', 'quiz questions')} · +${Xp.lesson} XP'),
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LessonScreen(l))),
-                  ),
-              ],
+                ],
+              ),
             ),
-          ),
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(app.tr('Glossar', 'Glossary'), style: const TextStyle(fontWeight: FontWeight.w600)),
-                for (final g in glossary)
-                  Theme(
-                    data: p.copyWith(dividerColor: Colors.transparent),
-                    child: ExpansionTile(
-                      tilePadding: EdgeInsets.zero,
-                      childrenPadding: const EdgeInsets.only(bottom: 12),
-                      expandedAlignment: Alignment.centerLeft,
-                      title: Text(app.tr(g.de, g.en), style: const TextStyle(fontWeight: FontWeight.w600)),
-                      children: [Label(app.tr(g.textDe, g.textEn))],
+            AppCard(
+              key: _keys[LearnSection.glossary],
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(app.tr('Glossar', 'Glossary'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                  for (final g in glossary)
+                    Theme(
+                      data: p.copyWith(dividerColor: Colors.transparent),
+                      child: ExpansionTile(
+                        tilePadding: EdgeInsets.zero,
+                        childrenPadding: const EdgeInsets.only(bottom: 12),
+                        expandedAlignment: Alignment.centerLeft,
+                        title: Text(app.tr(g.de, g.en), style: const TextStyle(fontWeight: FontWeight.w600)),
+                        children: [Label(app.tr(g.textDe, g.textEn))],
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
-          ),
-          const Disclaimer(),
-        ],
+            const Disclaimer(),
+          ],
+        ),
       ),
     );
   }

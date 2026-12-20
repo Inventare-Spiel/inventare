@@ -15,6 +15,7 @@ import '../widgets/title_plate.dart';
 import 'avatar.dart';
 import 'friends.dart';
 import 'leagues_overview.dart';
+import 'help.dart';
 import 'learn.dart';
 import 'settings.dart';
 
@@ -48,6 +49,12 @@ class ProfileScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(app.tr('Profil', 'Profile')),
         actions: [
+          IconButton(
+            key: const ValueKey('help'),
+            tooltip: app.tr('Hilfe', 'Help'),
+            icon: const Icon(Icons.help_outline),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpScreen())),
+          ),
           IconButton(
             tooltip: app.tr('Lernen', 'Learn'),
             icon: const Icon(Icons.school_outlined),
