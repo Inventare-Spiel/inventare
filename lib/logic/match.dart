@@ -127,6 +127,21 @@ MatchScore scoreMatch({
 }
 
 /// Ein laufendes oder beendetes Match.
+/// Ein früherer Depot-Abschnitt im Match: diese Bestände galten bis [until].
+/// Bestände sind Anteile am Startkapital zu Startkursen (Stückzahl × Kurs bei Match-Start / Startkapital),
+/// so zählt die Rendite jedes Werts erst ab dem Kauf.
+class MatchLeg {
+  final DateTime until;
+  final List<Holding> holdings;
+  final double cash; // Anteil am Startkapital
+  const MatchLeg(this.until, this.holdings, this.cash);
+
+  Map<String, dynamic> toJson() => {'u': until.toIso8601String(), 'h': holdings.map((h) => h.toJson()).toList(), 'c': cash};
+  factory MatchLeg.fromJson(Map<String, dynamic> j) => MatchLeg(DateTime.parse(j['u'] as String), [
+    for (final e in (j['h'] as List)) Holding.fromJson(Map<String, dynamic>.from(e as Map)),
+  ], (j['c'] as num).toDouble());
+}
+
 class Match {
   final String id;
   final String opponent;
@@ -134,8 +149,15 @@ class Match {
   final int opponentMatches; // Erfahrung des Gegners (gespielte Matches)
   final DateTime start;
   final double capital; // Startkapital in EUR (Basis plus Bonus der Konzernzentrale)
+  /// Aktueller Bestand: je Wert Stückzahl × Kurs bei Match-Start / Startkapital (zum Start = Gewicht).
   final List<Holding> mine;
   final List<Holding> theirs;
+
+  /// Bargeld als Anteil am Startkapital (null: alles, was zum Start nicht investiert war).
+  final double? cashShare;
+
+  /// Frühere Depot-Abschnitte (vor Käufen und Verkäufen), älteste zuerst.
+  final List<MatchLeg> legs;
   final int freeOrdersLeft;
   final double feesPaid; // EUR, mindern die eigene Rendite
   final int? settledLp; // gesetzt, sobald das Match abgerechnet ist
@@ -150,6 +172,8 @@ class Match {
     this.capital = matchCapital,
     required this.mine,
     required this.theirs,
+    this.cashShare,
+    this.legs = const [],
     this.freeOrdersLeft = freeOrdersPerMatch,
     this.feesPaid = 0,
     this.settledLp,
@@ -159,6 +183,9 @@ class Match {
   });
 
   DateTime get end => start.add(const Duration(hours: matchHours));
+
+  /// Bargeld-Anteil am Startkapital.
+  double get cash => cashShare ?? (1 - mine.fold<double>(0, (a, h) => a + h.weight)).clamp(0.0, 1.0);
   bool get settled => settledLp != null;
 
   /// Restzeit, nie negativ.
@@ -180,23 +207,34 @@ class Match {
   /// Anteil der Laufzeit (0..1).
   double progress([DateTime? now]) => ((now ?? DateTime.now()).difference(start).inMinutes / (matchHours * 60)).clamp(0.0, 1.0);
 
-  Match copyWith({List<Holding>? mine, int? freeOrdersLeft, double? feesPaid, int? settledLp, double? finalMine, double? finalTheirs, double? finalBench}) =>
-      Match(
-        id: id,
-        opponent: opponent,
-        opponentIsBot: opponentIsBot,
-        opponentMatches: opponentMatches,
-        start: start,
-        capital: capital,
-        mine: mine ?? this.mine,
-        theirs: theirs,
-        freeOrdersLeft: freeOrdersLeft ?? this.freeOrdersLeft,
-        feesPaid: feesPaid ?? this.feesPaid,
-        settledLp: settledLp ?? this.settledLp,
-        finalMine: finalMine ?? this.finalMine,
-        finalTheirs: finalTheirs ?? this.finalTheirs,
-        finalBench: finalBench ?? this.finalBench,
-      );
+  Match copyWith({
+    List<Holding>? mine,
+    double? cashShare,
+    List<MatchLeg>? legs,
+    int? freeOrdersLeft,
+    double? feesPaid,
+    int? settledLp,
+    double? finalMine,
+    double? finalTheirs,
+    double? finalBench,
+  }) => Match(
+    id: id,
+    opponent: opponent,
+    opponentIsBot: opponentIsBot,
+    opponentMatches: opponentMatches,
+    start: start,
+    capital: capital,
+    mine: mine ?? this.mine,
+    theirs: theirs,
+    cashShare: cashShare ?? this.cashShare,
+    legs: legs ?? this.legs,
+    freeOrdersLeft: freeOrdersLeft ?? this.freeOrdersLeft,
+    feesPaid: feesPaid ?? this.feesPaid,
+    settledLp: settledLp ?? this.settledLp,
+    finalMine: finalMine ?? this.finalMine,
+    finalTheirs: finalTheirs ?? this.finalTheirs,
+    finalBench: finalBench ?? this.finalBench,
+  );
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -207,6 +245,8 @@ class Match {
     if (capital != matchCapital) 'c': capital,
     'm': mine.map((h) => h.toJson()).toList(),
     't': theirs.map((h) => h.toJson()).toList(),
+    if (cashShare != null) 'cs': cashShare,
+    if (legs.isNotEmpty) 'lg': legs.map((l) => l.toJson()).toList(),
     'f': freeOrdersLeft,
     'fee': feesPaid,
     if (settledLp != null) 'lp': settledLp,
@@ -226,6 +266,8 @@ class Match {
     capital: (j['c'] as num?)?.toDouble() ?? matchCapital,
     mine: _h(j['m']),
     theirs: _h(j['t']),
+    cashShare: (j['cs'] as num?)?.toDouble(),
+    legs: [for (final e in (j['lg'] as List? ?? const [])) MatchLeg.fromJson(Map<String, dynamic>.from(e as Map))],
     freeOrdersLeft: (j['f'] as num).toInt(),
     feesPaid: (j['fee'] as num?)?.toDouble() ?? 0,
     settledLp: (j['lp'] as num?)?.toInt(),

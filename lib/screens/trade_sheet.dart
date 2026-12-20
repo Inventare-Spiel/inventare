@@ -4,6 +4,7 @@ import '../data/catalog.dart';
 import '../models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/asset_chart.dart';
 import '../widgets/common.dart';
 import 'home.dart' show assetClassLabel;
 
@@ -93,6 +94,8 @@ class _TradeSheetState extends State<TradeSheet> {
                 ],
               ),
               const SizedBox(height: 14),
+              AssetChart(asset: a),
+              const SizedBox(height: 14),
               Row(
                 children: [
                   Expanded(child: _stat(context, app.tr('Im Depot', 'Holding'), eur(widget.held.toDouble()))),
@@ -116,7 +119,6 @@ class _TradeSheetState extends State<TradeSheet> {
               const SizedBox(height: 12),
               TextField(
                 controller: _ctrl,
-                autofocus: true,
                 keyboardType: TextInputType.number,
                 style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
                 decoration: InputDecoration(
