@@ -89,8 +89,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     title: app.tr('Matches: 1 gegen 1', 'Matches: 1 vs 1'),
                     points: [
                       app.tr(
-                        'Du trittst gegen einen anderen Spieler an. Jeder bekommt 10.000 € Spielgeld.',
-                        'You face another player. Each gets €10,000 in play money.',
+                        'Du trittst gegen einen anderen Spieler an. Jeder startet mit 10.000 € Startkapital.',
+                        'You face another player. Each starts with €10,000 starting capital.',
                       ),
                       app.tr(
                         'Stell dein Depot aus ETFs und Aktien zusammen. Weitere Anlageklassen kommen mit höheren Ligen. Alles ist simuliert, es geht nie um echtes Geld.',

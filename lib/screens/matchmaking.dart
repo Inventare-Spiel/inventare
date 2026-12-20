@@ -92,7 +92,7 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with TickerProvid
     final hints = [
       app.tr('Suche in deiner Liga …', 'Searching your league …'),
       app.tr('Spieler mit ähnlichen Punkten …', 'Players with similar points …'),
-      app.tr('Gleiche Startbedingungen …', 'Same starting conditions …'),
+      app.tr('Gegner aus deinem Rang …', 'Rival from your rank …'),
       app.tr('Fast geschafft …', 'Almost there …'),
     ];
     return Scaffold(
