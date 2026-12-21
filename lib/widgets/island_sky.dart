@@ -97,8 +97,8 @@ class IslandSky {
   }
 
   static final List<Offset> _wavePts = [
-    for (var i = 0; i < 13; i++)
-      for (var j = 0; j < 13; j++) Offset(8 + i * 32 + (j % 2) * 16 + (hash(i * 13 + j, 8) % 9), 6 + j * 23 + hash(i * 13 + j, 9) % 7),
+    for (var i = -2; i < 15; i++)
+      for (var j = -8; j < 21; j++) Offset(8 + i * 32 + (j % 2) * 16 + (hash(i * 13 + j + 500, 8) % 9), 6 + j * 23 + hash(i * 13 + j + 500, 9) % 7),
   ].where(isWater).toList();
 
   /// Bewegte Schaumkronen auf dem Meer, bei Sturm höher, dichter und weißer.
@@ -233,20 +233,20 @@ class IslandSky {
     );
   }
 
-  static void drawWeather(Canvas c, double t) {
+  /// Sichtbarer Bereich rund um die Insel (über den Bildrand hinaus, für hohe Ansichten im Hochformat).
+  static const area = Rect.fromLTRB(-50, -170, IslandView.vw + 50, IslandView.vh + 170);
+
+  static void drawWeather(Canvas c, double t, {bool dim = true}) {
     final cl = clouds(t), r = rain(t), s = storm(t), fl = lightning(t);
     if (cl <= 0) return;
     // Abdunkeln
-    c.drawRect(
-      const Rect.fromLTWH(0, 0, IslandView.vw, IslandView.vh),
-      Paint()..color = Color.lerp(const Color(0xFF1E293B), const Color(0xFF0F172A), s)!.withValues(alpha: .1 * cl + .12 * r + .14 * s),
-    );
+    c.drawRect(area, Paint()..color = Color.lerp(const Color(0xFF1E293B), const Color(0xFF0F172A), s)!.withValues(alpha: .1 * cl + .12 * r + .14 * s));
     // Wolkenschatten und Wolken ziehen langsam von links nach rechts
     final cloudCol = Color.lerp(Colors.white, const Color(0xFF64748B), .35 * r + .4 * s)!;
-    for (var i = 0; i < 5; i++) {
-      final speed = 4 + i * 1.3;
-      final x = (i * 97 + t * speed) % (IslandView.vw + 160) - 80;
-      final y = 16.0 + (i * 53) % 120;
+    for (var i = 0; i < 8; i++) {
+      final speed = 4 + (i % 5) * 1.3;
+      final x = (i * 97 + t * speed) % (area.width + 160) + area.left - 80;
+      final y = i < 5 ? 16.0 + (i * 53) % 120 : (i.isEven ? area.top + 30 + i * 6 : IslandView.vh + 40 + i * 9);
       final sz = 1 + (i % 3) * .25;
       c.drawOval(Rect.fromCenter(center: Offset(x + 18, y + 70), width: 70 * sz, height: 22 * sz), Paint()..color = Colors.black.withValues(alpha: .07 * cl));
       final p = Paint()..color = cloudCol.withValues(alpha: .82 * cl);
@@ -256,20 +256,20 @@ class IslandSky {
     }
     // Regen
     if (r > 0) {
-      final n = (140 * r + 80 * s).round();
+      final n = ((140 * r + 80 * s) * area.width * area.height / (IslandView.vw * IslandView.vh)).round();
       final p = Paint()
         ..strokeWidth = .8
         ..color = const Color(0xFFDBEAFE).withValues(alpha: .55 * r);
       final slant = 2.5 + 4 * s;
       for (var i = 0; i < n; i++) {
-        final x0 = (i * 37.3) % (IslandView.vw + 20) - 10;
-        final y = (i * 53.7 + t * (210 + 60 * s)) % (IslandView.vh + 20) - 10;
-        final x = (x0 + y * slant / 10) % (IslandView.vw + 20) - 10;
+        final x0 = (i * 37.3) % (area.width + 20) - 10;
+        final y = (i * 53.7 + t * (210 + 60 * s)) % (area.height + 20) - 10 + area.top;
+        final x = (x0 + (y - area.top) * slant / 10) % (area.width + 20) - 10 + area.left;
         c.drawLine(Offset(x, y), Offset(x - slant, y + 8), p);
       }
     }
     if (fl > 0) {
-      c.drawRect(const Rect.fromLTWH(0, 0, IslandView.vw, IslandView.vh), Paint()..color = Colors.white.withValues(alpha: .35 * fl));
+      c.drawRect(area, Paint()..color = Colors.white.withValues(alpha: .35 * fl));
     }
   }
 
