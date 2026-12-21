@@ -85,8 +85,10 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
 - **XP:** Prestige (Rang mit 10 Titeln × 3 Sternen, Profilbilder, Rahmen, Saison-Pass).
 - **Testlabor:** Depot bauen, Backtest über 1, 5 oder 10 Jahre, dann als Startdepot ins Match.
   Der Backtest rechnet mit echten Monatsschlusskursen (dividendenbereinigt, in EUR) aus `assets/prices/monthly.json`.
-  Aktualisieren: `python3 tools/prices/fetch_monthly.py` (Quelle Yahoo Finance). Werte ohne Daten dort bekommen
-  einen Beispielverlauf und werden im Backtest genannt; wird ein Wert erst später gehandelt, beginnt der Backtest später.
+  Aktualisieren: `python3 tools/prices/fetch_monthly.py` (Quelle Yahoo Finance). Werte ohne eigene Kursreihe
+  (Spiel-ETFs ohne echtes Vorbild, zu neue oder übernommene Werte) werden über einen vergleichbaren echten ETF/Index
+  angenähert (`tools/prices/mapping.py`, Hebel/Short aus Tageskursen mit täglicher Neugewichtung) und im Backtest so
+  gekennzeichnet. Wird ein Wert erst später gehandelt, beginnt der Backtest später.
   Kennzahlen: Rendite p.a. (CAGR), Schwankung (Std. der Monatsrenditen × √12), Max. Rückgang (Monatsschluss),
   Sharpe Ratio (mittlere Überrendite über 2 % sicheren Zins, annualisiert, durch Schwankung).
   1.138 Werte in lib/data/catalog.dart: 925 Aktien (S&P 500, DAX, MDAX und SDAX-Auswahl, Europa, Schweiz, Großbritannien,

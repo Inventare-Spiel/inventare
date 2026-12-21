@@ -18,6 +18,10 @@ abstract class PriceRepository {
 
   /// true, wenn für [symbol] echte historische Kurse vorliegen (sonst Beispielverlauf).
   bool hasRealPrices(String symbol);
+
+  /// Wenn die Kurse von [symbol] über einen vergleichbaren echten ETF/Index angenähert sind:
+  /// dessen Kürzel (z. B. "EWG" oder "QQQ ×-1"), sonst null.
+  String? approximatedBy(String symbol);
 }
 
 /// Beispieldaten, solange kein Server verbunden ist. Deterministisch,
@@ -44,6 +48,8 @@ class DemoPriceRepository implements PriceRepository {
   String get sourceNote => 'Beispieldaten (keine echten Kurse)';
   @override
   bool hasRealPrices(String symbol) => false;
+  @override
+  String? approximatedBy(String symbol) => null;
 
   List<PricePoint> _gen(String symbol) => _cache.putIfAbsent(symbol, () {
     final a = assetBySymbol(symbol);
@@ -96,6 +102,8 @@ class SupabasePriceRepository implements PriceRepository {
   String get sourceNote => 'Kurse: Twelve Data, CoinGecko · Tagesschluss, zeitverzögert';
   @override
   bool hasRealPrices(String symbol) => true;
+  @override
+  String? approximatedBy(String symbol) => null;
 
   @override
   Future<Map<String, List<PricePoint>>> monthly(Set<String> symbols, int months) async {
@@ -123,10 +131,11 @@ class BundledPriceRepository implements PriceRepository {
 
   final List<DateTime> monthDates;
   final Map<String, List<double?>> _prices;
+  final Map<String, String> _proxies;
   final String updated;
   final DemoPriceRepository _demo = DemoPriceRepository();
 
-  BundledPriceRepository._(this.monthDates, this._prices, this.updated);
+  BundledPriceRepository._(this.monthDates, this._prices, this._proxies, this.updated);
 
   /// Liest die JSON-Daten (Format siehe tools/prices/fetch_monthly.py).
   factory BundledPriceRepository.fromJson(Map<String, dynamic> j) {
@@ -136,7 +145,8 @@ class BundledPriceRepository implements PriceRepository {
     final prices = <String, List<double?>>{
       for (final e in (j['prices'] as Map<String, dynamic>).entries) e.key: [for (final v in e.value as List) (v as num?)?.toDouble()],
     };
-    return BundledPriceRepository._(months, prices, j['updated'] as String? ?? '');
+    final proxies = (j['proxies'] as Map<String, dynamic>? ?? const {}).map((k, v) => MapEntry(k, v as String));
+    return BundledPriceRepository._(months, prices, proxies, j['updated'] as String? ?? '');
   }
 
   static Future<BundledPriceRepository> load() async =>
@@ -155,6 +165,9 @@ class BundledPriceRepository implements PriceRepository {
 
   @override
   bool hasRealPrices(String symbol) => _prices.containsKey(symbol);
+
+  @override
+  String? approximatedBy(String symbol) => _proxies[symbol];
 
   @override
   Future<Map<String, List<PricePoint>>> monthly(Set<String> symbols, int months) async {

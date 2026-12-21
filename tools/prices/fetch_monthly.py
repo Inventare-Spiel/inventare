@@ -12,6 +12,8 @@ Schreibt assets/prices/monthly.json:
      "prices": {"IWDA": [12.34, ...], ...}}
 Monate vor dem Börsengang eines Werts sind null. Der letzte Monat ist der laufende
 (letzter verfügbarer Tageskurs).
+"proxies" nennt Werte, die über einen vergleichbaren echten ETF/Index angenähert sind
+(siehe mapping.py), mit dessen Kürzel.
 """
 import concurrent.futures
 import datetime as dt
@@ -23,6 +25,9 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from mapping import PROXY, SAME  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CATALOG = ROOT / 'lib' / 'data' / 'catalog.dart'
@@ -37,7 +42,8 @@ SUFFIX = {
 # Yahoo-Wechselkurs "EURxxx=X" = xxx pro 1 EUR. Teiler für Unterwährungen (Pence, Agorot).
 FX = {'USD': ('EURUSD=X', 1), 'GBP': ('EURGBP=X', 1), 'GBp': ('EURGBP=X', 100), 'CHF': ('EURCHF=X', 1),
       'SEK': ('EURSEK=X', 1), 'DKK': ('EURDKK=X', 1), 'NOK': ('EURNOK=X', 1), 'JPY': ('EURJPY=X', 1),
-      'CAD': ('EURCAD=X', 1), 'HKD': ('EURHKD=X', 1), 'AUD': ('EURAUD=X', 1)}
+      'CAD': ('EURCAD=X', 1), 'HKD': ('EURHKD=X', 1), 'AUD': ('EURAUD=X', 1), 'KRW': ('EURKRW=X', 1),
+      'INR': ('EURINR=X', 1), 'ILA': ('EURILS=X', 100), 'ZAc': ('EURZAR=X', 100)}
 
 
 def catalog():
@@ -53,6 +59,17 @@ def catalog():
 
 
 def yahoo_ticker(sym, cls, prov):
+    """(Yahoo-Kürzel, Hebel, angenähert?)"""
+    if sym in SAME:
+        return SAME[sym], 1, False
+    if sym in PROXY:
+        p = PROXY[sym]
+        t, k = p if isinstance(p, tuple) else (p, 1)
+        return t, k, True
+    return _rule_ticker(sym, cls, prov), 1, False
+
+
+def _rule_ticker(sym, cls, prov):
     if cls == 'crypto':
         return f'{sym}-USD'
     if ':' in prov:
@@ -66,8 +83,8 @@ def month_key(ts):
     return f'{d.year:04d}-{d.month:02d}'
 
 
-def fetch(ticker, tries=4):
-    url = f'https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(ticker)}?range=11y&interval=1mo&events=div,splits'
+def fetch(ticker, tries=6, interval='1mo'):
+    url = f'https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(ticker)}?range=11y&interval={interval}&events=div,splits'
     for i in range(tries):
         try:
             req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
@@ -78,6 +95,8 @@ def fetch(ticker, tries=4):
             ts = res.get('timestamp') or []
             ind = res['indicators']
             closes = (ind.get('adjclose') or [{}])[0].get('adjclose') or ind['quote'][0]['close']
+            if interval != '1mo':
+                return cur, [(t, c) for t, c in zip(ts, closes) if c is not None and c > 0]
             series = {}
             for t, c in zip(ts, closes):
                 if c is not None and c > 0:
@@ -86,10 +105,53 @@ def fetch(ticker, tries=4):
         except urllib.error.HTTPError as e:
             if e.code == 404:
                 return None, {}
-            time.sleep(2 ** i)
+            time.sleep(5 * 2 ** i)  # 429: zu viele Anfragen
         except Exception:
             time.sleep(2 ** i)
     return None, {}
+
+
+def fetch_leveraged(ticker, k):
+    """Hebel-/Short-Produkt: tägliche Rendite × k, täglich neu gewichtet, Monatsende."""
+    cur, days = fetch(ticker, interval='1d')
+    if not days:
+        return None, {}
+    v, series = 100.0, {}
+    series[month_key(days[0][0])] = v
+    for (_, a), (t, b) in zip(days, days[1:]):
+        v *= max(1 + k * (b / a - 1), 0.0001)
+        series[month_key(t)] = v
+    return cur, series
+
+
+def clean(row, crypto):
+    """Offensichtliche Datenfehler bei Yahoo beheben.
+
+    - Aktien/ETFs: Sprung um Faktor ~100 = Pence/Pfund- bzw. Einheitenwechsel -> Rest umrechnen.
+    - Aktien/ETFs: einzelner Ausreißer, der im Folgemonat zurückspringt -> Mittelwert der Nachbarn.
+    - Krypto: Sprung um mehr als Faktor 20 = Kurse eines anderen Tokens vor dem Start -> davor verwerfen.
+    """
+    r = list(row)
+    idx = [i for i, v in enumerate(r) if v is not None]
+    if crypto:
+        for a, b in zip(idx, idx[1:]):
+            q = r[b] / r[a]
+            if q > 20 or q < 1 / 20:
+                for j in range(b):
+                    r[j] = None
+        return r
+    for a, b in zip(idx, idx[1:]):
+        q = r[b] / r[a]
+        for f in (100, 1 / 100):
+            if 0.5 * f < q < 2 * f:
+                for j in range(b, len(r)):
+                    if r[j] is not None:
+                        r[j] /= f
+    for i in range(1, len(r) - 1):
+        a, b, c = r[i - 1], r[i], r[i + 1]
+        if a and b and c and ((b / a > 3 and c / b < 1 / 3) or (b / a < 1 / 3 and c / b > 3)):
+            r[i] = (a * c) ** 0.5
+    return r
 
 
 def month_list(n):
@@ -115,45 +177,57 @@ def main():
     for cur, (t, _) in FX.items():
         if t not in fx:
             fx[t] = fetch(t)[1]
-    prices, missing = {}, []
+    prices, missing, proxies = {}, [], {}
+    cache = {}
+
+    def series_for(t, k):
+        if (t, k) not in cache:
+            cache[(t, k)] = fetch(t) if k == 1 else fetch_leveraged(t, k)
+        return cache[(t, k)]
 
     def one(a):
         sym, cls, prov = a
-        return a, fetch(yahoo_ticker(sym, cls, prov))
+        t, k, approx = yahoo_ticker(sym, cls, prov)
+        return a, t, k, approx, series_for(t, k)
 
-    with concurrent.futures.ThreadPoolExecutor(6) as ex:
-        for (sym, cls, prov), (cur, series) in ex.map(one, assets):
-            if not series:
-                missing.append(sym)
-                continue
-            if cur != 'EUR' and cur not in FX:
-                missing.append(f'{sym}({cur})')
-                continue
-            row = []
-            for mo in months:
-                v = series.get(mo)
-                if v is not None and cur != 'EUR':
-                    t, div = FX[cur]
-                    r = fx[t].get(mo)
-                    v = v / div / r if r else None
-                row.append(sig(v) if v is not None else None)
-            # Lücken mitten in der Reihe mit dem Vormonat füllen (kein Handel = Kurs unverändert)
-            first = next((i for i, v in enumerate(row) if v is not None), None)
-            if first is None or row[-1] is None and row[-2] is None:
-                missing.append(sym)
-                continue
-            for i in range(first + 1, len(row)):
-                if row[i] is None:
-                    row[i] = row[i - 1]
-            prices[sym] = row
+    with concurrent.futures.ThreadPoolExecutor(4) as ex:
+        results = list(ex.map(one, assets))
+    for (sym, cls, prov), t, k, approx, (cur, series) in results:
+        if not series:
+            missing.append(f'{sym}->{t}')
+            continue
+        if cur != 'EUR' and cur not in FX:
+            missing.append(f'{sym}({cur})')
+            continue
+        row = []
+        for mo in months:
+            v = series.get(mo)
+            if v is not None and cur != 'EUR':
+                ft, div = FX[cur]
+                r = fx[ft].get(mo)
+                v = v / div / r if r else None
+            row.append(sig(v) if v is not None else None)
+        row = [sig(v) if v is not None else None for v in clean(row, cls == 'crypto')]
+        # Lücken mitten in der Reihe mit dem Vormonat füllen (kein Handel = Kurs unverändert)
+        first = next((i for i, v in enumerate(row) if v is not None), None)
+        if first is None or row[-1] is None and row[-2] is None:
+            missing.append(f'{sym}->{t}')
+            continue
+        for i in range(first + 1, len(row)):
+            if row[i] is None:
+                row[i] = row[i - 1]
+        prices[sym] = row
+        if approx:
+            proxies[sym] = t if k == 1 else f'{t} ×{k}'
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps({
         'source': 'Yahoo Finance (dividendenbereinigte Monatsschlusskurse, in EUR umgerechnet)',
         'updated': dt.date.today().isoformat(),
         'months': months,
         'prices': prices,
+        'proxies': proxies,
     }, separators=(',', ':')), encoding='utf-8')
-    print(f'{len(prices)} von {len(assets)} Werten, fehlend: {len(missing)}', file=sys.stderr)
+    print(f'{len(prices)} von {len(assets)} Werten ({len(proxies)} angenähert), fehlend: {len(missing)}', file=sys.stderr)
     print(' '.join(missing), file=sys.stderr)
 
 
