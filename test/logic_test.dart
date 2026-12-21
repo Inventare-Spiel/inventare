@@ -173,14 +173,14 @@ void main() {
       expect(plan.orders.first.isBuy, isFalse, reason: 'erst verkaufen');
     });
 
-    test('Neobroker: 1 € pro Order, kein Spread, Handelssaal-Rabatt bleibt', () {
+    test('Neobroker: 1 € pro Order plus kleiner Spread, Handelssaal-Rabatt bleibt', () {
       final plan = planRebalance(from: const [], to: const [Holding('BTC', 1)], value: 1000, classOf: cls, freeLeft: 0, discount: .2);
       expect(plan.fees, closeTo(0.8, 1e-9));
-      expect(plan.spread, 0);
+      expect(plan.spread, closeTo(4, 1e-9), reason: '0,4 % Krypto-Spread');
       final big = planRebalance(from: const [], to: const [Holding('IWDA', 1)], value: 10000, classOf: cls, freeLeft: 0);
-      expect(big.total, closeTo(1, 1e-9), reason: 'auch große Orders kosten nur 1 €');
+      expect(big.total, closeTo(6, 1e-9), reason: '1 € Gebühr + 0,05 % ETF-Spread');
       final free = planRebalance(from: const [], to: const [Holding('IWDA', 1)], value: 10000, classOf: cls, freeLeft: 1);
-      expect(free.total, 0, reason: 'Gratis-Order kostet nichts');
+      expect(free.total, closeTo(5, 1e-9), reason: 'Gratis-Order spart nur die 1 €');
     });
   });
 
