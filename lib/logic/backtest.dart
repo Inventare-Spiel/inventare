@@ -20,12 +20,16 @@ class BacktestResult {
   });
 
   double get endValue => values.isEmpty ? 0 : values.last.close;
+  DateTime get startDate => values.first.date;
+  DateTime get endDate => values.last.date;
 }
 
 /// Simuliert einen Index auf Monatsbasis.
 ///
-/// [prices] enthält pro Symbol Monatsschlusskurse mit identischen Datumswerten
-/// (gleiche Länge, gleiche Reihenfolge). Gewichte werden auf 1 normiert.
+/// [prices] enthält pro Symbol Monatsschlusskurse (in EUR, aufsteigend sortiert).
+/// Gerechnet wird nur über Monate, für die ALLE Werte einen Kurs haben: Wird ein Wert
+/// erst später gehandelt (z. B. ETF-Auflage), beginnt der Backtest mit diesem Monat.
+/// Gewichte werden auf 1 normiert.
 BacktestResult runBacktest({
   required Map<String, List<PricePoint>> prices,
   required List<Holding> holdings,
@@ -33,29 +37,33 @@ BacktestResult runBacktest({
   Rebalancing rebalancing = Rebalancing.yearly,
   double riskFree = 0.02,
 }) {
-  final active = holdings.where((h) => h.weight > 0 && prices.containsKey(h.symbol)).toList();
+  final active = holdings.where((h) => h.weight > 0 && (prices[h.symbol]?.isNotEmpty ?? false)).toList();
   if (active.isEmpty) {
     throw ArgumentError('Keine Werte mit Gewicht und Kursdaten');
   }
-  final n = active.map((h) => prices[h.symbol]!.length).reduce(min);
+  // Kurse je Symbol nach Monat, dann nur gemeinsame Monate verwenden.
+  DateTime key(DateTime d) => DateTime(d.year, d.month);
+  final byMonth = {
+    for (final h in active) h.symbol: {for (final p in prices[h.symbol]!) key(p.date): p.close},
+  };
+  final dates = byMonth[active.first.symbol]!.keys.where((d) => byMonth.values.every((m) => m.containsKey(d))).toList()..sort();
+  final n = dates.length;
   if (n < 2) throw ArgumentError('Zu wenige Kurspunkte');
   final totalW = active.fold<double>(0, (a, h) => a + h.weight);
-  final dates = prices[active.first.symbol]!;
-  final offset = {for (final h in active) h.symbol: prices[h.symbol]!.length - n};
 
-  double px(String s, int i) => prices[s]![offset[s]! + i].close;
+  double px(String s, int i) => byMonth[s]![dates[i]]!;
 
+  final step = switch (rebalancing) {
+    Rebalancing.none => 0,
+    Rebalancing.yearly => 12,
+    Rebalancing.quarterly => 3,
+  };
   // Stückzahlen je Wert
   var units = {for (final h in active) h.symbol: startCapital * h.weight / totalW / px(h.symbol, 0)};
   final out = <PricePoint>[];
   for (var i = 0; i < n; i++) {
     final value = active.fold<double>(0, (a, h) => a + units[h.symbol]! * px(h.symbol, i));
-    out.add(PricePoint(dates[dates.length - n + i].date, value));
-    final step = switch (rebalancing) {
-      Rebalancing.none => 0,
-      Rebalancing.yearly => 12,
-      Rebalancing.quarterly => 3,
-    };
+    out.add(PricePoint(dates[i], value));
     if (step > 0 && i > 0 && i % step == 0) {
       units = {for (final h in active) h.symbol: value * h.weight / totalW / px(h.symbol, i)};
     }
@@ -63,6 +71,12 @@ BacktestResult runBacktest({
   return summarize(out, riskFree: riskFree);
 }
 
+/// Kennzahlen aus Monatswerten.
+///
+/// - Rendite p.a. (CAGR): (Ende / Start)^(1 / Jahre) − 1, Jahre = Monate / 12.
+/// - Schwankung: Standardabweichung der Monatsrenditen (Stichprobe, n − 1) × √12.
+/// - Max. Rückgang: größter Verlust vom bisherigen Höchststand (Monatsschluss).
+/// - Sharpe Ratio: mittlere Überrendite pro Monat über dem sicheren Zins × 12, geteilt durch die Schwankung.
 BacktestResult summarize(List<PricePoint> v, {double riskFree = 0.02}) {
   final total = v.last.close / v.first.close - 1;
   final years = (v.length - 1) / 12;
@@ -72,8 +86,9 @@ BacktestResult summarize(List<PricePoint> v, {double riskFree = 0.02}) {
     rets.add(v[i].close / v[i - 1].close - 1);
   }
   final mean = rets.reduce((a, b) => a + b) / rets.length;
-  final variance = rets.fold<double>(0, (a, r) => a + pow(r - mean, 2)) / rets.length;
+  final variance = rets.length < 2 ? 0.0 : rets.fold<double>(0, (a, r) => a + pow(r - mean, 2)) / (rets.length - 1);
   final vol = sqrt(variance) * sqrt(12);
+  final rfMonthly = pow(1 + riskFree, 1 / 12) - 1;
   var peak = v.first.close;
   var mdd = 0.0;
   for (final p in v) {
@@ -86,7 +101,7 @@ BacktestResult summarize(List<PricePoint> v, {double riskFree = 0.02}) {
     cagr: cagr.toDouble(),
     volatility: vol,
     maxDrawdown: mdd,
-    sharpe: vol == 0 ? 0 : (cagr - riskFree) / vol,
+    sharpe: vol < 1e-12 ? 0 : (mean - rfMonthly) * 12 / vol,
   );
 }
 

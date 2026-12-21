@@ -82,6 +82,11 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
 - **Profilkarte:** Tipp auf einen Gegner oder Ligaspieler zeigt Bild, Rahmen, Titel, aktuelle und beste Liga sowie einen Vergleich mit dir.
 - **XP:** Prestige (Rang mit 10 Titeln × 3 Sternen, Profilbilder, Rahmen, Saison-Pass).
 - **Testlabor:** Depot bauen, Backtest über 1, 5 oder 10 Jahre, dann als Startdepot ins Match.
+  Der Backtest rechnet mit echten Monatsschlusskursen (dividendenbereinigt, in EUR) aus `assets/prices/monthly.json`.
+  Aktualisieren: `python3 tools/prices/fetch_monthly.py` (Quelle Yahoo Finance). Werte ohne Daten dort bekommen
+  einen Beispielverlauf und werden im Backtest genannt; wird ein Wert erst später gehandelt, beginnt der Backtest später.
+  Kennzahlen: Rendite p.a. (CAGR), Schwankung (Std. der Monatsrenditen × √12), Max. Rückgang (Monatsschluss),
+  Sharpe Ratio (mittlere Überrendite über 2 % sicheren Zins, annualisiert, durch Schwankung).
   1.138 Werte in lib/data/catalog.dart: 925 Aktien (S&P 500, DAX, MDAX und SDAX-Auswahl, Europa, Schweiz, Großbritannien,
   Asien und beliebte US-Wachstumswerte), 93 ETFs, 93 Kryptos und weitere Klassen. Erzeugt mit tools/catalog/mkcat2.py.
   Die Suche findet Name, Kürzel, ISIN, Region und Stichworte (z. B. "Google", "Ozempic", "nestle" ohne Akzent).
