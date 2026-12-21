@@ -1,7 +1,9 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import 'island.dart';
 import 'island_sky.dart';
 
 /// Leben rund um die Insel: Flugzeug, Möwen, Wal, Turmspringer am Steg, Segelboot (kentert ab und zu)
@@ -33,9 +35,11 @@ class SeaLife {
   }
 
   // ---------- Flugzeug ----------
-  static const planeCycle = 64.0, planeFlight = 16.0;
+  /// Das Flugzeug fliegt in Höhe [planeAlt] entlang einer Rasterachse quer über die Insel,
+  /// vom Festland zum Festland, und wird perspektivisch (isometrisch) gezeichnet.
+  static const planeCycle = 64.0, planeFlight = 18.0, planeAlt = 70.0;
 
-  /// Liefert (Fortschritt 0..1, Richtung) während eines Überflugs, sonst null.
+  /// Liefert (Fortschritt 0..1, Richtung ±1) während eines Überflugs, sonst null.
   static (double, double)? plane(double t) {
     final n = (t / planeCycle).floor();
     final start = n * planeCycle + 6 + IslandSky.hash(n, 20) % 30;
@@ -44,69 +48,112 @@ class SeaLife {
     return (u, IslandSky.hash(n, 21) % 2 == 0 ? 1.0 : -1.0);
   }
 
-  static Offset _planeAt(double u, double dir, int n) {
-    final y0 = -120.0 + IslandSky.hash(n, 22) % 60, y1 = 60.0 + IslandSky.hash(n, 23) % 90;
-    final x = dir > 0 ? -90 + 600 * u : 510 - 600 * u;
-    return Offset(x, y1 + (y0 - y1) * u);
+  /// Rasterpunkt (gx, gy) des Flugzeugs und ob es entlang gx fliegt.
+  static (Offset, bool) _planeGrid(double u, double dir, int n) {
+    final alongX = IslandSky.hash(n, 22) % 2 == 0;
+    final lane = .2 + (IslandSky.hash(n, 23) % 7) * .55;
+    final p = -22 + 48 * (dir > 0 ? u : 1 - u);
+    return (alongX ? Offset(p, lane) : Offset(lane, p), alongX);
+  }
+
+  static Offset _tile(Offset g) => IslandView.tile(g.dx, g.dy);
+
+  static Path _planeShape() => Path()
+    // Rumpf, Flügel und Höhenleitwerk in Draufsicht (Nase zeigt nach +x)
+    ..addRRect(RRect.fromRectAndRadius(const Rect.fromLTRB(-10.5, -1.5, 7.5, 1.5), const Radius.circular(1.5)))
+    ..addPath(
+      Path()
+        ..moveTo(2, -1)
+        ..lineTo(-2.5, -10)
+        ..lineTo(-5, -10)
+        ..lineTo(-2.5, -1)
+        ..lineTo(-2.5, 1)
+        ..lineTo(-5, 10)
+        ..lineTo(-2.5, 10)
+        ..lineTo(2, 1)
+        ..close(),
+      Offset.zero,
+    )
+    ..addPath(
+      Path()
+        ..moveTo(-7.5, -1)
+        ..lineTo(-10, -4.5)
+        ..lineTo(-11.2, -4.5)
+        ..lineTo(-10.2, -1)
+        ..lineTo(-10.2, 1)
+        ..lineTo(-11.2, 4.5)
+        ..lineTo(-10, 4.5)
+        ..lineTo(-7.5, 1)
+        ..close(),
+      Offset.zero,
+    );
+
+  /// Zeichnet die Form in die Rasterebene am Punkt [at] (Bildschirm), Nase entlang der Flugrichtung.
+  static void _inGridPlane(Canvas c, Offset at, double ang, void Function() draw) {
+    c.save();
+    c.translate(at.dx, at.dy);
+    // Rasterebene: eine Einheit in gx = (tw, th), in gy = (-tw, th); 30 Formeinheiten = 1 Rasterfeld
+    c.transform(Float64List.fromList([IslandView.tw / 30, IslandView.th / 30, 0, 0, -IslandView.tw / 30, IslandView.th / 30, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
+    c.rotate(ang);
+    draw();
+    c.restore();
+  }
+
+  static (Offset, double, Offset)? _planeNow(double t) {
+    final p = plane(t);
+    if (p == null) return null;
+    final (u, dir) = p;
+    final n = (t / planeCycle).floor();
+    final (g, alongX) = _planeGrid(u, dir, n);
+    final ang = alongX ? (dir > 0 ? 0.0 : math.pi) : (dir > 0 ? math.pi / 2 : -math.pi / 2);
+    return (g, ang, Offset(u, dir));
+  }
+
+  /// Schatten auf Meer und Insel (vor dem Wetter gezeichnet).
+  static void drawPlaneShadow(Canvas c, double t) {
+    final now = _planeNow(t);
+    if (now == null) return;
+    final (g, ang, _) = now;
+    _inGridPlane(c, _tile(g) + const Offset(10, 6), ang, () => c.drawPath(_planeShape(), _fill(Colors.black.withValues(alpha: .13))));
   }
 
   static void drawPlane(Canvas c, double t) {
-    final p = plane(t);
-    if (p == null) return;
-    final (u, dir) = p;
+    final now = _planeNow(t);
+    if (now == null) return;
+    final (g, ang, ud) = now;
     final n = (t / planeCycle).floor();
-    final pos = _planeAt(u, dir, n);
-    final back = _planeAt(math.max(0, u - .02), dir, n);
-    final ang = math.atan2(pos.dy - back.dy, pos.dx - back.dx);
-    // Kondensstreifen
-    for (final side in [-1.6, 1.6]) {
-      final off = Offset(-math.sin(ang), math.cos(ang)) * side;
-      const steps = 14;
+    final lift = const Offset(0, -planeAlt);
+    // Kondensstreifen hinter beiden Triebwerken, in der Flugebene
+    final side = Offset(-math.sin(ang), math.cos(ang)) * .14;
+    for (final sd in [-1.0, 1.0]) {
+      const steps = 16;
       for (var i = 0; i < steps; i++) {
-        final a = _planeAt(math.max(0, u - i * .012), dir, n) + off, b = _planeAt(math.max(0, u - (i + 1) * .012), dir, n) + off;
-        c.drawLine(a, b, _stroke(Colors.white.withValues(alpha: .55 * (1 - i / steps)), 1.4 + i * .12));
+        final a = _planeGrid(math.max(0, ud.dx - i * .011), ud.dy, n).$1, b = _planeGrid(math.max(0, ud.dx - (i + 1) * .011), ud.dy, n).$1;
+        c.drawLine(_tile(a + side * sd) + lift, _tile(b + side * sd) + lift, _stroke(Colors.white.withValues(alpha: .6 * (1 - i / steps)), 1.2 + i * .14));
       }
     }
-    // Schatten auf dem Meer
-    c.save();
-    c.translate(pos.dx + 26, pos.dy + 90);
-    c.rotate(ang);
-    c.drawOval(Rect.fromCenter(center: Offset.zero, width: 16, height: 3), _fill(Colors.black.withValues(alpha: .08)));
-    c.restore();
-    c.save();
-    c.translate(pos.dx, pos.dy);
-    c.rotate(ang);
-    c.scale(1.35);
-    final body = Paint()..color = const Color(0xFFF8FAFC);
-    // Flügel und Leitwerk
-    c.drawPath(
-      Path()
-        ..moveTo(1.5, 0)
-        ..lineTo(-2.5, -9)
-        ..lineTo(-4.5, -9)
-        ..lineTo(-2.5, 0)
-        ..lineTo(-4.5, 9)
-        ..lineTo(-2.5, 9)
-        ..close(),
-      Paint()..color = const Color(0xFFCBD5E1),
-    );
-    c.drawPath(
-      Path()
-        ..moveTo(-7.5, 0)
-        ..lineTo(-10, -3.6)
-        ..lineTo(-11, -3.6)
-        ..lineTo(-10, 0)
-        ..lineTo(-11, 3.6)
-        ..lineTo(-10, 3.6)
-        ..close(),
-      Paint()..color = const Color(0xFFCBD5E1),
-    );
-    c.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTRB(-10.5, -1.4, 7, 1.4), const Radius.circular(1.4)), body);
-    c.drawRect(const Rect.fromLTRB(-9, -.35, 5, .35), Paint()..color = const Color(0xFFEF4444));
-    c.drawCircle(const Offset(5.4, 0), .7, Paint()..color = const Color(0xFF1E3A8A));
-    // Blinklicht
-    if ((t * 1.5) % 1 < .15) c.drawCircle(const Offset(-3.6, 9), 1, _fill(const Color(0xFFEF4444)));
-    c.restore();
+    final at = _tile(g) + lift;
+    final shape = _planeShape();
+    // Rumpf-Unterseite (etwas tiefer), dann Oberseite
+    _inGridPlane(c, at + const Offset(0, 1.6), ang, () => c.drawPath(shape, _fill(const Color(0xFF94A3B8))));
+    _inGridPlane(c, at, ang, () {
+      c.drawPath(shape, _fill(const Color(0xFFF8FAFC)));
+      c.drawPath(shape, _stroke(const Color(0xFF64748B), .5));
+      c.drawRect(const Rect.fromLTRB(-9, -.4, 5.5, .4), _fill(const Color(0xFFEF4444)));
+      c.drawPath(
+        Path()
+          ..moveTo(-10.4, -.9)
+          ..lineTo(-12.6, 0)
+          ..lineTo(-10.4, .9)
+          ..close(),
+        _fill(const Color(0xFFEF4444)),
+      );
+      c.drawCircle(const Offset(6.2, 0), .9, _fill(const Color(0xFF1E3A8A)));
+      if ((t * 1.5) % 1 < .15) {
+        c.drawCircle(const Offset(-3.8, 9.6), 1.1, _fill(const Color(0xFFEF4444)));
+        c.drawCircle(const Offset(-3.8, -9.6), 1.1, _fill(const Color(0xFF22C55E)));
+      }
+    });
   }
 
   // ---------- Möwen ----------
@@ -380,8 +427,51 @@ class SeaLife {
     c.drawPath(Path()..addArc(Rect.fromCircle(center: b + const Offset(0, -.8), radius: 1.25), math.pi, math.pi), _fill(const Color(0xFF1F2937)));
   }
 
+  // ---------- Festland ----------
+  /// Autos auf den Küstenstraßen, Schiffe entlang der Küsten, Windräder auf den Feldern.
+  static void drawMainland(Canvas c, double t) {
+    const cols = [Color(0xFFEF4444), Color(0xFF2563EB), Color(0xFFF8FAFC), Color(0xFFFACC15), Color(0xFF16A34A)];
+    for (final (road, g0, g1) in [(-18.0, -34.0, -4.0), (18.0, 2.0, 32.0)]) {
+      for (var i = 0; i < 6; i++) {
+        final dir = i.isEven ? 1.0 : -1.0;
+        final len = g1 - g0;
+        final p = ((t * (.42 + i * .03) + i * len / 6) % len);
+        final gy = dir > 0 ? g0 + p : g1 - p;
+        IslandLife.draw(c, LifeObject('car', road + .06 * dir, gy, alongX: false, color: cols[(i + (road > 0 ? 2 : 0)) % 5], step: dir > 0 ? 1 : 0));
+      }
+    }
+    for (final (gx, g0, g1, sp) in [(-14.2, -36.0, -2.0, .16), (14.1, 0.0, 34.0, .13)]) {
+      final gy = g0 + (t * sp) % (g1 - g0);
+      IslandLife.draw(c, LifeObject('ship', gx, gy, alongX: false));
+    }
+    for (var i = 0; i < 6; i++) {
+      final base = IslandView.tile(22.6 + (i % 2) * 1.7, 4.0 + i * 5.2);
+      const h = 34.0;
+      final hub = base + const Offset(0, -h);
+      c.drawOval(Rect.fromCenter(center: base, width: 7, height: 2.6), _fill(Colors.black.withValues(alpha: .15)));
+      c.drawPath(
+        Path()
+          ..moveTo(base.dx - 1.4, base.dy)
+          ..lineTo(base.dx + 1.4, base.dy)
+          ..lineTo(hub.dx + .6, hub.dy)
+          ..lineTo(hub.dx - .6, hub.dy)
+          ..close(),
+        _fill(const Color(0xFFF1F5F9)),
+      );
+      final a0 = t * 1.6 + i * 1.3;
+      for (var k = 0; k < 3; k++) {
+        final a = a0 + k * 2 * math.pi / 3;
+        // Rotorebene leicht schräg (zum Betrachter gedreht)
+        final tip = hub + Offset(math.cos(a) * 15 * .55, math.sin(a) * 15);
+        c.drawLine(hub, tip, _stroke(const Color(0xFFE2E8F0), 1.6));
+      }
+      c.drawCircle(hub, 1.4, _fill(const Color(0xFFCBD5E1)));
+    }
+  }
+
   /// Alles auf dem Wasser (wird vor dem Wetter gezeichnet).
   static void drawSea(Canvas c, double t) {
+    drawPlaneShadow(c, t);
     drawSwimmers(c, t);
     drawWhale(c, t);
     drawSailboat(c, t);

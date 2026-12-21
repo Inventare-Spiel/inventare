@@ -91,16 +91,40 @@ class IslandSky {
   static Offset coinPos(double t) => IslandView.tile(2.0, 4.35) + Offset(0, -24 + 1.6 * math.sin(t * 3));
 
   // ---------- Zeichnen ----------
-  static bool isWater(Offset p) {
+  /// Rasterkoordinaten eines Bildpunkts.
+  static Offset grid(Offset p) {
     final a = (p.dx - IslandView.ox) / IslandView.tw, b = (p.dy - IslandView.oy) / IslandView.th;
-    final x = (a + b) / 2, y = (b - a) / 2;
-    return x < -1.05 || x > 6.05 || y < -1.05 || y > 4.05;
+    return Offset((a + b) / 2, (b - a) / 2);
   }
 
-  static final List<Offset> _wavePts = [
-    for (var i = -2; i < 15; i++)
-      for (var j = -8; j < 21; j++) Offset(8 + i * 32 + (j % 2) * 16 + (hash(i * 13 + j + 500, 8) % 9), 6 + j * 23 + hash(i * 13 + j + 500, 9) % 7),
-  ].where(isWater).toList();
+  /// Kleine Inseln (Mitte, Halbachsen) aus tools/art/island.js.
+  static const islets = [(Offset(342, 72), 36.0, 17.0), (Offset(88, 270), 46.0, 18.0), (Offset(264, 65), 20.0, 9.0)];
+
+  /// Küstenlinien des Festlands (wie coastG in tools/art/island.js), in Rasterkoordinaten.
+  static double coastTL(double gy) => -15.8 + .5 * math.sin(gy * .42 + 1) + .3 * math.sin(gy * 1.07) + .12 * math.sin(gy * 2.9);
+  static double coastBR(double gy) => 15.8 + .5 * math.sin(gy * .47 + 2) + .3 * math.sin(gy * 1.21 + 1) + .12 * math.sin(gy * 3.1);
+
+  static bool isWater(Offset p) {
+    final g = grid(p);
+    if (!(g.dx < -1.05 || g.dx > 6.05 || g.dy < -1.05 || g.dy > 4.05)) return false;
+    if (g.dx < coastTL(g.dy) + 1.3 || g.dx > coastBR(g.dy) - 1.3) return false;
+    for (final (c, rx, ry) in islets) {
+      final d = p - c;
+      if ((d.dx * d.dx) / (rx * rx) + (d.dy * d.dy) / (ry * ry) < 1) return false;
+    }
+    return true;
+  }
+
+  static final Map<Rect, List<Offset>> _waveCache = {};
+
+  /// Wellenpunkte für den sichtbaren Meeresbereich (einmal je Bereich berechnet).
+  static List<Offset> _wavePts(Rect r) => _waveCache.putIfAbsent(r, () {
+    final i0 = (r.left / 32).floor() - 1, i1 = (r.right / 32).ceil() + 1, j0 = (r.top / 23).floor() - 1, j1 = (r.bottom / 23).ceil() + 1;
+    return [
+      for (var i = i0; i < i1; i++)
+        for (var j = j0; j < j1; j++) Offset(8 + i * 32 + (j % 2) * 16 + (hash(i * 13 + j + 500, 8) % 9), 6 + j * 23 + hash(i * 13 + j + 500, 9) % 7),
+    ].where(isWater).toList();
+  });
 
   /// Bewegte Schaumkronen auf dem Meer, bei Sturm höher, dichter und weißer.
   static void drawWaves(Canvas c, double t) {
@@ -108,11 +132,12 @@ class IslandSky {
     final p = Paint()
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
-    for (var i = 0; i < _wavePts.length; i++) {
+    final pts = _wavePts(area);
+    for (var i = 0; i < pts.length; i++) {
       final ph = t * (1.1 + 1.6 * s) + i * 1.7;
       final vis = .5 + .5 * math.sin(ph);
       if (i % 3 != 0 && s < .05) continue;
-      final o = _wavePts[i] + Offset(4 * math.sin(t * .4 + i), 0);
+      final o = pts[i] + Offset(4 * math.sin(t * .4 + i), 0);
       // unregelmäßig: jede Welle hat ihre eigene Größe, manche sind kleine Doppelkämme
       final sz = .55 + (hash(i, 10) % 10) / 9;
       final h = (2 + 3.5 * s) * sz;
@@ -247,7 +272,14 @@ class IslandSky {
   }
 
   /// Sichtbarer Bereich rund um die Insel (über den Bildrand hinaus, für hohe Ansichten im Hochformat).
-  static const area = Rect.fromLTRB(-50, -170, IslandView.vw + 50, IslandView.vh + 170);
+  static const defaultArea = Rect.fromLTRB(-50, -170, IslandView.vw + 50, IslandView.vh + 170);
+  static Rect area = defaultArea;
+
+  /// Festland-Grafiken und ihre viewBox (tools/art/island.js: MAIN).
+  static const mainland = {
+    'assets/island/mainland_tl.svg': Rect.fromLTWH(-300, -1000, 1020, 760),
+    'assets/island/mainland_br.svg': Rect.fromLTWH(-300, 370, 1020, 800),
+  };
 
   static void drawWeather(Canvas c, double t, {bool dim = true}) {
     final cl = clouds(t), r = rain(t), s = storm(t), fl = lightning(t);
@@ -256,10 +288,15 @@ class IslandSky {
     c.drawRect(area, Paint()..color = Color.lerp(const Color(0xFF1E293B), const Color(0xFF0F172A), s)!.withValues(alpha: .1 * cl + .12 * r + .14 * s));
     // Wolkenschatten und Wolken ziehen langsam von links nach rechts
     final cloudCol = Color.lerp(Colors.white, const Color(0xFF64748B), .35 * r + .4 * s)!;
-    for (var i = 0; i < 8; i++) {
+    final nClouds = (8 * area.width * area.height / (defaultArea.width * defaultArea.height)).round().clamp(8, 26);
+    for (var i = 0; i < nClouds; i++) {
       final speed = 4 + (i % 5) * 1.3;
       final x = (i * 97 + t * speed) % (area.width + 160) + area.left - 80;
-      final y = i < 5 ? 16.0 + (i * 53) % 120 : (i.isEven ? area.top + 30 + i * 6 : IslandView.vh + 40 + i * 9);
+      final y = i >= 8
+          ? area.top + (i * 173) % area.height
+          : i < 5
+          ? 16.0 + (i * 53) % 120
+          : (i.isEven ? area.top + 30 + i * 6 : IslandView.vh + 40 + i * 9);
       final sz = 1 + (i % 3) * .25;
       c.drawOval(Rect.fromCenter(center: Offset(x + 18, y + 70), width: 70 * sz, height: 22 * sz), Paint()..color = Colors.black.withValues(alpha: .07 * cl));
       final p = Paint()..color = cloudCol.withValues(alpha: .82 * cl);
@@ -269,7 +306,7 @@ class IslandSky {
     }
     // Regen
     if (r > 0) {
-      final n = ((140 * r + 80 * s) * area.width * area.height / (IslandView.vw * IslandView.vh)).round();
+      final n = math.min(2400, ((140 * r + 80 * s) * area.width * area.height / (IslandView.vw * IslandView.vh)).round());
       final p = Paint()
         ..strokeWidth = .8
         ..color = const Color(0xFFDBEAFE).withValues(alpha: .55 * r);
