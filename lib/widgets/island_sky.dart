@@ -450,10 +450,10 @@ class IslandSky {
     }
     // Regen
     if (r > 0) {
-      final n = math.min(2400, ((140 * r + 80 * s) * area.width * area.height / (IslandView.vw * IslandView.vh)).round());
+      final n = math.min(500, ((24 * r + 12 * s) * area.width * area.height / (IslandView.vw * IslandView.vh)).round());
       final p = Paint()
         ..strokeWidth = .8
-        ..color = const Color(0xFFDBEAFE).withValues(alpha: .55 * r);
+        ..color = const Color(0xFFDBEAFE).withValues(alpha: .4 * r);
       final slant = 2.5 + 4 * s;
       for (var i = 0; i < n; i++) {
         final x0 = (i * 37.3) % (area.width + 20) - 10;
