@@ -497,7 +497,7 @@ class HowMatchesDialog extends StatelessWidget {
               (
                 Icons.military_tech_rounded,
                 app.tr('Saison', 'Season'),
-                app.tr('eine Woche (Mo bis So), alle LP zählen in deiner 30er-Gruppe', 'one week (Mon to Sun), all LP count in your group of 30'),
+                app.tr('eine Woche (Mo bis So), alle LP zählen in deiner 20er-Gruppe', 'one week (Mon to Sun), all LP count in your group of 20'),
                 null,
               ),
               (

@@ -40,4 +40,4 @@ Season currentSeason([DateTime? now]) {
   return Season('${thu.year}-W${week.toString().padLeft(2, '0')}', s, e);
 }
 
-const groupSize = 30;
+const groupSize = 20;
