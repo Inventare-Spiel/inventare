@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../logic/estate.dart';
+import '../logic/match.dart' show minMatchesForPromotion;
 import '../logic/progression.dart';
 import '../models.dart';
 import '../state/app_state.dart';
@@ -21,6 +22,78 @@ Future<void> showLeaguesSheet(BuildContext context, {Tier? focus}) => showModalB
     builder: (context, ctrl) => LeaguesOverviewScreen(focus: focus, controller: ctrl),
   ),
 );
+
+/// Eine einzelne Liga als kleines Popup: wie man hinkommt und was sie bringt.
+/// Wird im Profil beim Antippen einer Liga im Liga-Weg geöffnet.
+Future<void> showLeagueInfo(BuildContext context, Tier t) => showDialog<void>(
+  context: context,
+  builder: (_) => LeagueInfoDialog(t: t),
+);
+
+class LeagueInfoDialog extends StatelessWidget {
+  final Tier t;
+  const LeagueInfoDialog({super.key, required this.t});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    final p = context.pal;
+    final mine = app.tier;
+    final prev = t.index > 0 ? Tier.values[t.index - 1] : null;
+    final String how;
+    if (prev == null) {
+      how = app.tr('Hier startet jeder.', 'Everyone starts here.');
+    } else if (t.index <= mine.index) {
+      how = app.tr(
+        'Erreicht. Du warst unter den Top ${prev.promote} in ${prev.name2(app.lang)}.',
+        'Reached. You made the top ${prev.promote} in ${prev.name2(app.lang)}.',
+      );
+    } else {
+      how = app.tr(
+        'Werde in ${prev.name2(app.lang)} unter den Top ${prev.promote} deiner Gruppe (ab $minMatchesForPromotion Matches). Aufstieg ist am Sonntag.',
+        'Finish in the top ${prev.promote} of your ${prev.name2(app.lang)} group (from $minMatchesForPromotion matches). Promotion is on Sunday.',
+      );
+    }
+    return Dialog(
+      backgroundColor: p.card,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 40),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _LeagueCard(t: t, mine: mine),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(t.index <= mine.index ? Icons.check_circle : Icons.flag_rounded, size: 18, color: t.index <= mine.index ? p.up : p.acc),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(how, style: const TextStyle(fontWeight: FontWeight.w600)),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(onPressed: () => Navigator.pop(context), child: Text(app.tr('Schließen', 'Close'))),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 /// Alle sieben Ligen untereinander, jede in ihren eigenen Farben:
 /// Aufstiegs-Richtwert, Freischaltungen, Belohnung und Liga-Boni.

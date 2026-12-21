@@ -230,6 +230,7 @@ class ProfileScreen extends StatelessWidget {
 }
 
 /// Liga-Weg: alle Ligen als Abzeichen nebeneinander, deine Liga groß, dazu der nächste Aufstieg.
+/// Was eine Liga bringt, zeigt erst ein Tipp darauf (kleines Popup nur für diese Liga).
 class LeagueRoad extends StatefulWidget {
   const LeagueRoad({super.key});
 
@@ -256,7 +257,7 @@ class _LeagueRoadState extends State<LeagueRoad> {
     final lp = app.myLp;
     return AppCard(
       padding: EdgeInsets.zero,
-      onTap: () => showLeaguesSheet(context),
+      onTap: () => showLeagueInfo(context, cur),
       child: Container(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
         decoration: BoxDecoration(
@@ -282,6 +283,7 @@ class _LeagueRoadState extends State<LeagueRoad> {
                 Icon(Icons.chevron_right, color: p.sub),
               ],
             ),
+            Label(app.tr('Tippe auf eine Liga, um zu sehen, was sie bringt.', 'Tap a league to see what it gives you.')),
             const SizedBox(height: 8),
             SizedBox(
               height: 112,
@@ -295,7 +297,7 @@ class _LeagueRoadState extends State<LeagueRoad> {
                   final reached = t.index <= cur.index;
                   final c = TierBadge.colors[t]!;
                   return GestureDetector(
-                    onTap: () => showLeaguesSheet(context, focus: t),
+                    onTap: () => showLeagueInfo(context, t),
                     child: SizedBox(
                       width: 84,
                       child: Stack(
@@ -388,8 +390,6 @@ class _LeagueRoadState extends State<LeagueRoad> {
                     'The top ${app.tier.promote} of your group move up on Sunday (from $minMatchesForPromotion matches).',
                   ),
                 ),
-                const SizedBox(height: 4),
-                Wrap(spacing: 6, runSpacing: 4, children: [_chip(next.reward(app.lang), nl, nd), _chip(unlockText(next, app.lang), nl, nd)]),
               ],
             ),
           ),
@@ -397,15 +397,6 @@ class _LeagueRoadState extends State<LeagueRoad> {
       ),
     );
   }
-
-  Widget _chip(String text, Color l, Color d) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-    decoration: BoxDecoration(color: l.withValues(alpha: .25), borderRadius: BorderRadius.circular(99)),
-    child: Text(
-      text,
-      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: d),
-    ),
-  );
 }
 
 /// Erfolge: kompaktes Feld im Profil. Antippen öffnet alle Erfolge als Popup,

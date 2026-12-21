@@ -120,5 +120,16 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('DU BIST HIER'), findsOneWidget);
     expect(levelUnlocks(levelOfRank(2)).any((u) => u.big), isTrue);
+    // Ränge stehen kompakt da, die Belohnungen kommen erst per Tipp als Popup.
+    expect(find.byKey(const Key('rank_saver')), findsOneWidget);
+    expect(find.text('DAS BEKOMMST DU'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.ensureVisible(find.byKey(const Key('rank_saver')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const Key('rank_saver')));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('DAS BEKOMMST DU'), findsOneWidget);
+    expect(find.textContaining('XP (Level 4)'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
