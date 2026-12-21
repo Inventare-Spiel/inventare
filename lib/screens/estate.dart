@@ -46,7 +46,7 @@ class _EstateScreenState extends State<EstateScreen> {
   );
 
   /// Zoomt um die Mitte des sichtbaren Ausschnitts.
-  void _zoom(double f, double vw, double vh, {double minScale = 0, double maxScale = 2.6}) {
+  void _zoom(double f, double vw, double vh, {double minScale = 0, double maxScale = 2.6, Size? canvas}) {
     final m = _islandZoom!.value;
     final s = m.getMaxScaleOnAxis();
     final ns = (s * f).clamp(minScale, maxScale);
@@ -54,9 +54,17 @@ class _EstateScreenState extends State<EstateScreen> {
     final cx = vw / 2, cy = vh / 2;
     _islandZoom!.value = Matrix4.identity()
       ..translateByDouble(cx, cy, 0, 1)
-      ..scaleByDouble(k, k, 1, 1)
+      ..scaleByDouble(k, k, k, 1)
       ..translateByDouble(-cx, -cy, 0, 1)
       ..multiply(m);
+    // Die Meeresfläche bleibt bildschirmfüllend (wie beim Wischen)
+    if (canvas != null) {
+      final z = _islandZoom!.value, sc = z.getMaxScaleOnAxis();
+      final tr = z.getTranslation();
+      double clampT(double v, double view, double size) => size * sc <= view ? (view - size * sc) / 2 : v.clamp(view - size * sc, 0.0);
+      z.setTranslationRaw(clampT(tr.x, vw, canvas.width), clampT(tr.y, vh, canvas.height), 0);
+      _islandZoom!.value = z.clone();
+    }
   }
 
   /// Auswahl auf der Insel: Gebäude markieren und zu seinem Eintrag in der Liste scrollen.
@@ -87,19 +95,27 @@ class _EstateScreenState extends State<EstateScreen> {
                 children: [
                   Builder(
                     builder: (context) {
-                      final c = BoxConstraints(maxWidth: vp.maxWidth - (lay == 'C' ? 24 : 0));
-                      // Ganze Insel sichtbar, randlos; zum Hineinzoomen wird schärfer gerastert (1,6-fach)
+                      final cw = vp.maxWidth;
+                      // Zum Hineinzoomen wird schärfer gerastert (1,6-fach): px = Bildpunkte je viewBox-Einheit bei Maßstab 1
                       const sharp = 1.6;
-                      final cw = c.maxWidth, w = cw * sharp, h = w * IslandView.vh / IslandView.vw;
-                      // Die Insel füllt den ersten Bildschirm unter Titel und Übersicht; die Gebäudeliste folgt beim Scrollen.
-                      final fitH = cw * IslandView.vh / IslandView.vw;
-                      final boxH = math.max(fitH, lay == 'B' ? vp.maxHeight - 44 : vp.maxHeight - _headerH - (lay == 'C' ? 20 : 0));
-                      final fit = 1 / sharp;
-                      // Start leicht vergrößert (Meer an den Seiten fällt weg), höchstens so, dass die Insel die Höhe gut füllt
-                      final start = fit * (lay == 'C' || lay == 'D' ? 1.0 : math.min(lay == 'B' ? 1.25 : 1.2, math.max(1.0, boxH * .82 / fitH)));
+                      final px = cw * sharp / IslandView.vw;
+                      final boxH = math.max(cw * .8, vp.maxHeight - 44);
+                      // Meeresfläche um die Insel, mit der Insel in der Mitte: ganz herausgezoomt sieht man sie komplett
+                      // (900 Einheiten breit), samt Festland an den Ecken; das Meer wird größer, die Insel bleibt mittig.
+                      const center = Offset(212, 165), viewW = 480.0, minViewW = 900.0;
+                      final seaArea = Rect.fromCenter(center: center, width: minViewW, height: minViewW * boxH / cw);
+                      final fit = cw / (minViewW * px);
+                      // Standard: ganze Insel mit den Nebeninseln, mittig unter der Kopfzeile, kein Festland zu sehen
+                      final start = cw / (viewW * px);
                       final start0 = Matrix4.identity()
-                        ..translateByDouble((cw - w * start) / 2, (boxH - h * start) / 2 - h * start * .04 + (lay == 'B' ? _headerH * .45 : 0), 0, 1)
-                        ..scaleByDouble(start, start, 1, 1);
+                        ..translateByDouble(
+                          cw / 2 - (center.dx - seaArea.left) * px * start,
+                          (boxH + _headerH) / 2 - (center.dy - seaArea.top) * px * start,
+                          0,
+                          1,
+                        )
+                        ..scaleByDouble(start, start, start, 1);
+                      final canvas = Size(seaArea.width * px, seaArea.height * px);
                       final box = SizedBox(
                         height: boxH,
                         child: Stack(
@@ -107,43 +123,56 @@ class _EstateScreenState extends State<EstateScreen> {
                             ClipRect(
                               child: Stack(
                                 children: [
-                                  if (lay != 'D') const Positioned.fill(child: ColoredBox(color: Color(0xFF3DB2E0))),
+                                  const Positioned.fill(child: ColoredBox(color: Color(0xFF2F98D4))),
                                   InteractiveViewer(
                                     transformationController: _islandZoom ??= TransformationController(start0),
                                     constrained: false,
                                     minScale: fit,
                                     maxScale: 1.7,
-                                    boundaryMargin: EdgeInsets.symmetric(horizontal: cw * .2, vertical: boxH),
-                                    child: SizedBox(
-                                      width: w,
-                                      height: h,
-                                      child: IslandView(
-                                        sea: lay != 'D',
-                                        levels: app.estate,
-                                        playerLevel: app.level,
-                                        selected: _sel,
-                                        onSelect: _jump,
-                                        tab: shellTab,
-                                        onCoin: () async {
-                                          final ok = await app.collectIslandCoin();
-                                          if (!context.mounted) return;
-                                          ScaffoldMessenger.of(context)
-                                            ..hideCurrentSnackBar()
-                                            ..showSnackBar(
-                                              SnackBar(
-                                                duration: const Duration(seconds: 2),
-                                                content: Text(
-                                                  ok
-                                                      ? app.tr('+1 Münze vom Containerschiff', '+1 coin from the container ship')
-                                                      : app.tr('Für heute hast du alle Schiffsmünzen gesammelt.', "You've collected all ship coins for today."),
-                                                ),
-                                              ),
-                                            );
-                                        },
-                                        upgradable: {
-                                          for (final b in buildings)
-                                            if (app.level >= b.levelReq && (app.estate[b.id] ?? 0) < maxBuildingLevel && app.bricks >= app.costFor(b)) b.id,
-                                        },
+
+                                    child: SizedBox.fromSize(
+                                      size: canvas,
+                                      child: Stack(
+                                        clipBehavior: Clip.none,
+                                        children: [
+                                          Positioned(
+                                            left: -seaArea.left * px,
+                                            top: -seaArea.top * px,
+                                            width: IslandView.vw * px,
+                                            child: IslandView(
+                                              seaArea: seaArea,
+                                              levels: app.estate,
+                                              playerLevel: app.level,
+                                              selected: _sel,
+                                              onSelect: _jump,
+                                              tab: shellTab,
+                                              onCoin: () async {
+                                                final ok = await app.collectIslandCoin();
+                                                if (!context.mounted) return;
+                                                ScaffoldMessenger.of(context)
+                                                  ..hideCurrentSnackBar()
+                                                  ..showSnackBar(
+                                                    SnackBar(
+                                                      duration: const Duration(seconds: 2),
+                                                      content: Text(
+                                                        ok
+                                                            ? app.tr('+1 Münze vom Containerschiff', '+1 coin from the container ship')
+                                                            : app.tr(
+                                                                'Für heute hast du alle Schiffsmünzen gesammelt.',
+                                                                "You've collected all ship coins for today.",
+                                                              ),
+                                                      ),
+                                                    ),
+                                                  );
+                                              },
+                                              upgradable: {
+                                                for (final b in buildings)
+                                                  if (app.level >= b.levelReq && (app.estate[b.id] ?? 0) < maxBuildingLevel && app.bricks >= app.costFor(b))
+                                                    b.id,
+                                              },
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ),
@@ -155,9 +184,17 @@ class _EstateScreenState extends State<EstateScreen> {
                               bottom: 14,
                               child: Column(
                                 children: [
-                                  _zoomBtn(Icons.add, app.tr('Hineinzoomen', 'Zoom in'), () => _zoom(1.4, cw, boxH, minScale: fit, maxScale: 1.7)),
+                                  _zoomBtn(
+                                    Icons.add,
+                                    app.tr('Hineinzoomen', 'Zoom in'),
+                                    () => _zoom(1.4, cw, boxH, minScale: fit, maxScale: 1.7, canvas: canvas),
+                                  ),
                                   const SizedBox(height: 6),
-                                  _zoomBtn(Icons.remove, app.tr('Herauszoomen', 'Zoom out'), () => _zoom(1 / 1.4, cw, boxH, minScale: fit, maxScale: 1.7)),
+                                  _zoomBtn(
+                                    Icons.remove,
+                                    app.tr('Herauszoomen', 'Zoom out'),
+                                    () => _zoom(1 / 1.4, cw, boxH, minScale: fit, maxScale: 1.7, canvas: canvas),
+                                  ),
                                 ],
                               ),
                             ),
@@ -412,7 +449,7 @@ class _EstateScreenState extends State<EstateScreen> {
                   final start = fit * (lay == 'C' || lay == 'D' ? 1.0 : math.min(lay == 'B' ? 1.25 : 1.2, math.max(1.0, boxH * .82 / fitH)));
                   final start0 = Matrix4.identity()
                     ..translateByDouble((cw - w * start) / 2, (boxH - h * start) / 2 - h * start * .04 + (lay == 'B' ? _headerH * .45 : 0), 0, 1)
-                    ..scaleByDouble(start, start, 1, 1);
+                    ..scaleByDouble(start, start, start, 1);
                   final box = SizedBox(
                     height: boxH,
                     child: Stack(

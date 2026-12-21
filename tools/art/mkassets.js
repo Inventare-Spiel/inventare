@@ -8,6 +8,7 @@ for(const id of IDS)for(const st of [1,2,3])fs.writeFileSync(A+`buildings/${id}_
 for(const id of ["houses0","houses1","houses2","houses3","houses4","houses5","school","pond","mall","parking","sports","park"])fs.writeFileSync(A+`buildings/${id}.svg`,svg("0 0 100 110",building(id,2)));
 fs.writeFileSync(A+"buildings/site.svg",svg("0 0 100 110",building("x",0)));
 fs.writeFileSync(A+"buildings/locked.svg",svg("0 0 100 110",building("x","locked")));
+for(const side of ["tl","br"])fs.writeFileSync(A+`island/mainland_${side}.svg`,I.mainland(side));
 fs.writeFileSync(A+"island/base.svg",svg(`0 0 ${I.VW} ${I.VH}`,I.islandBase({ noSeaRect: 1 })));
 // Animationsdaten
 const n=v=>{const s=(+v).toFixed(2).replace(/\.?0+$/,"");return s.includes(".")?s:s+".0"};

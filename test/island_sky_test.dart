@@ -63,6 +63,11 @@ void main() {
     expect(whaleSec / 2, inInclusiveRange(200, 450));
     expect(capsized, greaterThan(0));
     expect(SeaLife.sailboat(5).$3, 0); // meistens segelt es aufrecht
+    // Wellen nur auf dem Wasser: nicht auf der Insel und nicht auf dem Festland
+    expect(IslandSky.isWater(IslandView.tile(2, 2)), isFalse);
+    expect(IslandSky.isWater(IslandView.tile(-20, -15)), isFalse);
+    expect(IslandSky.isWater(IslandView.tile(20, 15)), isFalse);
+    expect(IslandSky.isWater(IslandView.tile(9, 2)), isTrue);
   });
 
   testWidgets('Insel-Wetter, Delfin und Münze rendern', (tester) async {

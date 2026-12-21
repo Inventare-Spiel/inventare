@@ -35,7 +35,11 @@ class IslandView extends StatefulWidget {
 
   /// Meer malen (Verlauf und Schaumkronen). Aus: die Insel schwimmt auf dem Hintergrund der Seite.
   final bool sea;
+
+  /// Sichtbarer Meeresbereich (viewBox-Einheiten) rund um die Insel; mit Festland an den Ecken, wenn er weit genug reicht.
+  final Rect? seaArea;
   const IslandView({
+    this.seaArea,
     this.sea = true,
     super.key,
     required this.levels,
@@ -81,14 +85,17 @@ final Map<String, PictureInfo> _pics = {};
 final Map<String, (double, ui.Image)> _bitmaps = {};
 
 /// Zeichnet ein SVG als Bitmap, [px] = Bildpunkte je SVG-Einheit.
-void _drawSvg(Canvas canvas, String path, PictureInfo pic, double px) {
+void _drawSvg(Canvas canvas, String path, PictureInfo pic, double px, {Offset origin = Offset.zero}) {
   px = (px * 4).ceilToDouble() / 4; // kleine Größenänderungen nicht neu rastern
   final key = '$path@$px';
   var hit = _bitmaps[key];
   if (hit == null) {
     final w = (pic.size.width * px).ceil(), h = (pic.size.height * px).ceil();
     if (w <= 0 || h <= 0 || w > 4096 || h > 4096) {
+      canvas.save();
+      canvas.translate(origin.dx, origin.dy);
       canvas.drawPicture(pic.picture);
+      canvas.restore();
       return;
     }
     final rec = ui.PictureRecorder();
@@ -101,6 +108,7 @@ void _drawSvg(Canvas canvas, String path, PictureInfo pic, double px) {
     _bitmaps[key] = hit;
   }
   canvas.save();
+  canvas.translate(origin.dx, origin.dy);
   canvas.scale(1 / px);
   canvas.drawImage(hit.$2, Offset.zero, Paint()..filterQuality = FilterQuality.medium);
   canvas.restore();
@@ -128,6 +136,7 @@ class _IslandViewState extends State<IslandView> with TickerProviderStateMixin {
 
   List<String> get _paths => [
     'assets/island/base.svg',
+    if (widget.seaArea != null) ...IslandSky.mainland.keys,
     for (final b in buildings) IslandView.spriteFor(b, widget.levels[b.id] ?? 0, widget.playerLevel),
     for (final d in IslandView.decor) 'assets/buildings/${d.$1}.svg',
   ];
@@ -216,6 +225,7 @@ class _IslandViewState extends State<IslandView> with TickerProviderStateMixin {
                 size: Size(c.maxWidth, c.maxWidth * IslandView.vh / IslandView.vw),
                 painter: IslandPainter(
                   sea: widget.sea,
+                  seaArea: widget.seaArea,
                   sprites: sprites,
                   sel: sel,
                   k: k,
@@ -257,8 +267,10 @@ class IslandPainter extends CustomPainter {
   final bool showCoin;
   final double dpr; // Bildschirm-Pixeldichte, für scharfe Bitmaps
   final bool sea;
+  final Rect? seaArea;
   IslandPainter({
     this.sea = true,
+    this.seaArea,
     this.dpr = 2,
     required this.sprites,
     required this.sel,
@@ -295,6 +307,16 @@ class IslandPainter extends CustomPainter {
             transform: _EllipseFit(vb),
           ).createShader(vb),
       );
+    }
+    IslandSky.area = seaArea ?? IslandSky.defaultArea;
+    // Festland an den Ecken: nur, wenn der Meeresbereich so weit reicht (grob gerastert, es ist weit weg)
+    if (sea && seaArea != null) {
+      for (final e in IslandSky.mainland.entries) {
+        final pic = _pics[e.key];
+        if (pic == null || !seaArea!.overlaps(e.value)) continue;
+        _drawSvg(canvas, e.key, pic, math.min(k * dpr, 1.4), origin: e.value.topLeft);
+      }
+      SeaLife.drawMainland(canvas, t);
     }
     final base = _pics['assets/island/base.svg'];
     if (base != null) _drawSvg(canvas, 'assets/island/base.svg', base, k * dpr);

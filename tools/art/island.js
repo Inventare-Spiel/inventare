@@ -226,4 +226,74 @@ function lifeSvg(o) {
   if (o.k === "duck") { const p = P(o.x, o.y); return `<g transform="translate(${f(p[0])} ${f(p[1])})"><ellipse rx="1.6" ry=".9" fill="#f8fafc"/><circle cx="1" cy="-1" r=".7" fill="#16a34a"/><path d="M1.6-1l.8.2-.8.2z" fill="#f59e0b"/></g>` }
   return "";
 }
-if (typeof module !== "undefined") module.exports = { islandBase, lifeObjects, lifeSvg, P, DECO, VW, VH, SC, GX, GY };
+
+// ---------- Festland an den Ecken (nur beim weiten Herauszoomen sichtbar) ----------
+// Zwei Küsten parallel zum Raster (gx = const): oben links (Steilküste mit Städtchen) und unten rechts (Felder, Windräder).
+const MAIN = { tl: { base: -15.8, vb: [-300, -1000, 1020, 760] }, br: { base: 15.8, vb: [-300, 370, 1020, 800] } };
+function coastG(side, gy) { return side === "tl" ? MAIN.tl.base + .5 * Math.sin(gy * .42 + 1) + .3 * Math.sin(gy * 1.07) + .12 * Math.sin(gy * 2.9) : MAIN.br.base + .5 * Math.sin(gy * .47 + 2) + .3 * Math.sin(gy * 1.21 + 1) + .12 * Math.sin(gy * 3.1) }
+function house(gx, gy, c, roof, h = 9, w = .5) {
+  const x0 = gx - w / 2, x1 = gx + w / 2, y0 = gy - w / 2, y1 = gy + w / 2;
+  const q = (x, y, z) => { const p = P(x, y); return f(p[0]) + " " + f(p[1] - z) };
+  let s = `<path d="M${q(x0 - .05, y1 + .08, 0)}L${q(x1 + .08, y1 + .08, 0)}L${q(x1 + .08, y0 - .05, 0)}Z" fill="#0b1220" opacity=".15"/>`;
+  s += isoBox(x0, y0, x1, y1, 0, h, c, shade(c, .1), shade(c, -.18));
+  // Fenster
+  for (let i = 0; i < 2; i++) { const a = P(x0 + w * (.25 + .5 * i), y1); s += `<rect x="${f(a[0] - .9)}" y="${f(a[1] - h * .62)}" width="1.8" height="2" fill="#fde68a" opacity=".9"/>` }
+  { const a = P(x1, y0 + w * .5); s += `<rect x="${f(a[0] - .8)}" y="${f(a[1] - h * .62)}" width="1.6" height="2" fill="#93c5fd" opacity=".8"/>` }
+  const ap = [(x0 + x1) / 2, (y0 + y1) / 2], rh = h + w * 16;
+  s += `<path d="M${q(x0 - .04, y1 + .04, h)}L${q(x1 + .04, y1 + .04, h)}L${q(ap[0], ap[1], rh)}Z" fill="${roof}"/><path d="M${q(x1 + .04, y1 + .04, h)}L${q(x1 + .04, y0 - .04, h)}L${q(ap[0], ap[1], rh)}Z" fill="${shade(roof, -.22)}"/>`;
+  return s;
+}
+function church(gx, gy) {
+  const q = (x, y, z) => { const p = P(x, y); return f(p[0]) + " " + f(p[1] - z) };
+  let s = house(gx, gy, "#f1ece2", "#9a3412", 11, .7);
+  s += isoBox(gx + .2, gy - .45, gx + .5, gy - .15, 0, 30, "#e7e1d4", "#f5f1e8", "#cfc6b4");
+  s += `<path d="M${q(gx + .2, gy - .15, 30)}L${q(gx + .5, gy - .15, 30)}L${q(gx + .35, gy - .3, 42)}Z" fill="#475569"/><path d="M${q(gx + .5, gy - .15, 30)}L${q(gx + .5, gy - .45, 30)}L${q(gx + .35, gy - .3, 42)}Z" fill="#334155"/>`;
+  return s;
+}
+function field(gx0, gy0, gx1, gy1, c, stripe) {
+  const pts = [P(gx0, gy0), P(gx1, gy0), P(gx1, gy1), P(gx0, gy1)];
+  let s = `<path d="M${pts.map(p => f(p[0]) + " " + f(p[1])).join("L")}Z" fill="${c}" stroke="${shade(c, -.15)}" stroke-width=".8"/>`;
+  for (let k = gx0 + .2; k < gx1; k += .25) { const a = P(k, gy0 + .05), b = P(k, gy1 - .05); s += `<path d="M${f(a[0])} ${f(a[1])}L${f(b[0])} ${f(b[1])}" stroke="${stripe}" stroke-width=".9" opacity=".55"/>` }
+  return s;
+}
+function mainland(side) {
+  const tl = side === "tl", [vx, vy, vw, vh] = MAIN[side].vb;
+  const g0 = tl ? -60 : -10, g1 = tl ? 10 : 60, far = tl ? -60 : 60;
+  const line = (off, dz = 0) => { let d = ""; for (let gy = g0; gy <= g1; gy += .25) { const p = P(coastG(side, gy) + off, gy); d += (d ? "L" : "M") + f(p[0]) + " " + f(p[1] + dz) } const a = P(far, g1), b = P(far, g0); return d + `L${f(a[0])} ${f(a[1] + dz)}L${f(b[0])} ${f(b[1] + dz)}Z` };
+  const sea = tl ? 1 : -1; // Richtung zum Meer in gx
+  let s = "";
+  // Flachwasser, Schaum, (Steil-)Küste, Sand, Wiese
+  s += `<path d="${line(sea * 1.1, 4)}" fill="#9be7f1" opacity=".5"/><path d="${line(sea * .55, 3)}" fill="#c4f3f2" opacity=".55"/>`;
+  if (tl) s += `<path d="${line(0, 20)}" fill="#5e3f24"/><path d="${line(0, 16)}" fill="#9a6b3e"/><path d="${line(0, 9)}" fill="none" stroke="#7a5634" stroke-width="1.2" opacity=".7"/>`;
+  s += `<path d="${line(sea * .06, 2)}" fill="#fff" opacity=".85"/><path d="${line(0)}" fill="#f6dfa6"/><path d="${line(-sea * .85)}" fill="#86cf6a"/>`;
+  const items = []; // [Tiefe, svg]
+  const add = (gx, gy, svg) => items.push([gx + gy, svg]);
+  // Straße parallel zur Küste
+  const road = tl ? -18 : 18;
+  { const a = P(road, g0), b = P(road, g1); s += `<path d="M${f(a[0])} ${f(a[1])}L${f(b[0])} ${f(b[1])}" stroke="#e3ddd0" stroke-width="9.5"/><path d="M${f(a[0])} ${f(a[1])}L${f(b[0])} ${f(b[1])}" stroke="#5f6877" stroke-width="7"/><path d="M${f(a[0])} ${f(a[1])}L${f(b[0])} ${f(b[1])}" stroke="#f8fafc" stroke-width=".6" stroke-dasharray="3 3" opacity=".8"/>` }
+  const cols = ["#f8fafc", "#fde68a", "#fecaca", "#bfdbfe", "#d9f99d", "#fed7aa", "#e9d5ff"], roofs = ["#b91c1c", "#9a3412", "#475569", "#7c2d12", "#1e3a8a"];
+  if (tl) {
+    // Strandleben und Palmen
+    for (let gy = -40; gy < -2; gy += 2.3) { const k = Math.round(gy * 7); const cg = coastG(side, gy) - .45; if (rnd(k) < .45) add(cg, gy, umbrella(...P(cg, gy), roofs[k % 5] === "#475569" ? "#f59e0b" : ["#ef4444", "#3b82f6", "#f59e0b"][k % 3]) + sunbather(...P(cg + .12, gy + .3), cols[(k + 2) % 7], "#1e3a8a", k % 2 ? 1 : -1)); else add(cg - .2, gy, palm(...P(cg - .2, gy), .8, k % 2 ? 1 : -1)) }
+    // Häuserzeile hinter der Promenade, dazu eine Kirche
+    for (let gy = -42; gy < -1; gy += 1.15) { const k = Math.round(gy * 3 + 200); if (rnd(k) < .18) { add(-19.2, gy, tree2(...P(-19.2, gy), .9, k)); continue } if (Math.abs(gy + 20) < .6) { add(-19.4, gy, church(-19.4, gy)); continue } add(-19.2, gy, house(-19.2, gy, cols[k % 7], roofs[k % 5], 8 + rnd(k + 1) * 6)) }
+    for (let gy = -42; gy < -1; gy += 1.3) { const k = Math.round(gy * 5 + 400); if (rnd(k) < .5) add(-20.5, gy + .4, house(-20.5, gy + .4, cols[(k + 3) % 7], roofs[(k + 1) % 5], 7 + rnd(k) * 5)) }
+    // Hafenmole mit Booten
+    { const gy = -13, c0 = coastG(side, gy); const a = P(c0 - .2, gy - .12), b = P(c0 + 1.4, gy - .12), cc = P(c0 + 1.4, gy + .12), d = P(c0 - .2, gy + .12);
+      add(c0, gy, `<path d="M${f(a[0])} ${f(a[1])}L${f(b[0])} ${f(b[1])}L${f(cc[0])} ${f(cc[1])}L${f(d[0])} ${f(d[1])}Z" fill="#a3abb5" stroke="#5b6470" stroke-width=".6"/>` + boat(...P(c0 + 1, gy + .45), .6) + boat(...P(c0 + .5, gy - .5), .55)) }
+  } else {
+    for (let gy = 0; gy < 45; gy += 2.6) { const k = Math.round(gy * 7 + 50); const cg = coastG(side, gy) + .4; if (rnd(k) < .5) add(cg, gy, umbrella(...P(cg, gy), ["#ef4444", "#3b82f6", "#f59e0b"][k % 3]) + sunbather(...P(cg + .1, gy + .3), cols[(k + 1) % 7], "#dc2626", k % 2 ? 1 : -1)); else add(cg + .2, gy, palm(...P(cg + .2, gy), .8, k % 2 ? 1 : -1)) }
+    // Felder in Streifen, Bauernhöfe, Heuballen
+    const fc = [["#d9c36a", "#b89a3c"], ["#8fcf6e", "#6aa84f"], ["#c9a86a", "#9c7a3e"], ["#a3d977", "#7cb85a"]];
+    for (let gy = -2; gy < 45; gy += 2.2) for (let gx = 19; gx < 26; gx += 2.4) { const k = Math.round(gy * 11 + gx * 3); const [c, st] = fc[k % 4]; s += field(gx, gy, gx + 2.2, gy + 2, c, st) }
+    for (let gy = 1; gy < 44; gy += 5.5) { const k = Math.round(gy * 13); add(19.6, gy + 1, house(19.6, gy + 1, "#fef3c7", "#b91c1c", 8, .55) + house(20.2, gy + 1.5, "#9a3412", "#78350f", 6, .45)) ; add(21.5, gy + 3, `<ellipse cx="${f(P(21.5, gy + 3)[0])}" cy="${f(P(21.5, gy + 3)[1] - 1.2)}" rx="2" ry="1.4" fill="#e9c46a" stroke="#b08d3c" stroke-width=".4"/>`) }
+    for (let i = 0; i < 160; i++) { const gx = 26.5 + rnd(i + 900) * 8, gy = -6 + rnd(i + 1300) * 52; add(gx, gy, tree2(...P(gx, gy), .9 + rnd(i) * .4, i)) }
+    for (let gy = 0; gy < 44; gy += 1.7) { const k = Math.round(gy * 9); if (rnd(k + 5) < .6) add(18.8, gy, tree2(...P(18.8, gy), .7, k)) }
+  }
+  // Wald und Hügel im Hinterland
+  if (tl) for (let i = 0; i < 200; i++) { const gx = -21.5 - rnd(i + 500) * 10, gy = -48 + rnd(i + 700) * 50; add(gx, gy, tree2(...P(gx, gy), .9 + rnd(i) * .45, i)) }
+  items.sort((a, b) => a[0] - b[0]);
+  s += items.map(i => i[1]).join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vx} ${vy} ${vw} ${vh}" width="${vw}" height="${vh}"><defs><clipPath id="c${side}"><rect x="${vx}" y="${vy}" width="${vw}" height="${vh}"/></clipPath></defs><g clip-path="url(#c${side})">${s}</g></svg>`;
+}
+if (typeof module !== "undefined") module.exports = { mainland, MAIN, coastG, islandBase, lifeObjects, lifeSvg, P, DECO, VW, VH, SC, GX, GY };
