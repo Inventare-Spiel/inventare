@@ -47,7 +47,7 @@ jobs:
             start=$(date -u +%Y-%m-01T00:00:00Z)
             ende=$(date -u +%Y-%m-%dT%H:00:00Z)
             if antwort=$(curl -sSf -m 30 -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-                "https://inventare-spiel.goatcounter.com/api/v0/stats/total?start=$start&end=$ende"); then
+                "https://inventar-spiel.goatcounter.com/api/v0/stats/total?start=$start&end=$ende"); then
               zahl=$(echo "$antwort" | jq -r '.total // empty')
               echo "Diesen Monat gezählt: ${zahl:-unbekannt} (Grenze $ZAEHLER_GRENZE)"
               if [ -n "$zahl" ] && [ "$zahl" -lt "$ZAEHLER_GRENZE" ]; then an=true; fi

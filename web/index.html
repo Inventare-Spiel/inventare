@@ -191,11 +191,11 @@
     // Besucherzähler (GoatCounter): zählt anonym, wie viele Leute das Spiel öffnen und spielen.
     // Ohne Cookies und ohne persönliche Daten, daher kein Cookie-Banner nötig.
     // Zählt nur auf der echten Spiel-Seite (GitHub Pages), nicht lokal und nicht auf Spiele-Portalen.
-    // Zahlen ansehen: https://inventare-spiel.goatcounter.com
+    // Zahlen ansehen: https://inventar-spiel.goatcounter.com
     // Kostenschutz: Die Website-Action prüft alle 3 Stunden die Zahl dieses Monats und schaltet den Zähler
     // ab (ZAEHLER wird beim Bauen auf false gesetzt), lange bevor das Gratis-Limit erreicht wird.
     (function () {
-      var CODE = 'inventare-spiel';
+      var CODE = 'inventar-spiel';
       var on = /*ZAEHLER*/true && /\.github\.io$/.test(location.hostname);
       var queue = [], sent = {};
       function send(name, title) {
