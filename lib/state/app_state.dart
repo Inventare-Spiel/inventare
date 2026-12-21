@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:async';
 import 'dart:math';
 
+import '../analytics/track.dart';
 import '../audio/music.dart';
 import '../data/catalog.dart';
 import '../data/cloud.dart';
@@ -785,6 +786,8 @@ class AppState extends ChangeNotifier {
     await _prefs?.setInt('bonusOrders', 0);
     matches.insert(0, m);
     await _saveMatches();
+    track('match-gestartet', 'Match gestartet');
+    if (lifeMatches == 0 && matches.where((x) => !x.id.startsWith('seed') && !x.settled).length == 1) track('erstes-match', 'Erstes Match gestartet');
     notifyListeners();
     return null;
   }
@@ -874,6 +877,7 @@ class AppState extends ChangeNotifier {
       lifeReturnSum += me;
       lifeMatches++;
       changed = true;
+      track('match-beendet', 'Match beendet');
     }
     if (!changed) return;
     // nur die letzten 20 beendeten Matches behalten
@@ -1178,6 +1182,7 @@ class AppState extends ChangeNotifier {
   Future<void> finishIntro() async {
     introDone = true;
     await _prefs?.setBool('introDone', true);
+    track('intro-fertig', 'Einführung abgeschlossen');
     notifyListeners();
   }
 

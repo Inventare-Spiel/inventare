@@ -187,6 +187,48 @@
       });
     })();
   </script>
+  <script>
+    // Besucherzähler (GoatCounter): zählt anonym, wie viele Leute das Spiel öffnen und spielen.
+    // Ohne Cookies und ohne persönliche Daten, daher kein Cookie-Banner nötig.
+    // Zählt nur auf der echten Spiel-Seite (GitHub Pages), nicht lokal und nicht auf Spiele-Portalen.
+    // Zahlen ansehen: https://inventare-spiel.goatcounter.com
+    (function () {
+      var CODE = 'inventare-spiel';
+      var on = /\.github\.io$/.test(location.hostname);
+      var queue = [];
+      function send(name, title) {
+        if (!on) return;
+        var gc = window.goatcounter;
+        if (gc && gc.count) gc.count({ path: name, title: title || name, event: true });
+        else queue.push([name, title]);
+      }
+      // Die App meldet Ereignisse wie „Match gestartet“ über window.inventareTrack.
+      window.inventareTrack = send;
+      if (!on) return;
+      var s = document.createElement('script');
+      s.async = true;
+      s.src = 'https://gc.zgo.at/count.js';
+      s.setAttribute('data-goatcounter', 'https://' + CODE + '.goatcounter.com/count');
+      s.onload = function () {
+        var q = queue; queue = [];
+        q.forEach(function (e) { send(e[0], e[1]); });
+      };
+      document.head.appendChild(s);
+
+      // Spielzeit: meldet einmal pro Besuch, wenn jemand 1, 5 und 15 Minuten aktiv im Spiel war
+      // (nur Zeit, in der der Tab sichtbar ist).
+      var marks = [1, 5, 15], secs = 0;
+      setInterval(function () {
+        if (document.hidden) return;
+        secs += 5;
+        while (marks.length && secs >= marks[0] * 60) {
+          var m = marks.shift();
+          send('spielzeit-' + m + '-min', 'Mindestens ' + m + ' Min. gespielt');
+        }
+      }, 5000);
+      window.addEventListener('flutter-first-frame', function () { send('spiel-geladen', 'Spiel fertig geladen'); });
+    })();
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
