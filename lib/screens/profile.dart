@@ -254,6 +254,8 @@ class _LeagueRoadState extends State<LeagueRoad> {
     final (lc, dc) = TierBadge.colors[cur]!;
     final next = cur.index + 1 < Tier.values.length ? Tier.values[cur.index + 1] : null;
     final lp = app.myLp;
+    final st = app.statusNow();
+    final rank = st != null && st.season.id == app.seasonId ? st.myRank : null;
     return AppCard(
       padding: EdgeInsets.zero,
       onTap: () => showLeaguesSheet(context),
@@ -276,7 +278,8 @@ class _LeagueRoadState extends State<LeagueRoad> {
                   child: Text(app.tr('Liga-Weg', 'League road'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                 ),
                 Text(
-                  '$lp LP',
+                  rank == null ? '$lp LP' : '${app.tr('Platz', 'Rank')} $rank · $lp LP',
+                  key: const Key('profileLeagueLp'),
                   style: TextStyle(fontWeight: FontWeight.w800, color: dc),
                 ),
                 Icon(Icons.chevron_right, color: p.sub),
