@@ -39,7 +39,7 @@ class MatchReportLayer extends StatelessWidget {
                 constraints: const BoxConstraints(maxWidth: 460),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
-                  child: MatchReportFlow(key: ObjectKey(r), report: r),
+                  child: RepaintBoundary(child: MatchReportFlow(key: ObjectKey(r), report: r)),
                 ),
               ),
             ),
@@ -161,10 +161,10 @@ class _MatchPage extends StatefulWidget {
 
 class _MatchPageState extends State<_MatchPage> with SingleTickerProviderStateMixin {
   // Zeitplan in Sekunden
-  static const _banner = 0.0, _returns = 0.5, _lpStart = 1.5, _lpStep = 0.42, _xpStep = 0.55, _pop = 0.32;
+  static const _banner = 0.0, _returns = 0.55, _lpStart = 1.5, _lpStep = 0.5, _xpStep = 0.8, _pop = 0.45, _fill = 0.65;
   late final double _xpStart = _lpStart + widget.entry.lines.length * _lpStep + 0.5;
-  late final double _bricksAt = _xpStart + _xpLines.length * _xpStep + 0.2;
-  late final double _total = _bricksAt + 0.7;
+  late final double _bricksAt = _xpStart + _xpLines.length * _xpStep + 0.15;
+  late final double _total = _bricksAt + 0.8;
   late final AnimationController _c =
       AnimationController(
           vsync: this,
@@ -172,7 +172,6 @@ class _MatchPageState extends State<_MatchPage> with SingleTickerProviderStateMi
         )
         ..addListener(_tick)
         ..forward();
-  int _beats = 0;
   bool _leveled = false;
 
   List<ScoreLine> get _xpLines {
@@ -184,35 +183,45 @@ class _MatchPageState extends State<_MatchPage> with SingleTickerProviderStateMi
   double get _t => _c.value * _total;
   double _seg(double start, double len) => ((_t - start) / len).clamp(0.0, 1.0);
 
-  /// Wie viele Zeilen schon da sind (für das Klick-Geräusch je Zeile).
-  int get _beatCount {
-    var n = 0;
-    for (var i = 0; i < widget.entry.lines.length; i++) {
-      if (_t >= _lpStart + i * _lpStep) n++;
+  double _last = -1; // Zeitpunkt des letzten Ticks, für die Geräusche
+
+  /// Geräusche genau dann, wenn eine Zeile aufploppt (nur beim Abspielen, nicht beim Überspringen).
+  void _tick() {
+    final t = _t, was = _last;
+    _last = t;
+    if (!_c.isAnimating || was < 0 && t > 0.3) return;
+    bool hit(double at) => was < at && t >= at;
+    final e = widget.entry;
+    if (hit(0.05)) {
+      switch (e.outcome) {
+        case MatchOutcome.win:
+          Music.instance.success();
+        case MatchOutcome.loss:
+          Music.instance.defeat();
+        case MatchOutcome.draw:
+          Music.instance.lpPop();
+      }
+    }
+    for (var i = 0; i < e.lines.length; i++) {
+      if (hit(_lpStart + i * _lpStep)) Music.instance.lpPop();
     }
     for (var i = 0; i < _xpLines.length; i++) {
-      if (_t >= _xpStart + i * _xpStep) n++;
+      if (hit(_xpStart + i * _xpStep)) Music.instance.xpGain();
+      if (hit(_xpStart + i * _xpStep + 0.15)) Music.instance.xpFill();
     }
-    if (_t >= _bricksAt) n++;
-    return n;
-  }
-
-  void _tick() {
-    final b = _beatCount;
-    if (b > _beats && _c.isAnimating) Music.instance.click();
-    _beats = b;
-    final lv = levelForXp(_xpNow) > levelForXp(widget.entry.xpBefore);
-    if (lv && !_leveled && _c.isAnimating) Music.instance.levelUp();
+    if (hit(_bricksAt)) Music.instance.bricksGain();
+    final lv = levelForXp(_xpNow.floor()) > levelForXp(e.xpBefore);
+    if (lv && !_leveled) Music.instance.levelUp();
     _leveled = lv;
   }
 
-  /// XP-Stand, den die Leiste gerade zeigt: jede Zeile füllt ihre XP in 0,4 Sekunden auf.
-  int get _xpNow {
+  /// XP-Stand, den die Leiste gerade zeigt: jede Zeile füllt ihre XP gleitend auf.
+  double get _xpNow {
     var x = widget.entry.xpBefore.toDouble();
     for (var i = 0; i < _xpLines.length; i++) {
-      x += _xpLines[i].points * Curves.easeOut.transform(_seg(_xpStart + i * _xpStep + 0.1, 0.4));
+      x += _xpLines[i].points * Curves.easeInOutCubic.transform(_seg(_xpStart + i * _xpStep + 0.15, _fill));
     }
-    return x.round();
+    return x;
   }
 
   @override
@@ -235,58 +244,64 @@ class _MatchPageState extends State<_MatchPage> with SingleTickerProviderStateMi
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => _c.value = 1,
-      child: AnimatedBuilder(
-        animation: _c,
-        builder: (context, _) => _Frame(
-          tier: widget.tier,
-          glow: c,
-          over: app.tr('Match-Auswertung · ${widget.index + 1} von ${widget.total}', 'Match report · ${widget.index + 1} of ${widget.total}'),
-          title: '${app.tr('gegen', 'vs')} ${e.opponent}',
-          trailing: e.opponentIsBot ? const BotTag() : null,
-          body: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _bannerView(t, c),
-              const SizedBox(height: 10),
-              _returnsView(context, e),
-              const SizedBox(height: 12),
-              _section(context, app.tr('Liga-Punkte', 'League points')),
-              for (var i = 0; i < e.lines.length; i++)
+      // Rahmen und Schatten werden nur einmal gebaut, je Bild ändert sich nur der Inhalt
+      child: _Frame(
+        tier: widget.tier,
+        glow: c,
+        over: app.tr('Match-Auswertung · ${widget.index + 1} von ${widget.total}', 'Match report · ${widget.index + 1} of ${widget.total}'),
+        title: '${app.tr('gegen', 'vs')} ${e.opponent}',
+        trailing: e.opponentIsBot ? const BotTag() : null,
+        body: RepaintBoundary(
+          child: AnimatedBuilder(
+            animation: _c,
+            builder: (context, _) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _bannerView(t, c),
+                const SizedBox(height: 10),
+                _returnsView(context, e),
+                const SizedBox(height: 12),
+                _section(context, app.tr('Liga-Punkte', 'League points')),
+                for (var i = 0; i < e.lines.length; i++)
+                  _popLine(
+                    context,
+                    _seg(_lpStart + i * _lpStep, _pop),
+                    app.tr(e.lines[i].de, e.lines[i].en),
+                    e.lines[i].points,
+                    'LP',
+                    building: e.lines[i].fromBuilding,
+                  ),
+                _lpTotal(context, e),
+                const SizedBox(height: 12),
+                _section(context, 'XP'),
+                for (var i = 0; i < _xpLines.length; i++)
+                  _popLine(
+                    context,
+                    _seg(_xpStart + i * _xpStep, _pop),
+                    app.tr(_xpLines[i].de, _xpLines[i].en),
+                    _xpLines[i].points,
+                    'XP',
+                    color: const Color(0xFF8B93FF),
+                  ),
+                const SizedBox(height: 6),
+                _xpBar(context),
+                const SizedBox(height: 12),
                 _popLine(
                   context,
-                  _seg(_lpStart + i * _lpStep, _pop),
-                  app.tr(e.lines[i].de, e.lines[i].en),
-                  e.lines[i].points,
-                  'LP',
-                  building: e.lines[i].fromBuilding,
+                  _seg(_bricksAt, _pop),
+                  app.tr('Bausteine für die Insel', 'Bricks for the island'),
+                  e.bricks,
+                  '',
+                  color: const Color(0xFFFF8A5B),
+                  icon: Icons.view_in_ar_rounded,
                 ),
-              _lpTotal(context, e),
-              const SizedBox(height: 12),
-              _section(context, 'XP'),
-              for (var i = 0; i < _xpLines.length; i++)
-                _popLine(
-                  context,
-                  _seg(_xpStart + i * _xpStep, _pop),
-                  app.tr(_xpLines[i].de, _xpLines[i].en),
-                  _xpLines[i].points,
-                  'XP',
-                  color: const Color(0xFF8B93FF),
-                ),
-              const SizedBox(height: 6),
-              _xpBar(context),
-              const SizedBox(height: 12),
-              _popLine(
-                context,
-                _seg(_bricksAt, _pop),
-                app.tr('Bausteine für die Insel', 'Bricks for the island'),
-                e.bricks,
-                '',
-                color: const Color(0xFFFF8A5B),
-                icon: Icons.view_in_ar_rounded,
-              ),
-            ],
+              ],
+            ),
           ),
-          buttons: Opacity(
+        ),
+        buttons: AnimatedBuilder(
+          animation: _c,
+          builder: (context, _) => Opacity(
             opacity: 0.35 + 0.65 * _seg(_total - 0.6, 0.6),
             child: FilledButton(
               key: Key(last ? 'reportNextSummary' : 'reportNext'),
@@ -306,13 +321,13 @@ class _MatchPageState extends State<_MatchPage> with SingleTickerProviderStateMi
   }
 
   Widget _bannerView(String t, Color c) {
-    final k = _seg(_banner, 0.8);
-    final s = Curves.elasticOut.transform(k);
+    final k = _seg(_banner, 0.6);
+    final s = Curves.easeOutBack.transform(k);
     return Center(
       child: Opacity(
         opacity: Curves.easeOut.transform(_seg(_banner, 0.25)),
         child: Transform.scale(
-          scale: 0.4 + 0.6 * s,
+          scale: 0.5 + 0.5 * s,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 8),
             decoration: BoxDecoration(
@@ -339,7 +354,7 @@ class _MatchPageState extends State<_MatchPage> with SingleTickerProviderStateMi
   Widget _returnsView(BuildContext context, ReportEntry e) {
     final app = context.app;
     final p = context.pal;
-    final k = Curves.easeOutCubic.transform(_seg(_returns, 0.9));
+    final k = Curves.easeOutCubic.transform(_seg(_returns, 1.0));
     Widget col(String label, double v, {bool me = false}) => Expanded(
       child: Column(
         children: [
@@ -352,7 +367,7 @@ class _MatchPageState extends State<_MatchPage> with SingleTickerProviderStateMi
       ),
     );
     return Opacity(
-      opacity: _seg(_returns, 0.3),
+      opacity: Curves.easeOut.transform(_seg(_returns, 0.35)),
       child: Row(children: [col(app.tr('Du', 'You'), e.me, me: true), col(app.tr('Gegner', 'Opponent'), e.opp), col('Welt-ETF', e.bench)]),
     );
   }
@@ -371,9 +386,9 @@ class _MatchPageState extends State<_MatchPage> with SingleTickerProviderStateMi
     final c = color ?? (v >= 0 ? p.up : p.down);
     final s = Curves.easeOutBack.transform(k);
     return Opacity(
-      opacity: k.clamp(0.0, 1.0),
+      opacity: Curves.easeOut.transform(k),
       child: Transform.translate(
-        offset: Offset(0, (1 - k) * 10),
+        offset: Offset(0, (1 - Curves.easeOutCubic.transform(k)) * 12),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 2.5),
           child: Row(
@@ -386,7 +401,7 @@ class _MatchPageState extends State<_MatchPage> with SingleTickerProviderStateMi
                 ),
               ),
               Transform.scale(
-                scale: 0.6 + 0.4 * s,
+                scale: 0.7 + 0.3 * s,
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                   decoration: BoxDecoration(color: c.withValues(alpha: .16), borderRadius: BorderRadius.circular(99)),
@@ -408,7 +423,7 @@ class _MatchPageState extends State<_MatchPage> with SingleTickerProviderStateMi
     final p = context.pal;
     var sum = 0.0;
     for (var i = 0; i < e.lines.length; i++) {
-      sum += e.lines[i].points * _seg(_lpStart + i * _lpStep, _pop);
+      sum += e.lines[i].points * Curves.easeOutCubic.transform(_seg(_lpStart + i * _lpStep, _pop));
     }
     final v = sum.round();
     final c = e.lp >= 0 ? p.up : p.down;
@@ -438,10 +453,11 @@ class _MatchPageState extends State<_MatchPage> with SingleTickerProviderStateMi
   Widget _xpBar(BuildContext context) {
     final app = context.app;
     final p = context.pal;
-    final x = _xpNow;
+    final xd = _xpNow;
+    final x = xd.floor();
     final lv = levelForXp(x);
     final up = lv > levelForXp(widget.entry.xpBefore);
-    final f = levelProgress(x);
+    final f = lv >= maxLevel ? 1.0 : (xd - xpForLevel(lv)) / (xpForLevel(lv + 1) - xpForLevel(lv));
     final next = lv >= maxLevel ? null : xpForLevel(lv + 1);
     final glow = up ? (0.5 + 0.5 * math.sin(_t * 9)).abs() : 0.0;
     return Column(
