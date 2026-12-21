@@ -10,6 +10,9 @@ class BacktestResult {
   final double maxDrawdown; // negativ, z. B. -0.25
   final double sharpe;
 
+  /// Werte, die mangels Kursgeschichte nicht mitgerechnet wurden.
+  final List<String> excluded;
+
   const BacktestResult({
     required this.values,
     required this.totalReturn,
@@ -17,6 +20,7 @@ class BacktestResult {
     required this.volatility,
     required this.maxDrawdown,
     required this.sharpe,
+    this.excluded = const [],
   });
 
   double get endValue => values.isEmpty ? 0 : values.last.close;
@@ -37,7 +41,8 @@ BacktestResult runBacktest({
   Rebalancing rebalancing = Rebalancing.yearly,
   double riskFree = 0.02,
 }) {
-  final active = holdings.where((h) => h.weight > 0 && (prices[h.symbol]?.isNotEmpty ?? false)).toList();
+  // Werte mit weniger als zwei Monatskursen (gerade erst gestartet) bleiben außen vor.
+  final active = holdings.where((h) => h.weight > 0 && (prices[h.symbol]?.length ?? 0) >= 2).toList();
   if (active.isEmpty) {
     throw ArgumentError('Keine Werte mit Gewicht und Kursdaten');
   }
@@ -68,7 +73,22 @@ BacktestResult runBacktest({
       units = {for (final h in active) h.symbol: value * h.weight / totalW / px(h.symbol, i)};
     }
   }
-  return summarize(out, riskFree: riskFree);
+  final r = summarize(out, riskFree: riskFree);
+  final excluded = [
+    for (final h in holdings)
+      if (h.weight > 0 && !active.contains(h)) h.symbol,
+  ];
+  return excluded.isEmpty
+      ? r
+      : BacktestResult(
+          values: r.values,
+          totalReturn: r.totalReturn,
+          cagr: r.cagr,
+          volatility: r.volatility,
+          maxDrawdown: r.maxDrawdown,
+          sharpe: r.sharpe,
+          excluded: excluded,
+        );
 }
 
 /// Kennzahlen aus Monatswerten.

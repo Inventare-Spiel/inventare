@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inventare/data/prices.dart';
+import 'package:inventare/data/symbol_aliases.dart';
 import 'package:inventare/logic/matchmaking.dart';
 import 'package:inventare/data/catalog.dart';
 import 'package:inventare/logic/backtest.dart';
@@ -125,12 +126,46 @@ void main() {
       });
     }
 
-    test('jeder Katalogwert hat Kurse (echt oder angenähert), keiner fällt auf Zufallsdaten zurück', () {
+    test('alte Kürzel ersetzter Spiel-ETFs zeigen auf echte Katalogwerte', () {
+      for (final e in symbolAliases.entries) {
+        expect(catalog.any((a) => a.symbol == e.key), isFalse, reason: e.key);
+        expect(catalog.any((a) => a.symbol == e.value), isTrue, reason: '${e.key} -> ${e.value}');
+      }
+      // gespeichertes Depot mit zwei alten Kürzeln, die auf denselben Ersatz zeigen
+      final idx = UserIndex.fromJson({
+        'id': 'x',
+        'name': 'Alt',
+        'h': [
+          {'s': 'WAER', 'w': 0.2},
+          {'s': 'GEOT', 'w': 0.3},
+          {'s': 'IWDA', 'w': 0.5},
+        ],
+        'c': 10000,
+        'r': 'yearly',
+      });
+      expect(idx.holdings.map((h) => h.symbol), [symbolAliases['WAER'], 'IWDA']);
+      expect(idx.holdings.first.weight, closeTo(0.5, 1e-9));
+    });
+
+    test('Wert ohne Kursgeschichte wird im Backtest ausgelassen und genannt', () {
+      final r = runBacktest(
+        prices: {
+          'A': series([100, 110, 121]),
+          'NEU': [PricePoint(DateTime(2020, 3, 1), 5)],
+        },
+        holdings: const [Holding('A', 1), Holding('NEU', 1)],
+        startCapital: 1000,
+      );
+      expect(r.excluded, ['NEU']);
+      expect(r.endValue, closeTo(1210, 1e-6));
+    });
+
+    test('jeder Katalogwert hat Kurse, keiner fällt auf Zufallsdaten zurück', () {
       final ohne = [for (final a in catalog) if (!repo.hasRealPrices(a.symbol)) a.symbol];
       expect(ohne, isEmpty);
       expect(repo.approximatedBy('IWDA'), isNull); // Welt-ETF: echte Kurse des Produkts
-      expect(repo.approximatedBy('DEUT'), 'EWG');
-      expect(repo.approximatedBy('BTCS'), 'BTC-USD ×-1');
+      expect(repo.approximatedBy('TSL3'), 'TSLA ×3'); // echtes Produkt, aus Tageskursen nachgerechnet
+      expect(repo.approximatedBy('BITI'), isNull);
     });
 
     test('keine Datenfehler: Aktien/ETFs springen nie um mehr als Faktor 20 in einem Monat', () async {
@@ -145,8 +180,8 @@ void main() {
     });
 
     test('Short-Produkt läuft gegen seinen Basiswert', () async {
-      final p = await repo.monthly({'SQQ1', 'EQQQ'}, 120);
-      final s = p['SQQ1']!, q = p['EQQQ']!;
+      final p = await repo.monthly({'PSQ', 'EQQQ'}, 120);
+      final s = p['PSQ']!, q = p['EQQQ']!;
       expect(s.last.close / s.first.close, lessThan(1)); // Nasdaq stieg, Short fiel
       expect(q.last.close / q.first.close, greaterThan(1));
     });
