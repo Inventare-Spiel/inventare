@@ -75,6 +75,9 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
 - **Insel-Wetter und Überraschungen** (lib/widgets/island_sky.dart): Wolken, Regen und Sturm mit höheren Wellen wechseln sich ab,
   der Leuchtturm leuchtet ab und zu (bei Regen durchgehend), selten springt ein Delfin. Ab und zu ploppt über dem Containerschiff
   im Hafen eine Münze auf; Antippen gibt 1 Münze (höchstens 5 pro Tag).
+- **Leben ums Meer** (lib/widgets/island_sea_life.dart): Der Leuchtturm steht auf einer eigenen Felsinsel, auf der Badeinsel
+  liegen Leute am Strand. Ein Flugzeug zieht mit Kondensstreifen vorbei, Möwen kreisen, ein Wal taucht auf und bläst eine Fontäne,
+  vom Steg springt ab und zu jemand ins Wasser, und ein Segelboot dreht seine Runden (und kentert manchmal kurz).
 - **Währung:** Bausteine werden als goldene Münze mit Säulen-Prägung gezeigt (lib/widgets/coin.dart).
 - **Profilkarte:** Tipp auf einen Gegner oder Ligaspieler zeigt Bild, Rahmen, Titel, aktuelle und beste Liga sowie einen Vergleich mit dir.
 - **XP:** Prestige (Rang mit 10 Titeln × 3 Sternen, Profilbilder, Rahmen, Saison-Pass).
@@ -113,6 +116,15 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   zeigen per Tipp, wie man sie bekommt, mit "Hinführen" zur passenden Stelle.
 - **Testlabor (v1.9):** Design B: Depot-Karte in Blau/Türkis, jede Position als Kachel mit eigener ruhiger Farbe (labColors in builder.dart), hell und dunkel.
 - **Liga (v1.8):** Liga-Popup öffnet bei der angetippten Liga (showLeaguesSheet). Fremde Profile zeigen die letzten 5 Matches statt der Siegquote.
+
+- **Match-Auswertung und Tabelle:** Jedes beendete Match kommt sofort in die Liga-Tabelle, bei mir und beim Bot-Gegner
+  (dessen Ergebnis gegen mich wird zu seinem simulierten Stand addiert, `duels` in app_state.dart). Beim ersten Öffnen danach
+  zeigt die Match-Auswertung (lib/widgets/match_report_view.dart) jedes Match auf einer eigenen Seite: Sieg-Banner,
+  Renditen zählen hoch, LP- und XP-Zeilen ploppen nacheinander auf, die XP-Leiste füllt sich (mit LEVEL UP), dann Bausteine.
+  Die letzte Seite zeigt Platz und LP vorher/nachher und am Wochenende das Saisonergebnis. Läuft ein Match bei offener App ab, wird es
+  innerhalb von 20 Sekunden abgerechnet. Die Saison wird erst nach den Matches abgerechnet, damit alles bis Sonntag zählt.
+  Bots spielen echte Matches gegeneinander (Paare werden täglich gelost, Punkte nach scoreMatch für beide Seiten),
+  je nach Liga 1–2 (Bronze) bis 4–5 (Legendär) Matches am Tag (botMatchesPerDay in lib/logic/cohort.dart).
 
 Die Spielregeln stehen zentral in `lib/logic/match.dart` (Punkte) und `lib/logic/estate.dart` (Gebäude).
 

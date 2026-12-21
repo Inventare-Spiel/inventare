@@ -37,10 +37,18 @@ class _LeagueScreenState extends State<LeagueScreen> {
     _f ??= _status();
   }
 
+  String? _sig;
+
   @override
   Widget build(BuildContext context) {
     final app = context.app;
     final p = context.pal;
+    // Neu berechnen, sobald ein Match abgerechnet wurde, die Liga wechselt oder eine neue Gruppe beginnt
+    final sig = '${app.myLp}|${app.myRecord.join(',')}|${app.tier.name}|${app.group?.id}|${app.lastSeason?.season}';
+    if (sig != _sig) {
+      if (_sig != null) _f = _status();
+      _sig = sig;
+    }
     return SafeArea(
       child: FutureBuilder<LeagueStatus>(
         future: _f,
