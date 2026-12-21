@@ -114,6 +114,14 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
 - **Testlabor (v1.9):** Design B: Depot-Karte in Blau/Türkis, jede Position als Kachel mit eigener ruhiger Farbe (labColors in builder.dart), hell und dunkel.
 - **Liga (v1.8):** Liga-Popup öffnet bei der angetippten Liga (showLeaguesSheet). Fremde Profile zeigen die letzten 5 Matches statt der Siegquote.
 
+- **Match-Auswertung und Tabelle:** Jedes beendete Match kommt sofort in die Liga-Tabelle, bei mir und beim Bot-Gegner
+  (dessen Ergebnis gegen mich wird zu seinem simulierten Stand addiert, `duels` in app_state.dart). Beim ersten Öffnen danach
+  zeigt die Match-Auswertung (lib/widgets/match_report_view.dart) jedes Match mit Renditen, Punkten, XP und Bausteinen,
+  dazu Platz und LP vorher/nachher und am Wochenende das Saisonergebnis. Läuft ein Match bei offener App ab, wird es
+  innerhalb von 20 Sekunden abgerechnet. Die Saison wird erst nach den Matches abgerechnet, damit alles bis Sonntag zählt.
+  Bots spielen echte Matches gegeneinander (Paare werden täglich gelost, Punkte nach scoreMatch für beide Seiten),
+  je nach Liga 1–2 (Bronze) bis 4–5 (Legendär) Matches am Tag (botMatchesPerDay in lib/logic/cohort.dart).
+
 Die Spielregeln stehen zentral in `lib/logic/match.dart` (Punkte) und `lib/logic/estate.dart` (Gebäude).
 
 ## Starten

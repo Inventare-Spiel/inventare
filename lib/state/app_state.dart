@@ -19,6 +19,7 @@ import '../logic/league.dart';
 import '../logic/cohort.dart';
 import '../logic/intraday.dart';
 import '../logic/match.dart';
+import '../logic/match_report.dart';
 import '../logic/matchmaking.dart';
 import '../data/prices.dart';
 import '../models.dart';
@@ -174,17 +175,17 @@ class AppState extends ChangeNotifier {
 
   /// Neue Woche, neue Saison: Abrechnung der alten Gruppe. Der Platz entscheidet
   /// (Top-Plätze steigen auf, die letzten ab), siehe logic/cohort.dart.
-  Future<void> _rollSeason() async {
+  Future<SeasonResult?> _rollSeason() async {
     final seen = _prefs!.getString('seasonSeen');
     final now = seasonId;
-    if (seen == now) return;
+    if (seen == now) return null;
     await _prefs!.setString('seasonSeen', now);
     // Umstellung von Monats- auf Wochensaisons: die alte Monatssaison nicht mehr abrechnen.
-    if (seen == null || !seen.contains('-W')) return;
+    if (seen == null || !seen.contains('-W')) return null;
     bricks += tier.seasonEndBricks;
     await _prefs!.setInt('bricks', bricks);
     final g = group;
-    if (g == null || g.season != seen) return; // in der alten Saison keiner Gruppe beigetreten
+    if (g == null || g.season != seen) return null; // in der alten Saison keiner Gruppe beigetreten
     List<GroupMember> humans = const [];
     try {
       humans = await league.humans(g).timeout(const Duration(seconds: 6));
@@ -198,6 +199,7 @@ class AppState extends ChangeNotifier {
     lastSeason = SeasonResult(season: seen, tier: before, rank: rank, size: st.members.length, outcome: o, lp: st.me?.points ?? 0);
     await _prefs!.setString('lastSeason', jsonEncode(lastSeason!.toJson()));
     if (o != Outcome.stayed) await setTier(nextTier(tier, o));
+    return lastSeason;
   }
 
   /// Ewige Rendite: Summe und Anzahl aller je abgerechneten Matches (bleibt über alle Saisons).
@@ -234,11 +236,32 @@ class AppState extends ChangeNotifier {
   /// Rangliste der eigenen Gruppe: ich, echte Mitspieler (Server) und Bots, nach LP sortiert.
   Future<LeagueStatus> leagueStatus() async {
     final g = await ensureGroup();
-    List<GroupMember> humans = const [];
     try {
-      humans = await league.humans(g);
+      _humans = await league.humans(g);
+      _humansFor = g.id;
     } catch (_) {}
-    return _buildStatus(g, humans);
+    return _buildStatus(g, g.id == _humansFor ? _humans : const []);
+  }
+
+  /// Zuletzt geladene echte Mitspieler der Gruppe (für den Stand ohne Server-Abfrage).
+  List<GroupMember> _humans = const [];
+
+  /// Stand der eigenen Gruppe sofort, mit den zuletzt geladenen Mitspielern (null ohne Gruppe).
+  LeagueStatus? statusNow() {
+    final g = group;
+    return g == null ? null : _buildStatus(g, g.id == _humansFor ? _humans : const []);
+  }
+
+  String? _humansFor;
+
+  /// Ergebnisse meiner Matches gegen Bots der Gruppe: Gruppen-ID -> Bot-ID -> [LP, S, U, N].
+  /// Sie kommen zum simulierten Stand des Bots dazu, damit die Tabelle zu den Matches passt.
+  Map<String, Map<String, List<int>>> duels = {};
+
+  /// Bots der Gruppe mit ihren Ergebnissen gegen mich.
+  List<BotStanding> _groupBotsWithDuels(LeagueGroup g, int count, {DateTime? at}) {
+    final d = duels[g.id] ?? const {};
+    return [for (final b in groupBots(g, count, at: at)) withDuels(b, d[b.bot.id])];
   }
 
   LeagueStatus _buildStatus(LeagueGroup g, List<GroupMember> humans, {DateTime? at, String? season}) {
@@ -257,7 +280,7 @@ class AppState extends ChangeNotifier {
     final others = humans.take(groupSize - 1).toList();
     final unlockedHere = unlockedClasses(g.tier);
     final bots = [
-      for (final b in groupBots(g, groupSize - 1 - others.length, at: at))
+      for (final b in _groupBotsWithDuels(g, groupSize - 1 - others.length, at: at))
         GroupMember(
           userId: b.bot.id,
           name: b.bot.name,
@@ -308,6 +331,12 @@ class AppState extends ChangeNotifier {
     group = gRaw == null ? null : LeagueGroup.fromJson(Map<String, dynamic>.from(jsonDecode(gRaw) as Map));
     final lsRaw = _prefs!.getString('lastSeason');
     lastSeason = lsRaw == null ? null : SeasonResult.fromJson(Map<String, dynamic>.from(jsonDecode(lsRaw) as Map));
+    duels = {
+      for (final e in (jsonDecode(_prefs!.getString('duels') ?? '{}') as Map).entries)
+        e.key as String: {for (final b in (e.value as Map).entries) b.key as String: List<int>.from(b.value as List)},
+    };
+    final mrRaw = _prefs!.getString('matchReport');
+    matchReport = mrRaw == null ? null : MatchReport.fromJson(Map<String, dynamic>.from(jsonDecode(mrRaw) as Map));
     introDone = _prefs!.getBool('introDone') ?? _prefs!.containsKey('name');
     riskScore = _prefs!.getInt('risk');
     displayName = _prefs!.getString('name') ?? 'Du';
@@ -757,7 +786,7 @@ class AppState extends ChangeNotifier {
   Player? _groupOpponent() {
     final g = group;
     if (g == null || g.season != seasonId) return null;
-    final bots = groupBots(g, groupSize - 1);
+    final bots = _groupBotsWithDuels(g, groupSize - 1);
     if (bots.isEmpty) return null;
     final me = myLp;
     final near = [...bots]..sort((a, b) => (a.lp - me).abs().compareTo((b.lp - me).abs()));
@@ -773,6 +802,7 @@ class AppState extends ChangeNotifier {
     final m = Match(
       id: 'm${DateTime.now().microsecondsSinceEpoch}',
       opponent: opp.name,
+      opponentId: opp.id,
       opponentIsBot: opp.isBot,
       opponentMatches: opp.matchesPlayed,
       start: DateTime.now(),
@@ -841,13 +871,48 @@ class AppState extends ChangeNotifier {
     return plan.total;
   }
 
-  /// Rechnet beendete Matches ab: LP für die Saison, XP und Bausteine.
+  /// Match-Auswertung, die beim nächsten Öffnen gezeigt wird (null: nichts Neues).
+  MatchReport? matchReport;
+
+  Future<void> dismissMatchReport() async {
+    matchReport = null;
+    await _prefs?.remove('matchReport');
+    notifyListeners();
+  }
+
+  bool _settling = false;
+
+  /// Läuft ein Match gerade ab, während die App offen ist? Dann gleich abrechnen.
+  Future<void> settleIfDue() async {
+    if (matches.any((m) => !m.settled && m.isOver())) await settleMatches();
+  }
+
+  /// Rechnet beendete Matches ab: LP für die Saison, XP und Bausteine. Das Ergebnis kommt in die
+  /// Liga-Tabelle (bei mir und beim Bot-Gegner) und in die Match-Auswertung. Erst danach wird eine
+  /// vergangene Saison abgerechnet, damit Matches, die vor Sonntag Mitternacht endeten, noch zählen.
   Future<void> settleMatches() async {
-    if (_prefs != null) await _rollSeason();
-    var changed = false;
-    for (var i = 0; i < matches.length; i++) {
+    if (_settling) return;
+    _settling = true;
+    try {
+      await _settleMatches();
+    } finally {
+      _settling = false;
+    }
+  }
+
+  Future<void> _settleMatches() async {
+    final due = [
+      for (var i = 0; i < matches.length; i++)
+        if (!matches[i].settled && matches[i].isOver()) i,
+    ];
+    final g = group;
+    // Platz vorher und nachher nur, wenn alle Matches zur Saison der Gruppe gehören
+    final sameSeason = g != null && due.every((i) => currentSeason(matches[i].end).id == g.season);
+    final before = sameSeason && due.isNotEmpty ? statusNow() : null;
+    final entries = <ReportEntry>[];
+    for (final i in due.reversed) {
+      // älteste zuerst (neue Matches stehen vorne in der Liste)
       final m = matches[i];
-      if (m.settled || !m.isOver()) continue;
       final (me, opp, bench) = await matchReturns(m);
       final sid = currentSeason(m.end).id;
       final bailout = (bailoutsUsed[sid] ?? 0) < perks.bailoutsPerSeason && me < opp - Lp.drawBand;
@@ -857,6 +922,13 @@ class AppState extends ChangeNotifier {
       final rec = seasonRecord[sid] ?? [0, 0, 0];
       rec[sc.outcome.index]++;
       seasonRecord[sid] = rec;
+      // Bot-Gegner aus der eigenen Gruppe: sein Ergebnis gegen mich kommt in seine Zeile der Tabelle
+      if (m.opponentIsBot && g != null && g.season == sid) {
+        final botId = m.opponentId ?? 'bot_${m.opponent}';
+        final d = botDuelResult(myReturn: me, botReturn: opp, benchReturn: bench);
+        final cur = (duels[g.id] ??= {})[botId] ?? const [0, 0, 0, 0];
+        duels[g.id]![botId] = [for (var k = 0; k < 4; k++) cur[k] + d[k]];
+      }
       winStreak = sc.outcome == MatchOutcome.win ? winStreak + 1 : 0;
       if (winStreak > bestStreak) bestStreak = winStreak;
       if (sc.outcome == MatchOutcome.win && bench < 0) crisisWin = true;
@@ -869,32 +941,74 @@ class AppState extends ChangeNotifier {
         xpBoostLeft--;
       }
       _gainXp(gain);
-      bricks += sc.bricks + perks.extraBricksPerMatch;
+      final brickGain = sc.bricks + perks.extraBricksPerMatch;
+      bricks += brickGain;
       matches[i] = m.copyWith(settledLp: sc.total, finalMine: me, finalTheirs: opp, finalBench: bench);
       lifeReturnSum += me;
       lifeMatches++;
-      changed = true;
+      entries.add(
+        ReportEntry(
+          opponent: m.opponent,
+          opponentIsBot: m.opponentIsBot,
+          me: me,
+          opp: opp,
+          bench: bench,
+          outcome: sc.outcome,
+          lines: sc.lines,
+          xp: gain,
+          bricks: brickGain,
+        ),
+      );
     }
-    if (!changed) return;
-    // nur die letzten 20 beendeten Matches behalten
-    final done = matches.where((m) => m.settled).toList();
-    if (done.length > 20) matches.removeWhere((m) => m.settled && done.indexOf(m) >= 20);
-    await _saveMatches();
-    await _prefs?.setString('seasonLp', jsonEncode(seasonLp));
-    await _prefs?.setString('seasonRec', jsonEncode(seasonRecord));
-    await _prefs?.setString('bailouts', jsonEncode(bailoutsUsed));
-    await _prefs?.setInt('winStreak', winStreak);
-    await _prefs?.setInt('bestStreak', bestStreak);
-    await _prefs?.setDouble('lifeRetSum', lifeReturnSum);
-    await _prefs?.setInt('lifeMatches', lifeMatches);
-    await _prefs?.setBool('crisisWin', crisisWin);
-    await _prefs?.setBool('contrarianWin', contrarianWin);
-    await _prefs?.setBool('titanWin', titanWin);
-    await _prefs?.setInt('titanStreak', titanStreak);
-    await _prefs?.setInt('xp', xp);
-    await _prefs?.setInt('bricks', bricks);
+    if (entries.isNotEmpty) {
+      // duels alter Gruppen aufräumen: nur die aktuelle Gruppe zählt noch
+      duels.removeWhere((k, _) => k != g?.id);
+      final after = before == null ? null : statusNow();
+      final sid = sameSeason ? g.season : seasonId;
+      final rep = MatchReport(
+        matches: entries,
+        tier: tier,
+        rankBefore: before?.myRank,
+        rankAfter: after?.myRank,
+        size: after?.members.length,
+        lpBefore: before?.me?.points ?? 0,
+        lpAfter: after?.me?.points ?? (perks.seasonStartBonus + (seasonLp[sid] ?? 0)),
+        finished: (seasonRecord[sid] ?? const [0, 0, 0]).fold(0, (a, b) => a + b),
+      );
+      matchReport = matchReport?.merge(rep) ?? rep;
+      // nur die letzten 20 beendeten Matches behalten
+      final done = matches.where((m) => m.settled).toList();
+      if (done.length > 20) matches.removeWhere((m) => m.settled && done.indexOf(m) >= 20);
+      await _saveMatches();
+      await _prefs?.setString('seasonLp', jsonEncode(seasonLp));
+      await _prefs?.setString('seasonRec', jsonEncode(seasonRecord));
+      await _prefs?.setString('bailouts', jsonEncode(bailoutsUsed));
+      await _prefs?.setString('duels', jsonEncode(duels));
+      await _prefs?.setInt('winStreak', winStreak);
+      await _prefs?.setInt('bestStreak', bestStreak);
+      await _prefs?.setDouble('lifeRetSum', lifeReturnSum);
+      await _prefs?.setInt('lifeMatches', lifeMatches);
+      await _prefs?.setBool('crisisWin', crisisWin);
+      await _prefs?.setBool('contrarianWin', contrarianWin);
+      await _prefs?.setBool('titanWin', titanWin);
+      await _prefs?.setInt('titanStreak', titanStreak);
+      await _prefs?.setInt('xp', xp);
+      await _prefs?.setInt('bricks', bricks);
+    }
+    // Saisonende erst jetzt: die eben abgerechneten Matches zählen noch für die alte Woche
+    final season = _prefs != null ? await _rollSeason() : null;
+    if (season != null && (matchReport != null || (seasonRecord[season.season]?.any((x) => x > 0) ?? false))) {
+      final base =
+          matchReport ??
+          MatchReport(matches: const [], tier: season.tier, lpBefore: season.lp, lpAfter: season.lp, finished: 0, rankAfter: season.rank, size: season.size);
+      matchReport = base.withSeason(season);
+    }
+    if (matchReport != null && (entries.isNotEmpty || season != null)) {
+      await _prefs?.setString('matchReport', jsonEncode(matchReport!.toJson()));
+    }
+    if (entries.isEmpty && season == null) return;
     notifyListeners();
-    unawaited(_reportLeague());
+    if (entries.isNotEmpty) unawaited(_reportLeague());
   }
 
   Future<void> _saveMatches() async => _prefs?.setString('matches', jsonEncode(matches.map((m) => m.toJson()).toList()));
