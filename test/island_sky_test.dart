@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inventare/widgets/island.dart';
+import 'package:inventare/widgets/island_sea_life.dart';
 import 'package:inventare/widgets/island_sky.dart';
 
 Future<void> _render(WidgetTester tester, double t, String name, {VoidCallback? onCoin}) async {
@@ -49,6 +50,19 @@ void main() {
     expect(beaconSec, greaterThan(0));
     final n = List.generate(35, (i) => i).firstWhere(IslandSky.coinCycle);
     expect(IslandSky.coinShow(n * 48 + 20, {n}), 0); // eingesammelt: weg
+  });
+
+  test('Flugzeug, Wal und kenterndes Segelboot kommen regelmäßig vor', () {
+    var planeSec = 0, whaleSec = 0, capsized = 0;
+    for (var t = 0.0; t < 1680; t += .5) {
+      if (SeaLife.plane(t) != null) planeSec++;
+      if (SeaLife.whale(t) != null) whaleSec++;
+      if (SeaLife.sailboat(t).$3 > .9) capsized++;
+    }
+    expect(planeSec / 2, inInclusiveRange(200, 500)); // etwa ein Überflug pro Minute
+    expect(whaleSec / 2, inInclusiveRange(200, 450));
+    expect(capsized, greaterThan(0));
+    expect(SeaLife.sailboat(5).$3, 0); // meistens segelt es aufrecht
   });
 
   testWidgets('Insel-Wetter, Delfin und Münze rendern', (tester) async {

@@ -47,7 +47,8 @@ class IslandSky {
   }
 
   // ---------- Leuchtturm ----------
-  static Offset get lamp => IslandView.tile(2.6, -1.25) + const Offset(0, -28.5);
+  /// Der Leuchtturm steht auf seiner eigenen Felsinsel oben rechts (tools/art/island.js: lighthouseIslet).
+  static const lamp = Offset(348, 73 - 28.5);
 
   /// Der Leuchtturm leuchtet alle 40 s für 10 s auf, bei Regen und Sturm durchgehend.
   static double beacon(double t) {
@@ -57,10 +58,10 @@ class IslandSky {
   }
 
   // ---------- Delfin ----------
-  static const dolphinSpots = [Offset(40, 40), Offset(390, 70), Offset(60, 238), Offset(392, 262), Offset(250, 30)];
-  static const dolphinWindow = 75.0, dolphinJump = 1.8;
+  static const dolphinSpots = [Offset(40, 40), Offset(398, 112), Offset(150, -42), Offset(410, 240), Offset(250, 22), Offset(40, 322), Offset(290, 330)];
+  static const dolphinWindow = 45.0, dolphinJump = 1.8;
 
-  /// Jeder zweite 75-s-Abschnitt hat einen Sprung. Liefert (Ort, Fortschritt 0..1, Richtung) oder null.
+  /// Jeder zweite 45-s-Abschnitt hat einen Sprung. Liefert (Ort, Fortschritt 0..1, Richtung) oder null.
   static (Offset, double, double)? dolphin(double t) {
     final n = (t / dolphinWindow).floor();
     if (hash(n, 3) % 2 != 0) return null;
@@ -112,8 +113,10 @@ class IslandSky {
       final vis = .5 + .5 * math.sin(ph);
       if (i % 3 != 0 && s < .05) continue;
       final o = _wavePts[i] + Offset(4 * math.sin(t * .4 + i), 0);
-      final h = 2 + 3.5 * s;
-      final w = 7 + 5 * s;
+      // unregelmäßig: jede Welle hat ihre eigene Größe, manche sind kleine Doppelkämme
+      final sz = .55 + (hash(i, 10) % 10) / 9;
+      final h = (2 + 3.5 * s) * sz;
+      final w = (7 + 5 * s) * sz;
       p
         ..strokeWidth = 1 + .6 * s
         ..color = Colors.white.withValues(alpha: (.18 + .5 * s) * vis);
@@ -124,6 +127,16 @@ class IslandSky {
           ..quadraticBezierTo(o.dx + w / 2, o.dy - h, o.dx + w, o.dy),
         p,
       );
+      if (hash(i, 12) % 4 == 0) {
+        final o2 = o + Offset(w * .9, h * .9 + 2);
+        c.drawPath(
+          Path()
+            ..moveTo(o2.dx - w * .6, o2.dy)
+            ..quadraticBezierTo(o2.dx - w * .3, o2.dy - h * .6, o2.dx, o2.dy)
+            ..quadraticBezierTo(o2.dx + w * .3, o2.dy - h * .6, o2.dx + w * .6, o2.dy),
+          p..color = Colors.white.withValues(alpha: (.14 + .4 * s) * (.5 + .5 * math.sin(ph + 1.3))),
+        );
+      }
       if (s > .3 && i % 2 == 0) {
         c.drawCircle(o + Offset(-w / 2, -h * .7), .9 + s, Paint()..color = Colors.white.withValues(alpha: .6 * s * vis));
       }
