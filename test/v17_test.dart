@@ -165,7 +165,7 @@ void main() {
       findsNothing,
       reason: 'nur die angetippte Liga',
     );
-    expect(find.descendant(of: pop, matching: find.textContaining('Top ${Tier.platinum.promote} deiner Gruppe')), findsOneWidget);
+    expect(find.descendant(of: pop, matching: find.text('Beende Platin unter den Top ${Tier.platinum.promote}.')), findsOneWidget);
     await tester.tap(find.text('Schließen'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));

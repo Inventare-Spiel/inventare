@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../logic/estate.dart';
-import '../logic/match.dart' show minMatchesForPromotion;
 import '../logic/progression.dart';
 import '../models.dart';
 import '../state/app_state.dart';
@@ -49,10 +48,7 @@ class LeagueInfoDialog extends StatelessWidget {
         'Reached. You made the top ${prev.promote} in ${prev.name2(app.lang)}.',
       );
     } else {
-      how = app.tr(
-        'Werde in ${prev.name2(app.lang)} unter den Top ${prev.promote} deiner Gruppe (ab $minMatchesForPromotion Matches). Aufstieg ist am Sonntag.',
-        'Finish in the top ${prev.promote} of your ${prev.name2(app.lang)} group (from $minMatchesForPromotion matches). Promotion is on Sunday.',
-      );
+      how = app.tr('Beende ${prev.name2(app.lang)} unter den Top ${prev.promote}.', 'Finish ${prev.name2(app.lang)} in the top ${prev.promote}.');
     }
     return Dialog(
       backgroundColor: p.card,

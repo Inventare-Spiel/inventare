@@ -351,7 +351,7 @@ class RankView extends StatelessWidget {
   }
 }
 
-/// Alle Ränge kompakt nebeneinander, ohne Belohnungsliste.
+/// Alle Ränge breit untereinander, ohne Belohnungsliste.
 /// Ein Tipp auf einen Rang öffnet ein Popup: wie viel XP er braucht und was er bringt.
 class RankGrid extends StatelessWidget {
   const RankGrid({super.key});
@@ -371,23 +371,11 @@ class RankGrid extends StatelessWidget {
         const SizedBox(height: 2),
         Label(app.tr('Tippe auf einen Rang, um zu sehen, was du dafür bekommst.', 'Tap a rank to see what you get for it.')),
         const SizedBox(height: 10),
-        LayoutBuilder(
-          builder: (context, c) {
-            const gap = 8.0;
-            final w = (c.maxWidth - gap) / 2;
-            return Wrap(
-              spacing: gap,
-              runSpacing: gap,
-              children: [
-                for (var i = 0; i < titles.length; i++)
-                  SizedBox(
-                    width: w,
-                    child: _RankTile(i: i, cur: cur),
-                  ),
-              ],
-            );
-          },
-        ),
+        for (var i = 0; i < titles.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _RankTile(i: i, cur: cur),
+          ),
       ],
     );
   }
@@ -418,8 +406,8 @@ class _RankTile extends StatelessWidget {
         child: Opacity(
           opacity: reached ? 1 : .7,
           child: Container(
-            height: 64,
-            padding: const EdgeInsets.fromLTRB(8, 6, 10, 6),
+            height: 62,
+            padding: const EdgeInsets.fromLTRB(10, 6, 8, 6),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
               gradient: rankBg(t, p.card2, reached ? .35 : .62),
@@ -431,36 +419,38 @@ class _RankTile extends StatelessWidget {
             ),
             child: Row(
               children: [
-                SvgPicture.asset(t.asset, width: 36, height: 36),
-                const SizedBox(width: 8),
+                SvgPicture.asset(t.asset, width: 40, height: 40),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        app.lang == 'en' ? t.en : t.de,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white, height: 1.15),
+                        app.tr('RANG ${i + 1}', 'RANK ${i + 1}'),
+                        style: const TextStyle(fontSize: 9.5, letterSpacing: 1.4, fontWeight: FontWeight.w700, color: Color(0xBFFFFFFF)),
                       ),
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          if (here || reached)
-                            Icon(here ? Icons.place_rounded : Icons.check_circle, size: 12, color: here ? Color(t.edge) : p.up)
-                          else
-                            const Icon(Icons.lock_rounded, size: 11, color: Color(0xB3FFFFFF)),
-                          const SizedBox(width: 3),
-                          Text(
-                            status,
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xD9FFFFFF)),
-                          ),
-                        ],
+                      Text(
+                        app.lang == 'en' ? t.en : t.de,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white),
                       ),
                     ],
                   ),
                 ),
+                const SizedBox(width: 8),
+                if (here || reached)
+                  Icon(here ? Icons.place_rounded : Icons.check_circle, size: 16, color: here ? Color(t.edge) : p.up)
+                else
+                  const Icon(Icons.lock_rounded, size: 14, color: Color(0xB3FFFFFF)),
+                const SizedBox(width: 4),
+                Text(
+                  status,
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xE6FFFFFF)),
+                ),
+                const SizedBox(width: 2),
+                const Icon(Icons.chevron_right, size: 18, color: Color(0x99FFFFFF)),
               ],
             ),
           ),
