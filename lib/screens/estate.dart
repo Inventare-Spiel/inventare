@@ -75,7 +75,8 @@ class _EstateScreenState extends State<EstateScreen> {
     final lvMax = app.level >= maxLevel;
     final xpIn = lvMax ? 0 : app.xp - xpForLevel(app.level), xpNeed = lvMax ? 0 : xpForLevel(app.level + 1) - xpForLevel(app.level);
     const pad = EdgeInsets.symmetric(horizontal: 18);
-    const lay = String.fromEnvironment('ISLAND_LAYOUT', defaultValue: 'A');
+    // Ansicht der Insel: B = Meer über den ganzen Tab, Kopfzeile schwebt darüber (gewählt). Zum Vergleichen: A randlos, C Karte, D schwebend.
+    const lay = String.fromEnvironment('ISLAND_LAYOUT', defaultValue: 'B');
     return SafeArea(
       child: LayoutBuilder(
         builder: (context, vp) => ListView(
