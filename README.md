@@ -119,8 +119,9 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
 
 - **Match-Auswertung und Tabelle:** Jedes beendete Match kommt sofort in die Liga-Tabelle, bei mir und beim Bot-Gegner
   (dessen Ergebnis gegen mich wird zu seinem simulierten Stand addiert, `duels` in app_state.dart). Beim ersten Öffnen danach
-  zeigt die Match-Auswertung (lib/widgets/match_report_view.dart) jedes Match mit Renditen, Punkten, XP und Bausteinen,
-  dazu Platz und LP vorher/nachher und am Wochenende das Saisonergebnis. Läuft ein Match bei offener App ab, wird es
+  zeigt die Match-Auswertung (lib/widgets/match_report_view.dart) jedes Match auf einer eigenen Seite: Sieg-Banner,
+  Renditen zählen hoch, LP- und XP-Zeilen ploppen nacheinander auf, die XP-Leiste füllt sich (mit LEVEL UP), dann Bausteine.
+  Die letzte Seite zeigt Platz und LP vorher/nachher und am Wochenende das Saisonergebnis. Läuft ein Match bei offener App ab, wird es
   innerhalb von 20 Sekunden abgerechnet. Die Saison wird erst nach den Matches abgerechnet, damit alles bis Sonntag zählt.
   Bots spielen echte Matches gegeneinander (Paare werden täglich gelost, Punkte nach scoreMatch für beide Seiten),
   je nach Liga 1–2 (Bronze) bis 4–5 (Legendär) Matches am Tag (botMatchesPerDay in lib/logic/cohort.dart).

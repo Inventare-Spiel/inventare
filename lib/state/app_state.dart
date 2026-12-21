@@ -935,11 +935,22 @@ class AppState extends ChangeNotifier {
       if (me > 0 && opp < 0 && bench < 0) contrarianWin = true;
       titanStreak = me > opp && me > bench ? titanStreak + 1 : 0;
       if (titanStreak >= titanStreakNeeded) titanWin = true;
-      var gain = (sc.xp * (100 + tier.xpBonus) / 100).round() + experienceBonusXp(m.opponentMatches);
+      final leagueXp = (sc.xp * (100 + tier.xpBonus) / 100).round() - sc.xp;
+      final expXp = experienceBonusXp(m.opponentMatches);
+      var gain = sc.xp + leagueXp + expXp;
+      final benchXp = me > bench ? MatchRewards.xpBench : 0;
+      final xpLines = [
+        ScoreLine(sc.lines.first.de, sc.lines.first.en, sc.xp - benchXp),
+        if (benchXp > 0) const ScoreLine('Welt-ETF geschlagen', 'Beat the world ETF', MatchRewards.xpBench),
+        if (leagueXp > 0) ScoreLine('${tier.name2('de')}-Liga +${tier.xpBonus} %', '${tier.name2('en')} league +${tier.xpBonus} %', leagueXp),
+        if (expXp > 0) ScoreLine('Erfahrener Gegner', 'Experienced opponent', expXp),
+      ];
       if (xpBoostLeft > 0) {
+        xpLines.add(ScoreLine('XP-Boost ×2', 'XP boost ×2', gain));
         gain *= 2;
         xpBoostLeft--;
       }
+      final xpBefore = xp;
       _gainXp(gain);
       final brickGain = sc.bricks + perks.extraBricksPerMatch;
       bricks += brickGain;
@@ -957,6 +968,8 @@ class AppState extends ChangeNotifier {
           lines: sc.lines,
           xp: gain,
           bricks: brickGain,
+          xpLines: xpLines,
+          xpBefore: xpBefore,
         ),
       );
     }
