@@ -1,4 +1,9 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:inventare/data/prices.dart';
 import 'package:inventare/logic/matchmaking.dart';
 import 'package:inventare/data/catalog.dart';
 import 'package:inventare/logic/backtest.dart';
@@ -63,6 +68,71 @@ void main() {
         ),
         throwsArgumentError,
       );
+    });
+
+    test('Werte mit kürzerer Historie: nur gemeinsame Monate', () {
+      final r = runBacktest(
+        prices: {
+          'A': series([100, 110, 121, 133.1]),
+          // B startet erst im dritten Monat
+          'B': [PricePoint(DateTime(2020, 3, 1), 50), PricePoint(DateTime(2020, 4, 1), 50)],
+        },
+        holdings: const [Holding('A', 1), Holding('B', 1)],
+        startCapital: 1000,
+        rebalancing: Rebalancing.none,
+      );
+      expect(r.values.length, 2);
+      expect(r.startDate, DateTime(2020, 3));
+      expect(r.endValue, closeTo(500 * 1.1 + 500, 1e-6));
+    });
+
+    test('Schwankung (Stichprobe) und Sharpe nach Lehrbuch', () {
+      // Abwechselnd +2 % und −1 %: Mittel 0,5 %, Stichproben-Std 1,5667 % pro Monat
+      final closes = <double>[100];
+      for (var i = 0; i < 24; i++) {
+        closes.add(closes.last * (i.isEven ? 1.02 : 0.99));
+      }
+      final r = summarize(series(closes), riskFree: 0.02);
+      const mean = 0.005;
+      final sd = sqrt(24 * 0.015 * 0.015 / 23); // |r − Mittel| = 1,5 %, Teiler n − 1
+      expect(r.volatility, closeTo(sd * sqrt(12), 1e-9));
+      final rf = pow(1.02, 1 / 12) - 1;
+      expect(r.sharpe, closeTo((mean - rf) * 12 / (sd * sqrt(12)), 1e-9));
+      expect(r.cagr, closeTo(pow(1.02 * 0.99, 6) - 1, 1e-9)); // 24 Monate = 2 Jahre
+    });
+  });
+
+  group('Echte Kurse (assets/prices/monthly.json)', () {
+    late BundledPriceRepository repo;
+    setUpAll(() {
+      repo = BundledPriceRepository.fromJson(jsonDecode(File(BundledPriceRepository.assetPath).readAsStringSync()) as Map<String, dynamic>);
+    });
+
+    test('Welt-ETF hat echte Kurse über 10 Jahre', () async {
+      expect(repo.hasRealPrices(benchmarkSymbol), isTrue);
+      final p = await repo.monthly({benchmarkSymbol}, 120);
+      expect(p[benchmarkSymbol]!.length, 121);
+    });
+
+    // Offizielle Jahresrenditen MSCI World (Net, EUR) laut MSCI-Factsheet. Der ETF liegt
+    // wegen Kosten und Abweichungen bei der Dividenden-Steuer bis etwa 1,5 Punkte daneben.
+    const msciWorldEur = {2017: 0.0751, 2018: -0.0411, 2019: 0.3002, 2020: 0.0633, 2021: 0.3107, 2022: -0.1278, 2023: 0.1960, 2024: 0.2660};
+    for (final e in msciWorldEur.entries) {
+      test('Kalenderjahr ${e.key} passt zum MSCI World', () async {
+        final p = (await repo.monthly({benchmarkSymbol}, 120))[benchmarkSymbol]!;
+        double at(int y) => p.firstWhere((x) => x.date.year == y && x.date.month == 12).close;
+        expect(at(e.key) / at(e.key - 1) - 1, closeTo(e.value, 0.015));
+      });
+    }
+
+    test('10-Jahres-Backtest Welt-ETF: deutlich im Plus, realistische Kennzahlen', () async {
+      final p = await repo.monthly({benchmarkSymbol}, 120);
+      final r = runBacktest(prices: p, holdings: const [Holding(benchmarkSymbol, 1)], startCapital: 10000);
+      expect(r.cagr, inInclusiveRange(0.08, 0.15)); // MSCI World EUR: rund 10–12 % p.a.
+      expect(r.endValue, greaterThan(20000));
+      expect(r.volatility, inInclusiveRange(0.10, 0.18));
+      expect(r.maxDrawdown, inInclusiveRange(-0.30, -0.10)); // Corona-Crash 2020 / 2022, auf Monatsbasis
+      expect(r.sharpe, inInclusiveRange(0.4, 1.2));
     });
   });
 

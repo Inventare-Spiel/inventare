@@ -23,8 +23,31 @@ class _BacktestScreenState extends State<BacktestScreen> {
     final idx = app.current;
     final p = await app.prices.monthly({...idx.holdings.map((h) => h.symbol), benchmarkSymbol}, _years * 12);
     final mine = runBacktest(prices: p, holdings: idx.holdings, startCapital: idx.startCapital, rebalancing: idx.rebalancing);
-    final bench = runBacktest(prices: p, holdings: const [Holding(benchmarkSymbol, 1)], startCapital: idx.startCapital);
+    // Welt-ETF über genau denselben Zeitraum wie das eigene Depot.
+    final benchPx = p[benchmarkSymbol]!.where((e) => !e.date.isBefore(mine.startDate) && !e.date.isAfter(mine.endDate)).toList();
+    final bench = runBacktest(prices: {benchmarkSymbol: benchPx}, holdings: const [Holding(benchmarkSymbol, 1)], startCapital: idx.startCapital);
     return (mine, bench);
+  }
+
+  static String _mmyyyy(DateTime d) => '${d.month.toString().padLeft(2, '0')}/${d.year}';
+
+  /// Zeitraum, ggf. verkürzt, und Hinweis auf Werte ohne echte Kurse.
+  String _periodNote(AppState app, BacktestResult m) {
+    final months = m.values.length - 1;
+    final parts = <String>['${app.tr('Zeitraum', 'Period')}: ${_mmyyyy(m.startDate)} – ${_mmyyyy(m.endDate)}'];
+    if (months < _years * 12) {
+      parts.add(
+        app.tr(
+          'Kürzer als $_years ${_years == 1 ? 'Jahr' : 'Jahre'}, weil nicht alle Werte so lange gehandelt werden.',
+          'Shorter than $_years ${_years == 1 ? 'year' : 'years'} because not all holdings have traded that long.',
+        ),
+      );
+    }
+    final simulated = app.current.holdings.where((h) => h.weight > 0 && !app.prices.hasRealPrices(h.symbol)).map((h) => h.symbol).toList();
+    if (simulated.isNotEmpty) {
+      parts.add(app.tr('Ohne echte Kurse (Beispielverlauf): ${simulated.join(', ')}', 'No real prices (sample path): ${simulated.join(', ')}'));
+    }
+    return parts.join('\n');
   }
 
   @override
@@ -73,6 +96,8 @@ class _BacktestScreenState extends State<BacktestScreen> {
                     PerfChart(mine: m.values, bench: b.values),
                     const SizedBox(height: 6),
                     const ChartLegend(),
+                    const SizedBox(height: 6),
+                    Label(_periodNote(app, m)),
                   ],
                 ),
               ),
