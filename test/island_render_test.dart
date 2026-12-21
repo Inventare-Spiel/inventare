@@ -13,6 +13,7 @@ void main() {
           child: SizedBox(
             width: 840,
             child: IslandView(
+              daytime: DateTime(2026, 6, 21, 12),
               levels: const {'hq': 2, 'trade': 1, 'bull': 1, 'acad': 2, 'vault': 1, 'tower': 3, 'port': 2, 'cb': 0, 'bourse': 0, 'corp': 2, 'parl': 3},
               playerLevel: 14,
               selected: 'bourse',

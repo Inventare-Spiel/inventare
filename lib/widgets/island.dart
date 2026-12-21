@@ -38,8 +38,12 @@ class IslandView extends StatefulWidget {
 
   /// Sichtbarer Meeresbereich (viewBox-Einheiten) rund um die Insel; mit Festland an den Ecken, wenn er weit genug reicht.
   final Rect? seaArea;
+
+  /// Feste Uhrzeit für Licht und Nacht (Tests, Vorschau); sonst die Uhrzeit des Geräts.
+  final DateTime? daytime;
   const IslandView({
     this.seaArea,
+    this.daytime,
     this.sea = true,
     super.key,
     required this.levels,
@@ -226,6 +230,7 @@ class _IslandViewState extends State<IslandView> with TickerProviderStateMixin {
                 painter: IslandPainter(
                   sea: widget.sea,
                   seaArea: widget.seaArea,
+                  daylight: IslandSky.daylight(widget.daytime ?? DateTime.now()),
                   sprites: sprites,
                   sel: sel,
                   k: k,
@@ -268,9 +273,11 @@ class IslandPainter extends CustomPainter {
   final double dpr; // Bildschirm-Pixeldichte, für scharfe Bitmaps
   final bool sea;
   final Rect? seaArea;
+  final (double, double) daylight; // Dunkelheit, Abendrot
   IslandPainter({
     this.sea = true,
     this.seaArea,
+    this.daylight = (0, 0),
     this.dpr = 2,
     required this.sprites,
     required this.sel,
@@ -309,6 +316,8 @@ class IslandPainter extends CustomPainter {
       );
     }
     IslandSky.area = seaArea ?? IslandSky.defaultArea;
+    IslandSky.night = daylight.$1;
+    IslandSky.warm = daylight.$2;
     // Festland an den Ecken: nur, wenn der Meeresbereich so weit reicht (grob gerastert, es ist weit weg)
     if (sea && seaArea != null) {
       for (final e in IslandSky.mainland.entries) {
@@ -349,12 +358,32 @@ class IslandPainter extends CustomPainter {
     for (final o in IslandLife.objects(t)) {
       items.add((o.depth, () => IslandLife.draw(canvas, o)));
     }
+    for (final g in IslandSky.streetLamps) {
+      items.add((g.dx + g.dy, () => IslandSky.drawLampPost(canvas, g)));
+    }
     items.sort((a, b) => a.$1.compareTo(b.$1));
     for (final it in items) {
       it.$2();
     }
     if (sea) SeaLife.drawSea(canvas, t);
     IslandSky.drawDolphin(canvas, t);
+    // Tageszeit: Abdunklung, dann alles, was nachts leuchtet
+    IslandSky.drawDaylight(canvas);
+    if (IslandSky.night > .05) {
+      for (final s in sprites) {
+        final anims = BuildingAnims.forPath(s.$3);
+        if (anims == null) continue;
+        final o = _p(s.$1.toDouble(), s.$2.toDouble());
+        canvas.save();
+        canvas.translate(o.dx - 50 * IslandView.sc, o.dy - 90 * IslandView.sc);
+        canvas.scale(IslandView.sc);
+        BuildingAnims.drawLights(canvas, anims, t);
+        canvas.restore();
+      }
+      IslandSky.drawLampGlow(canvas);
+      IslandLife.drawHeadlights(canvas, t);
+    }
+    if (sea) IslandSky.drawMoon(canvas, t);
     IslandSky.drawBeacon(canvas, t);
     IslandSky.drawWeather(canvas, t, dim: sea);
     if (sea) SeaLife.drawAir(canvas, t);
@@ -656,6 +685,28 @@ class IslandLife {
     }
     final k = (f - times[i]) / (times[i + 1] - times[i]);
     return (pts[i][0] + (pts[i + 1][0] - pts[i][0]) * k, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * k);
+  }
+
+  /// Scheinwerfer der Autos (nachts, über der Abdunklung).
+  static void drawHeadlights(Canvas c, double t) {
+    final n = IslandSky.night;
+    for (final o in objects(t)) {
+      if (o.kind != 'car') continue;
+      final d = o.step == 1 ? 1.0 : -1.0;
+      final f = o.alongX ? IslandView.tile(o.x + .12 * d, o.y) : IslandView.tile(o.x, o.y + .12 * d);
+      final ahead = o.alongX ? IslandView.tile(o.x + .3 * d, o.y) : IslandView.tile(o.x, o.y + .3 * d);
+      c.drawOval(
+        Rect.fromCenter(center: ahead, width: 9, height: 4.5),
+        Paint()
+          ..shader = RadialGradient(
+            colors: [
+              const Color(0xFFFFF3B0).withValues(alpha: .45 * n),
+              const Color(0x00FFF3B0),
+            ],
+          ).createShader(Rect.fromCenter(center: ahead, width: 9, height: 4.5)),
+      );
+      c.drawCircle(f - const Offset(0, 1.5), .7, Paint()..color = const Color(0xFFFFF7D6).withValues(alpha: n));
+    }
   }
 
   static List<LifeObject> objects(double t) {

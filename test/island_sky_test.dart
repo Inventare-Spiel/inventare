@@ -12,6 +12,7 @@ Future<void> _render(WidgetTester tester, double t, String name, {VoidCallback? 
         child: SizedBox(
           width: 840,
           child: IslandView(
+            daytime: DateTime(2026, 6, 21, 12),
             levels: const {'hq': 2, 'trade': 1, 'bull': 1, 'acad': 2, 'vault': 1, 'tower': 3, 'port': 2, 'corp': 2, 'parl': 3},
             playerLevel: 14,
             selected: '',
@@ -50,6 +51,14 @@ void main() {
     expect(beaconSec, greaterThan(0));
     final n = List.generate(35, (i) => i).firstWhere(IslandSky.coinCycle);
     expect(IslandSky.coinShow(n * 48 + 20, {n}), 0); // eingesammelt: weg
+  });
+
+  test('Tag und Nacht nach Uhrzeit, Sonnenzeiten je nach Jahreszeit', () {
+    expect(IslandSky.daylight(DateTime(2026, 6, 21, 13)).$1, 0);
+    expect(IslandSky.daylight(DateTime(2026, 12, 21, 23)).$1, 1);
+    expect(IslandSky.daylight(DateTime(2026, 12, 21, 17, 30)).$1, greaterThan(.9)); // im Winter früh dunkel
+    expect(IslandSky.daylight(DateTime(2026, 6, 21, 17, 30)).$1, 0); // im Sommer noch hell
+    expect(IslandSky.daylight(DateTime(2026, 12, 21, 16, 5)).$2, greaterThan(.8)); // Abendrot
   });
 
   test('Flugzeug, Wal und kenterndes Segelboot kommen regelmäßig vor', () {
