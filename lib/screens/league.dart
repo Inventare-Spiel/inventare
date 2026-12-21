@@ -153,8 +153,8 @@ class _LeagueScreenState extends State<LeagueScreen> {
                       ),
                       Label(
                         app.tr(
-                          'Alle in deiner Gruppe sind am selben Tag bei 0 LP gestartet. Abrechnung Sonntag um Mitternacht (noch ${_left(st.season.end)}).',
-                          'Everyone in your group started at 0 LP on the same day. Ends Sunday at midnight, ${_left(st.season.end, en: true)} left.',
+                          'Noch ${_left(st.season.end)}',
+                          '${_left(st.season.end, en: true)} left',
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -491,7 +491,7 @@ class HowMatchesDialog extends StatelessWidget {
               (
                 Icons.swap_horiz_rounded,
                 app.tr('Handeln', 'Trading'),
-                app.tr('$freeOrdersPerMatch Gratis-Orders, danach 1 € pro Order', '$freeOrdersPerMatch free orders, then €1 per order'),
+                app.tr('$freeOrdersPerMatch Gratis-Orders, danach 1 € + kleiner Spread', '$freeOrdersPerMatch free orders, then €1 + small spread'),
                 null,
               ),
               (
