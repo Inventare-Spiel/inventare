@@ -93,7 +93,7 @@ class _EstateScreenState extends State<EstateScreen> {
                       final cw = c.maxWidth, w = cw * sharp, h = w * IslandView.vh / IslandView.vw;
                       // Die Insel füllt den ersten Bildschirm unter Titel und Übersicht; die Gebäudeliste folgt beim Scrollen.
                       final fitH = cw * IslandView.vh / IslandView.vw;
-                      final boxH = math.max(fitH, lay == 'B' ? vp.maxHeight : vp.maxHeight - _headerH - (lay == 'C' ? 20 : 0));
+                      final boxH = math.max(fitH, lay == 'B' ? vp.maxHeight - 44 : vp.maxHeight - _headerH - (lay == 'C' ? 20 : 0));
                       final fit = 1 / sharp;
                       // Start leicht vergrößert (Meer an den Seiten fällt weg), höchstens so, dass die Insel die Höhe gut füllt
                       final start = fit * (lay == 'C' || lay == 'D' ? 1.0 : math.min(lay == 'B' ? 1.25 : 1.2, math.max(1.0, boxH * .82 / fitH)));
@@ -406,7 +406,7 @@ class _EstateScreenState extends State<EstateScreen> {
                   final cw = c.maxWidth, w = cw * sharp, h = w * IslandView.vh / IslandView.vw;
                   // Die Insel füllt den ersten Bildschirm unter Titel und Übersicht; die Gebäudeliste folgt beim Scrollen.
                   final fitH = cw * IslandView.vh / IslandView.vw;
-                  final boxH = math.max(fitH, lay == 'B' ? vp.maxHeight : vp.maxHeight - _headerH - (lay == 'C' ? 20 : 0));
+                  final boxH = math.max(fitH, lay == 'B' ? vp.maxHeight - 44 : vp.maxHeight - _headerH - (lay == 'C' ? 20 : 0));
                   final fit = 1 / sharp;
                   // Start leicht vergrößert (Meer an den Seiten fällt weg), höchstens so, dass die Insel die Höhe gut füllt
                   final start = fit * (lay == 'C' || lay == 'D' ? 1.0 : math.min(lay == 'B' ? 1.25 : 1.2, math.max(1.0, boxH * .82 / fitH)));
