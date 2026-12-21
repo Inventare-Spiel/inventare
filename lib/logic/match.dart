@@ -138,7 +138,7 @@ class MatchLeg {
 
   Map<String, dynamic> toJson() => {'u': until.toIso8601String(), 'h': holdings.map((h) => h.toJson()).toList(), 'c': cash};
   factory MatchLeg.fromJson(Map<String, dynamic> j) => MatchLeg(DateTime.parse(j['u'] as String), [
-    for (final e in (j['h'] as List)) Holding.fromJson(Map<String, dynamic>.from(e as Map)),
+    ...Holding.listFromJson(j['h']),
   ], (j['c'] as num).toDouble());
 }
 
@@ -259,7 +259,7 @@ class Match {
     if (finalBench != null) 'fb': finalBench,
   };
 
-  static List<Holding> _h(Object? l) => [for (final e in (l as List)) Holding.fromJson(Map<String, dynamic>.from(e as Map))];
+  static List<Holding> _h(Object? l) => Holding.listFromJson(l);
 
   factory Match.fromJson(Map<String, dynamic> j) => Match(
     id: j['id'] as String,

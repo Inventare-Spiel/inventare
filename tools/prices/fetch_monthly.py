@@ -182,7 +182,17 @@ def main():
 
     def series_for(t, k):
         if (t, k) not in cache:
-            cache[(t, k)] = fetch(t) if k == 1 else fetch_leveraged(t, k)
+            if k != 1:
+                cache[(t, k)] = fetch_leveraged(t, k)
+            else:
+                cur, ser = fetch(t)
+                if len(ser) < 13:
+                    # Yahoo liefert für manche Kürzel nur den letzten Monat: Tageskurse zum Monatsende verdichten
+                    c2, days = fetch(t, interval='1d')
+                    alt = {month_key(ts): c for ts, c in days} if days else {}
+                    if len(alt) > len(ser):
+                        cur, ser = c2, alt
+                cache[(t, k)] = (cur, ser)
         return cache[(t, k)]
 
     def one(a):

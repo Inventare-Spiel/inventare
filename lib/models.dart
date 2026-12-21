@@ -1,4 +1,8 @@
 /// Kern-Datenmodelle von Inventare.
+library;
+
+import 'data/symbol_aliases.dart';
+
 enum AssetClass { etf, stock, crypto, commodity, bond, moneyMarket, privateEquity, leveraged, short }
 
 extension AssetClassLabel on AssetClass {
@@ -58,7 +62,22 @@ class Holding {
   const Holding(this.symbol, this.weight);
 
   Map<String, dynamic> toJson() => {'s': symbol, 'w': weight};
-  factory Holding.fromJson(Map<String, dynamic> j) => Holding(j['s'] as String, (j['w'] as num).toDouble());
+  /// Alte Kürzel (ersetzte Spiel-ETFs) werden dabei auf ihren echten Ersatz umgestellt.
+  factory Holding.fromJson(Map<String, dynamic> j) {
+    final s = j['s'] as String;
+    return Holding(symbolAliases[s] ?? s, (j['w'] as num).toDouble());
+  }
+
+  /// Liest eine gespeicherte Positionsliste. Zeigen nach der Umstellung zwei alte Kürzel
+  /// auf denselben Ersatz, werden ihre Gewichte zusammengelegt.
+  static List<Holding> listFromJson(Object? l) {
+    final w = <String, double>{};
+    for (final e in (l as List? ?? const [])) {
+      final h = Holding.fromJson(Map<String, dynamic>.from(e as Map));
+      w[h.symbol] = (w[h.symbol] ?? 0) + h.weight;
+    }
+    return [for (final e in w.entries) Holding(e.key, e.value)];
+  }
 }
 
 enum Rebalancing { none, yearly, quarterly }
@@ -87,7 +106,7 @@ class UserIndex {
   factory UserIndex.fromJson(Map<String, dynamic> j) => UserIndex(
     id: j['id'] as String,
     name: j['name'] as String,
-    holdings: (j['h'] as List).map((e) => Holding.fromJson(Map<String, dynamic>.from(e as Map))).toList(),
+    holdings: Holding.listFromJson(j['h']),
     startCapital: (j['c'] as num).toDouble(),
     rebalancing: Rebalancing.values.byName(j['r'] as String),
   );

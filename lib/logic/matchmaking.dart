@@ -37,7 +37,7 @@ extension BotStrategyInfo on BotStrategy {
     BotStrategy.world => const [('IWDA', .7), ('EIMI', .15), ('SXR8', .15)],
     BotStrategy.tech => const [('EQQQ', .4), ('NVDA', .2), ('MSFT', .2), ('ASML', .2)],
     BotStrategy.dividend => const [('IWDA', .4), ('ALV', .2), ('SAP', .2), ('NOVO', .2)],
-    BotStrategy.allWeather => const [('IWDA', .4), ('AGGH', .25), ('SGLD', .15), ('XEON', .2)],
+    BotStrategy.allWeather => const [('IWDA', .4), ('EUNA', .25), ('SGLD', .15), ('XEON', .2)],
     BotStrategy.crypto => const [('IWDA', .6), ('BTC', .25), ('ETH', .15)],
     BotStrategy.gold => const [('IWDA', .5), ('SGLD', .3), ('XGLE', .2)],
     BotStrategy.emerging => const [('EIMI', .5), ('IWDA', .3), ('ASML', .2)],
