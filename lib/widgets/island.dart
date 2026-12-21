@@ -31,7 +31,11 @@ class IslandView extends StatefulWidget {
 
   /// Startpunkt der Inselzeit in Sekunden (null = zufällig, damit Wetter und Münzen variieren).
   final double? clockOffset;
+
+  /// Meer malen (Verlauf und Schaumkronen). Aus: die Insel schwimmt auf dem Hintergrund der Seite.
+  final bool sea;
   const IslandView({
+    this.sea = true,
     super.key,
     required this.levels,
     required this.playerLevel,
@@ -210,6 +214,7 @@ class _IslandViewState extends State<IslandView> with TickerProviderStateMixin {
               builder: (context, _) => CustomPaint(
                 size: Size(c.maxWidth, c.maxWidth * IslandView.vh / IslandView.vw),
                 painter: IslandPainter(
+                  sea: widget.sea,
                   sprites: sprites,
                   sel: sel,
                   k: k,
@@ -250,7 +255,9 @@ class IslandPainter extends CustomPainter {
   final double? coinAt;
   final bool showCoin;
   final double dpr; // Bildschirm-Pixeldichte, für scharfe Bitmaps
+  final bool sea;
   IslandPainter({
+    this.sea = true,
     this.dpr = 2,
     required this.sprites,
     required this.sel,
@@ -276,19 +283,21 @@ class IslandPainter extends CustomPainter {
     canvas.scale(k);
     // Meer (wie der Verlauf in tools/art/island.js), weit über den Bildrand hinaus, damit eine größere Ansicht nahtlos bleibt
     const vb = Rect.fromLTWH(0, 0, IslandView.vw, IslandView.vh);
-    canvas.drawRect(
-      vb.inflate(2000),
-      Paint()
-        ..shader = RadialGradient(
-          radius: .72,
-          colors: const [Color(0xFF7FDCEF), Color(0xFF3DB2E0), Color(0xFF1F7FC4)],
-          stops: const [0, .5, 1],
-          transform: _EllipseFit(vb),
-        ).createShader(vb),
-    );
+    if (sea) {
+      canvas.drawRect(
+        vb.inflate(2000),
+        Paint()
+          ..shader = RadialGradient(
+            radius: .72,
+            colors: const [Color(0xFF7FDCEF), Color(0xFF3DB2E0), Color(0xFF1F7FC4)],
+            stops: const [0, .5, 1],
+            transform: _EllipseFit(vb),
+          ).createShader(vb),
+      );
+    }
     final base = _pics['assets/island/base.svg'];
     if (base != null) _drawSvg(canvas, 'assets/island/base.svg', base, k * dpr);
-    IslandSky.drawWaves(canvas, t);
+    if (sea) IslandSky.drawWaves(canvas, t);
     for (final b in upgradable) {
       _glow(canvas, b, _flash);
     }
@@ -323,7 +332,7 @@ class IslandPainter extends CustomPainter {
     }
     IslandSky.drawDolphin(canvas, t);
     IslandSky.drawBeacon(canvas, t);
-    IslandSky.drawWeather(canvas, t);
+    IslandSky.drawWeather(canvas, t, dim: sea);
     if (showCoin) IslandSky.drawCoin(canvas, t, coins, coinAt);
     if (_flash > 0) {
       for (final b in upgradable) {

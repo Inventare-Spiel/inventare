@@ -236,7 +236,7 @@ class IslandSky {
   /// Sichtbarer Bereich rund um die Insel (über den Bildrand hinaus, für hohe Ansichten im Hochformat).
   static const area = Rect.fromLTRB(-50, -170, IslandView.vw + 50, IslandView.vh + 170);
 
-  static void drawWeather(Canvas c, double t) {
+  static void drawWeather(Canvas c, double t, {bool dim = true}) {
     final cl = clouds(t), r = rain(t), s = storm(t), fl = lightning(t);
     if (cl <= 0) return;
     // Abdunkeln
