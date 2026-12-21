@@ -144,7 +144,12 @@ class AppState extends ChangeNotifier {
     if (hasBackend && serverLeague) {
       prices = SupabasePriceRepository(Supabase.instance.client);
     } else {
-      prices = DemoPriceRepository();
+      // Echte historische Monatskurse aus der App; nur wenn die Datei fehlt, Beispieldaten.
+      try {
+        prices = await BundledPriceRepository.load();
+      } catch (_) {
+        prices = DemoPriceRepository();
+      }
     }
     // Liga-Gruppen laufen über den Server, sobald einer da ist (sonst nur auf dem Gerät).
     league = hasBackend && !isPortal ? SupabaseLeagueService(Supabase.instance.client) : LocalLeagueService();

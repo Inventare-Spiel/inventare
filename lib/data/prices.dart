@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models.dart';
@@ -8,9 +10,14 @@ import 'catalog.dart';
 /// Liefert Monatsschlusskurse in EUR.
 abstract class PriceRepository {
   /// Kurse der letzten [months] + 1 Monate, gleiche Datumswerte für alle Symbole.
+  /// Werte erscheinen erst ab ihrem ersten echten Kurs (z. B. ETF-Auflage), die Listen
+  /// können also unterschiedlich lang sein. Der Backtest gleicht sie über das Datum ab.
   Future<Map<String, List<PricePoint>>> monthly(Set<String> symbols, int months);
   bool get isDemo;
   String get sourceNote;
+
+  /// true, wenn für [symbol] echte historische Kurse vorliegen (sonst Beispielverlauf).
+  bool hasRealPrices(String symbol);
 }
 
 /// Beispieldaten, solange kein Server verbunden ist. Deterministisch,
@@ -35,6 +42,8 @@ class DemoPriceRepository implements PriceRepository {
   bool get isDemo => true;
   @override
   String get sourceNote => 'Beispieldaten (keine echten Kurse)';
+  @override
+  bool hasRealPrices(String symbol) => false;
 
   List<PricePoint> _gen(String symbol) => _cache.putIfAbsent(symbol, () {
     final a = assetBySymbol(symbol);
@@ -85,6 +94,8 @@ class SupabasePriceRepository implements PriceRepository {
   bool get isDemo => false;
   @override
   String get sourceNote => 'Kurse: Twelve Data, CoinGecko · Tagesschluss, zeitverzögert';
+  @override
+  bool hasRealPrices(String symbol) => true;
 
   @override
   Future<Map<String, List<PricePoint>>> monthly(Set<String> symbols, int months) async {
@@ -99,6 +110,72 @@ class SupabasePriceRepository implements PriceRepository {
     final out = <String, List<PricePoint>>{};
     for (final r in rows) {
       out.putIfAbsent(r['symbol'] as String, () => []).add(PricePoint(DateTime.parse(r['month'] as String), (r['close_eur'] as num).toDouble()));
+    }
+    return out;
+  }
+}
+
+/// Echte Monatsschlusskurse, die mit der App ausgeliefert werden (assets/prices/monthly.json,
+/// erzeugt mit tools/prices/fetch_monthly.py): dividendenbereinigt, in EUR, 10 Jahre.
+/// Für Werte ohne echte Kurse springt der Beispielverlauf ein (auf dieselben Monate gelegt).
+class BundledPriceRepository implements PriceRepository {
+  static const assetPath = 'assets/prices/monthly.json';
+
+  final List<DateTime> monthDates;
+  final Map<String, List<double?>> _prices;
+  final String updated;
+  final DemoPriceRepository _demo = DemoPriceRepository();
+
+  BundledPriceRepository._(this.monthDates, this._prices, this.updated);
+
+  /// Liest die JSON-Daten (Format siehe tools/prices/fetch_monthly.py).
+  factory BundledPriceRepository.fromJson(Map<String, dynamic> j) {
+    final months = [
+      for (final m in (j['months'] as List).cast<String>()) DateTime(int.parse(m.substring(0, 4)), int.parse(m.substring(5, 7)), 1),
+    ];
+    final prices = <String, List<double?>>{
+      for (final e in (j['prices'] as Map<String, dynamic>).entries) e.key: [for (final v in e.value as List) (v as num?)?.toDouble()],
+    };
+    return BundledPriceRepository._(months, prices, j['updated'] as String? ?? '');
+  }
+
+  static Future<BundledPriceRepository> load() async =>
+      BundledPriceRepository.fromJson(jsonDecode(await rootBundle.loadString(assetPath)) as Map<String, dynamic>);
+
+  @override
+  bool get isDemo => false;
+
+  String get _stand {
+    final d = monthDates.isEmpty ? DateTime.now() : monthDates.last;
+    return '${d.month.toString().padLeft(2, '0')}/${d.year}';
+  }
+
+  @override
+  String get sourceNote => 'Historische Kurse: Yahoo Finance, Monatsschluss inkl. Dividenden in EUR, Stand $_stand';
+
+  @override
+  bool hasRealPrices(String symbol) => _prices.containsKey(symbol);
+
+  @override
+  Future<Map<String, List<PricePoint>>> monthly(Set<String> symbols, int months) async {
+    final n = monthDates.length;
+    final k = min(months + 1, n);
+    final out = <String, List<PricePoint>>{};
+    final missing = symbols.where((s) => !_prices.containsKey(s)).toSet();
+    final demo = missing.isEmpty ? const <String, List<PricePoint>>{} : await _demo.monthly(missing, months);
+    for (final s in symbols) {
+      final row = _prices[s];
+      if (row != null) {
+        out[s] = [
+          for (var i = n - k; i < n; i++)
+            if (row[i] != null) PricePoint(monthDates[i], row[i]!),
+        ];
+      } else {
+        // Beispielverlauf auf die Monate der echten Daten legen, damit alles zusammenpasst.
+        final d = demo[s] ?? const <PricePoint>[];
+        final m = min(d.length, k);
+        out[s] = [for (var i = 0; i < m; i++) PricePoint(monthDates[n - m + i], d[d.length - m + i].close)];
+      }
     }
     return out;
   }
