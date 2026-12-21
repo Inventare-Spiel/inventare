@@ -895,7 +895,7 @@ class AppState extends ChangeNotifier {
   /// Aktueller Depotwert im Match in Euro (Positionen plus Bargeld, ohne Gebühren).
   double matchValue(Match m) => m.capital * m.cash + m.mine.fold<double>(0, (a, h) => a + m.capital * h.weight * _relNow(m, h.symbol));
 
-  /// Kaufen (+) oder Verkaufen (−) von [deltaEur] Euro zum aktuellen Kurs. Gibt die Kosten zurück (1 € Gebühr oder 0 bei Gratis-Order).
+  /// Kaufen (+) oder Verkaufen (−) von [deltaEur] Euro zum aktuellen Kurs. Gibt die Kosten zurück (1 € Gebühr, außer bei Gratis-Orders, plus Spread).
   /// Die Rendite des gekauften Teils zählt erst ab jetzt; der bisherige Verlauf bleibt als Abschnitt gespeichert.
   Future<double> tradeMatch(Match m, String sym, int deltaEur) async {
     final cur = matchHeld(m, sym);
