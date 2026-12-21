@@ -491,7 +491,7 @@ class HowMatchesDialog extends StatelessWidget {
               (
                 Icons.swap_horiz_rounded,
                 app.tr('Handeln', 'Trading'),
-                app.tr('$freeOrdersPerMatch Gratis-Orders, danach 1 € + Spread', '$freeOrdersPerMatch free orders, then €1 + spread'),
+                app.tr('$freeOrdersPerMatch Gratis-Orders, danach 1 € pro Order', '$freeOrdersPerMatch free orders, then €1 per order'),
                 null,
               ),
               (

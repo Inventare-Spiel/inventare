@@ -384,7 +384,7 @@ class _Portfolio extends StatelessWidget {
 
   String _feeNote(AppState app) => m.freeOrdersLeft > 0
       ? app.tr('Gratis-Order · noch ${m.freeOrdersLeft}', 'Free order · ${m.freeOrdersLeft} left')
-      : app.tr('Gebühr 1 € + Spread', 'Fee €1 + spread');
+      : app.tr('Gebühr 1 €', 'Fee €1');
 
   Future<void> _done(BuildContext context, String sym, int d, double cost) async {
     final app = context.app;

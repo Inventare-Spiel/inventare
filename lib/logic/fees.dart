@@ -2,16 +2,13 @@ import 'dart:math';
 
 import '../models.dart';
 
-/// Ordergebühren wie bei einem Neobroker: fix pro Order plus Spread.
+/// Ordergebühren wie bei einem Neobroker: 1 € pro Order, sonst nichts (kein Spread).
+/// Gratis-Orders kosten gar nichts.
 const orderFee = 1.0; // EUR
 const freeOrdersPerWeek = 3;
 
-double spreadFor(AssetClass c) => switch (c) {
-  AssetClass.crypto => 0.005,
-  AssetClass.leveraged || AssetClass.short => 0.002,
-  AssetClass.privateEquity => 0.003,
-  _ => 0.001,
-};
+/// Spread je Anlageklasse. Im Spiel 0: wie beim Neobroker zählt nur die feste Gebühr.
+double spreadFor(AssetClass c) => 0;
 
 class Order {
   final String symbol;

@@ -6,7 +6,7 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import 'common.dart';
 
-/// Vorschau der Orders mit Gebühren und Spread vor dem Ausführen.
+/// Vorschau der Orders mit Gebühren vor dem Ausführen.
 class OrderSheet extends StatelessWidget {
   final OrderPlan plan;
   const OrderSheet({super.key, required this.plan});
@@ -43,7 +43,6 @@ class OrderSheet extends StatelessWidget {
               Text(eurCents(plan.fees)),
             ],
           ),
-          Row(children: [Label('Spread'), const Spacer(), Text(eurCents(plan.spread))]),
           const SizedBox(height: 16),
           FilledButton(onPressed: () => Navigator.pop(context, true), child: Text('${app.tr('Ausführen', 'Execute')} · ${eurCents(plan.total)}')),
         ],
