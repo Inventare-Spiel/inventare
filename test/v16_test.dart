@@ -68,12 +68,15 @@ void main() {
     final t = frames.firstWhere((f) => f.id == 'apex');
     expect(t.rarity, Rarity.legendary);
     expect(c.rarity, Rarity.legendary);
-    bool un(FrameDef f, {bool c = false, bool t = false}) =>
-        frameUnlocked(f, rank: 1, tier: Tier.bronze, bestStreak: 0, hasBourse: false, crisisWin: false, contrarianWin: c, titanWin: t);
+    bool un(FrameDef f, {int c = 0, int t = 0}) =>
+        frameUnlocked(f, rank: 1, tier: Tier.bronze, bestStreak: 0, hasBourse: false, crisisWin: false, contrarianCount: c, titanCount: t);
+    // Legendär: nicht nach einem Glückstreffer, sondern erst nach langem Spielen.
     expect(un(c), isFalse);
-    expect(un(c, c: true), isTrue);
+    expect(un(c, c: 1), isFalse);
+    expect(un(c, c: contrarianNeeded), isTrue);
     expect(un(t), isFalse);
-    expect(un(t, t: true), isTrue);
+    expect(un(t, t: 5), isFalse);
+    expect(un(t, t: titanMatchesNeeded), isTrue);
   });
 
   testWidgets('Level-Extras: Bauplan halbiert die nächsten Baukosten', (tester) async {

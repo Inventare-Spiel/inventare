@@ -126,7 +126,10 @@ void main() {
     }
 
     test('jeder Katalogwert hat Kurse (echt oder angenähert), keiner fällt auf Zufallsdaten zurück', () {
-      final ohne = [for (final a in catalog) if (!repo.hasRealPrices(a.symbol)) a.symbol];
+      final ohne = [
+        for (final a in catalog)
+          if (!repo.hasRealPrices(a.symbol)) a.symbol,
+      ];
       expect(ohne, isEmpty);
       expect(repo.approximatedBy('IWDA'), isNull); // Welt-ETF: echte Kurse des Produkts
       expect(repo.approximatedBy('DEUT'), 'EWG');
@@ -134,7 +137,10 @@ void main() {
     });
 
     test('keine Datenfehler: Aktien/ETFs springen nie um mehr als Faktor 20 in einem Monat', () async {
-      final syms = {for (final a in catalog) if (a.assetClass != AssetClass.crypto) a.symbol};
+      final syms = {
+        for (final a in catalog)
+          if (a.assetClass != AssetClass.crypto) a.symbol,
+      };
       final p = await repo.monthly(syms, 120);
       for (final e in p.entries) {
         for (var i = 1; i < e.value.length; i++) {

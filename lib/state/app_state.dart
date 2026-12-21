@@ -101,6 +101,8 @@ class AppState extends ChangeNotifier {
   bool contrarianWin = false; // im Plus beendet, Gegner und Welt-ETF im Minus
   bool titanWin = false; // 5 Matches in Folge vor Gegner und Welt-ETF
   int titanStreak = 0; // aktuelle Serie vor Gegner und Welt-ETF
+  int contrarianCount = 0; // so oft im Plus, während Gegner und Welt-ETF im Minus lagen
+  int titanCount = 0; // so oft vor Gegner und Welt-ETF (insgesamt)
   Set<String> achClaimed = {}; // Erfolge, deren XP schon gutgeschrieben sind
   List<Achievement> newAchievements = []; // frisch erreicht, für die Anzeige
   int xpBoostLeft = 0; // Matches mit Doppel-XP (Level-Extra)
@@ -438,6 +440,8 @@ class AppState extends ChangeNotifier {
     contrarianWin = _prefs!.getBool('contrarianWin') ?? false;
     titanWin = _prefs!.getBool('titanWin') ?? false;
     titanStreak = _prefs!.getInt('titanStreak') ?? 0;
+    contrarianCount = _prefs!.getInt('contrarianCount') ?? (contrarianWin ? 1 : 0);
+    titanCount = _prefs!.getInt('titanCount') ?? titanStreak;
     achClaimed = (_prefs!.getStringList('achClaimed') ?? []).toSet();
     xpBoostLeft = _prefs!.getInt('xpBoost') ?? 0;
     blueprints = _prefs!.getInt('blueprints') ?? 0;
@@ -476,8 +480,8 @@ class AppState extends ChangeNotifier {
         bestStreak: bestStreak,
         hasBourse: (estate['bourse'] ?? 0) > 0,
         crisisWin: crisisWin,
-        contrarianWin: contrarianWin,
-        titanWin: titanWin,
+        contrarianCount: contrarianCount,
+        titanCount: titanCount,
         estate: estate,
         seasonWins: seasonRecord.values.fold(0, (m, r) => r[0] > m ? r[0] : m),
         seasonTitles: seasonTitles,
@@ -993,8 +997,12 @@ class AppState extends ChangeNotifier {
       winStreak = sc.outcome == MatchOutcome.win ? winStreak + 1 : 0;
       if (winStreak > bestStreak) bestStreak = winStreak;
       if (sc.outcome == MatchOutcome.win && bench < 0) crisisWin = true;
-      if (me > 0 && opp < 0 && bench < 0) contrarianWin = true;
+      if (me > 0 && opp < 0 && bench < 0) {
+        contrarianWin = true;
+        contrarianCount++;
+      }
       titanStreak = me > opp && me > bench ? titanStreak + 1 : 0;
+      if (me > opp && me > bench) titanCount++;
       if (titanStreak >= titanStreakNeeded) titanWin = true;
       final leagueXp = (sc.xp * (100 + tier.xpBonus) / 100).round() - sc.xp;
       final expXp = experienceBonusXp(m.opponentMatches);
@@ -1067,6 +1075,8 @@ class AppState extends ChangeNotifier {
       await _prefs?.setBool('contrarianWin', contrarianWin);
       await _prefs?.setBool('titanWin', titanWin);
       await _prefs?.setInt('titanStreak', titanStreak);
+      await _prefs?.setInt('contrarianCount', contrarianCount);
+      await _prefs?.setInt('titanCount', titanCount);
       await _prefs?.setInt('xp', xp);
       await _prefs?.setInt('bricks', bricks);
     }

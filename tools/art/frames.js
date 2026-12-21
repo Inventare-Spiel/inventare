@@ -1,5 +1,5 @@
 // Spiel-Rahmen im Stil ornamentierter Metallrahmen (eigene Zeichnung).
-// viewBox -20 -20 140 150; das Porträt füllt das Quadrat 8..92.
+// viewBox -31 -31 162 172 (Platz für Strahlen und Schmuck); das Porträt füllt das Quadrat 8..92.
 const F=[
  {id:"plain",de:"Schlicht",en:"Plain",req:["frei","free"]},
  {id:"bronze",de:"Bronze-Rahmen",en:"Bronze frame",req:["ab Rang 2","from rank 2"]},
@@ -11,11 +11,8 @@ const F=[
  {id:"veteran",de:"Krisen-Veteran",en:"Crisis veteran",req:["Sieg, obwohl der Welt-ETF fällt","Win while the world ETF falls"]},
  {id:"diamond",de:"Saphir-Orden",en:"Sapphire order",req:["Liga Diamant","Diamond league"]},
  {id:"legend",de:"Legendär",en:"Legendary",req:["Liga Legendär","Legendary league"]},
- {id:"bear",de:"Bärenmarkt",en:"Bear market",req:["Tresorbank Stufe 3","Vault bank level 3"],sh:"shield"},
  {id:"neon",de:"Neon-Trader",en:"Neon trader",req:["Handelssaal Stufe 3","Trading hall level 3"],sh:"oct"},
  {id:"scholar",de:"Gelehrter",en:"Scholar",req:["Alle Lektionen abgeschlossen","All lessons completed"]},
- {id:"deco",de:"Art-déco-Börse",en:"Art deco exchange",req:["ab Rang 7","from rank 7"]},
- {id:"halving",de:"Halving",en:"Halving",req:["Bankturm gebaut","Bank tower built"],sh:"oct"},
  {id:"emerald",de:"Smaragd-Orden",en:"Emerald order",req:["Liga Platin","Platinum league"],sh:"hex"},
  {id:"ruby",de:"Rubin-Krone",en:"Ruby crown",req:["10 Siege in einer Saison","10 wins in one season"],sh:"hex"},
  {id:"obsidian",de:"Obsidian",en:"Obsidian",req:["ab Rang 10","from rank 10"],sh:"circle"},
