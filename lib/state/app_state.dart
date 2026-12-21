@@ -307,6 +307,9 @@ class AppState extends ChangeNotifier {
     return (mine, bots);
   }
 
+  /// Live-LP eines Bots: sein Duell gegen mich plus seine laufenden Matches gegen andere Bots.
+  static int _botLive(BotStanding b, Map<String, int> vsMe, bool live) => live ? (vsMe[b.bot.id] ?? 0) + b.live : 0;
+
   /// Hochrechnung eines Matches mit den aktuellen Gebäude-Boni.
   MatchScore projectMatch(double me, double opp, double bench) {
     final bailout = (bailoutsUsed[seasonId] ?? 0) < perks.bailoutsPerSeason && me < opp - Lp.drawBand;
@@ -333,18 +336,19 @@ class AppState extends ChangeNotifier {
     final unlockedHere = unlockedClasses(g.tier);
     final bots = [
       for (final b in _groupBotsWithDuels(g, groupSize - 1 - others.length, at: at))
-        GroupMember(
-          userId: b.bot.id,
-          name: b.bot.name,
-          points: b.lp + (liveBots[b.bot.id] ?? 0),
-          live: liveBots[b.bot.id] ?? 0,
-          excessReturn: 0,
-          holdings: botPortfolio(b.bot.strategy!, (s) => assetBySymbol(s).assetClass, unlockedHere),
-          record: b.record,
-          isBot: true,
-          botStyleDe: b.bot.strategy!.name2('de'),
-          botStyleEn: b.bot.strategy!.name2('en'),
-        ),
+        if (_botLive(b, liveBots, at == null && live) case final l)
+          GroupMember(
+            userId: b.bot.id,
+            name: b.bot.name,
+            points: b.lp + l,
+            live: l,
+            excessReturn: 0,
+            holdings: botPortfolio(b.bot.strategy!, (s) => assetBySymbol(s).assetClass, unlockedHere),
+            record: b.record,
+            isBot: true,
+            botStyleDe: b.bot.strategy!.name2('de'),
+            botStyleEn: b.bot.strategy!.name2('en'),
+          ),
     ];
     // Bei Gleichstand steht der Spieler vor Bots (wer früher dran war, zuerst).
     final members = [me, ...others, ...bots]..sort((a, b) => b.points != a.points ? b.points.compareTo(a.points) : (a.isBot ? 1 : 0) - (b.isBot ? 1 : 0));

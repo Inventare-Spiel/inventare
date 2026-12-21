@@ -3,6 +3,7 @@ import '../logic/matchmaking.dart';
 
 import '../data/catalog.dart';
 import '../logic/cosmetics.dart';
+import '../logic/investor_type.dart';
 import '../logic/progression.dart';
 import '../models.dart';
 import '../state/app_state.dart';
@@ -24,6 +25,9 @@ class PlayerInfo {
   final List<int> record; // [S, U, N]
   final List<Holding> holdings;
   final String? styleDe, styleEn;
+
+  /// Ewige Top-Position (meistes investiertes Kapital über alle Matches). Für alle sichtbar.
+  final String? topSymbol;
   const PlayerInfo({
     required this.name,
     required this.isBot,
@@ -39,6 +43,7 @@ class PlayerInfo {
     this.holdings = const [],
     this.styleDe,
     this.styleEn,
+    this.topSymbol,
   });
 
   /// Letzte 5 Matches, neuestes rechts: 0 = Sieg, 1 = Unentschieden, 2 = Niederlage.
@@ -73,6 +78,7 @@ class PlayerInfo {
     bestStreak: app.bestStreak,
     record: app.myRecord,
     holdings: holdings,
+    topSymbol: allTimeTopSymbol(app.matches),
   );
 
   /// Andere Spieler und Bots. Bis der Server Profile liefert, werden Profilbild,
@@ -103,6 +109,7 @@ class PlayerInfo {
       holdings: holdings,
       styleDe: styleDe,
       styleEn: styleEn,
+      topSymbol: fallbackTopSymbol(name, holdings),
     );
   }
 }
@@ -132,6 +139,7 @@ PlayerInfo friendInfo(String name) {
       lp: cp.lp,
       bestStreak: cp.bestStreak,
       record: cp.record.length == 3 ? cp.record : const [0, 0, 0],
+      topSymbol: fallbackTopSymbol(cp.name, const []),
     );
   }
   final h = name.codeUnits.fold<int>(3, (a, c) => (a * 29 + c) & 0x7fffffff);
@@ -297,20 +305,111 @@ class PlayerCard extends StatelessWidget {
             ),
           ),
         ],
-        if (pl.holdings.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          Text(app.tr('Depot', 'Portfolio'), style: const TextStyle(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 6),
-          AllocationBar(pl.holdings),
-          for (var i = 0; i < pl.holdings.length; i++)
-            ListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              leading: Ticker(pl.holdings[i].symbol, i, size: 30),
-              title: Text(assetBySymbol(pl.holdings[i].symbol).name, overflow: TextOverflow.ellipsis),
-              trailing: Text('${(pl.holdings[i].weight * 100).round()} %'),
+        if (pl.topSymbol != null) ...[const SizedBox(height: 14), _TopPosition(symbol: pl.topSymbol!)],
+        if (pl.holdings.isNotEmpty) ...[const SizedBox(height: 14), _CurrentHoldings(pl: pl)],
+      ],
+    );
+  }
+}
+
+/// Ewige Top-Position mit dem Anlegertyp, der sich daraus ergibt.
+class _TopPosition extends StatelessWidget {
+  final String symbol;
+  const _TopPosition({required this.symbol});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    final p = context.pal;
+    final t = investorTypeFor(symbol);
+    return Container(
+      key: const Key('topPosition'),
+      padding: const EdgeInsets.fromLTRB(11, 10, 11, 10),
+      decoration: BoxDecoration(color: p.card2, borderRadius: BorderRadius.circular(14)),
+      child: Row(
+        children: [
+          Ticker(symbol, 0, size: 36),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(app.tr('Ewige Top-Position', 'All-time top position'), style: TextStyle(fontSize: 11, color: p.sub)),
+                Text(assetBySymbol(symbol).name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+              ],
             ),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            key: const Key('investorType'),
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+            decoration: BoxDecoration(
+              color: p.acc.withValues(alpha: .15),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: p.acc.withValues(alpha: .6)),
+            ),
+            child: Text(app.tr(t.de, t.en), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: p.acc)),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+/// Aktuelles Depot: das eigene ganz, bei anderen nur so viele größte Positionen, wie der Bankturm (Scouting) erlaubt.
+class _CurrentHoldings extends StatelessWidget {
+  final PlayerInfo pl;
+  const _CurrentHoldings({required this.pl});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    final p = context.pal;
+    final sorted = [...pl.holdings]..sort((a, b) => b.weight.compareTo(a.weight));
+    final n = pl.isMe ? sorted.length : app.perks.scoutPositions.clamp(0, sorted.length);
+    final hidden = sorted.length - n;
+    return Column(
+      key: const Key('currentHoldings'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(app.tr('Aktuelles Depot', 'Current portfolio'), style: const TextStyle(fontWeight: FontWeight.w600)),
+        const SizedBox(height: 6),
+        if (pl.isMe) AllocationBar(pl.holdings),
+        for (var i = 0; i < n; i++)
+          ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            leading: Ticker(sorted[i].symbol, i, size: 30),
+            title: Text(assetBySymbol(sorted[i].symbol).name, overflow: TextOverflow.ellipsis),
+            trailing: Text('${(sorted[i].weight * 100).round()} %'),
+          ),
+        if (hidden > 0)
+          Container(
+            key: const Key('holdingsLocked'),
+            margin: const EdgeInsets.only(top: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+            decoration: BoxDecoration(color: p.card2, borderRadius: BorderRadius.circular(14)),
+            child: Row(
+              children: [
+                Icon(Icons.lock_rounded, size: 18, color: p.sub),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    n == 0
+                        ? app.tr(
+                            'Die aktuellen Positionen siehst du nur mit Scouting. Bau den Bankturm aus: Stufe 1 zeigt die größte Position, Stufe 2 die zwei größten, Stufe 3 die drei größten.',
+                            'Current positions are only visible with scouting. Upgrade the bank tower: level 1 shows the largest position, level 2 the two largest, level 3 the three largest.',
+                          )
+                        : app.tr(
+                            '$hidden weitere ${hidden == 1 ? 'Position' : 'Positionen'} verborgen. ${n < 3 ? 'Mehr Scouting mit dem nächsten Bankturm-Ausbau.' : ''}',
+                            '$hidden more ${hidden == 1 ? 'position' : 'positions'} hidden. ${n < 3 ? 'More scouting with the next bank tower upgrade.' : ''}',
+                          ),
+                    style: TextStyle(fontSize: 12, color: p.sub),
+                  ),
+                ),
+              ],
+            ),
+          ),
       ],
     );
   }
