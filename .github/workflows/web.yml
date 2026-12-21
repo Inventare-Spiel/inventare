@@ -2,11 +2,18 @@
 # Adresse: https://<benutzername>.github.io/<repository>/
 # Server: Die Repository-Variablen SUPABASE_URL und SUPABASE_ANON_KEY (Settings > Secrets and variables > Actions > Variables)
 # überschreiben den Server unten (öffentliche Werte, kein Geheimnis). Ohne Server läuft das Spiel im Demo-Modus.
+#
+# Besucherzähler (GoatCounter) mit Kostenschutz: Alle 3 Stunden wird die Zahl dieses Monats abgefragt.
+# Ab ZAEHLER_GRENZE (50.000, halbes Gratis-Limit) wird die Seite ohne Zähler neu veröffentlicht,
+# am Monatsanfang automatisch wieder mit. Fehlt der Schlüssel GOATCOUNTER_TOKEN (Settings > Secrets and
+# variables > Actions > Secrets) oder klappt die Abfrage nicht, bleibt der Zähler sicherheitshalber aus.
 name: Website
 
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: "17 */3 * * *"
   workflow_dispatch:
 
 permissions:
@@ -16,13 +23,59 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  # nicht abbrechen: sonst könnte die planmäßige Zähler-Prüfung eine laufende Veröffentlichung stoppen
+  cancel-in-progress: false
+
+env:
+  ZAEHLER_GRENZE: 50000
 
 jobs:
+  zaehler:
+    runs-on: ubuntu-latest
+    outputs:
+      an: ${{ steps.pruefen.outputs.an }}
+      bauen: ${{ steps.pruefen.outputs.bauen }}
+    steps:
+      - name: Besucherzahl dieses Monats prüfen
+        id: pruefen
+        env:
+          TOKEN: ${{ secrets.GOATCOUNTER_TOKEN }}
+          SEITE: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+        run: |
+          an=false
+          if [ -n "$TOKEN" ]; then
+            start=$(date -u +%Y-%m-01T00:00:00Z)
+            ende=$(date -u +%Y-%m-%dT%H:00:00Z)
+            if antwort=$(curl -sSf -m 30 -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+                "https://inventar-spiel.goatcounter.com/api/v0/stats/total?start=$start&end=$ende"); then
+              zahl=$(echo "$antwort" | jq -r '.total // empty')
+              echo "Diesen Monat gezählt: ${zahl:-unbekannt} (Grenze $ZAEHLER_GRENZE)"
+              if [ -n "$zahl" ] && [ "$zahl" -lt "$ZAEHLER_GRENZE" ]; then an=true; fi
+            else
+              echo "GoatCounter-Abfrage fehlgeschlagen, Zähler bleibt aus."
+            fi
+          else
+            echo "Kein GOATCOUNTER_TOKEN hinterlegt, Zähler bleibt aus."
+          fi
+          echo "an=$an" >> "$GITHUB_OUTPUT"
+          # Planmäßige Prüfung: nur neu veröffentlichen, wenn sich der Zustand ändert.
+          bauen=true
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            if curl -sSf -m 30 "$SEITE" | grep -q '/\*ZAEHLER\*/true'; then live=true; else live=false; fi
+            echo "Zähler live: $live, soll: $an"
+            [ "$live" = "$an" ] && bauen=false
+          fi
+          echo "bauen=$bauen" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: zaehler
+    if: needs.zaehler.outputs.bauen == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Besucherzähler abschalten (Kostenschutz)
+        if: needs.zaehler.outputs.an != 'true'
+        run: sed -i 's#/\*ZAEHLER\*/true#/*ZAEHLER*/false#' web/index.html && grep -c '/\*ZAEHLER\*/false' web/index.html
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: "3.38.3"
