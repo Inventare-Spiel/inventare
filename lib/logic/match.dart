@@ -145,6 +145,7 @@ class MatchLeg {
 class Match {
   final String id;
   final String opponent;
+  final String? opponentId; // Bot- oder Spieler-ID, damit das Ergebnis auch beim Gegner in der Tabelle landet
   final bool opponentIsBot;
   final int opponentMatches; // Erfahrung des Gegners (gespielte Matches)
   final DateTime start;
@@ -166,6 +167,7 @@ class Match {
   const Match({
     required this.id,
     required this.opponent,
+    this.opponentId,
     this.opponentIsBot = false,
     this.opponentMatches = 0,
     required this.start,
@@ -220,6 +222,7 @@ class Match {
   }) => Match(
     id: id,
     opponent: opponent,
+    opponentId: opponentId,
     opponentIsBot: opponentIsBot,
     opponentMatches: opponentMatches,
     start: start,
@@ -239,6 +242,7 @@ class Match {
   Map<String, dynamic> toJson() => {
     'id': id,
     'o': opponent,
+    if (opponentId != null) 'oi': opponentId,
     if (opponentIsBot) 'ob': true,
     if (opponentMatches > 0) 'om': opponentMatches,
     's': start.toIso8601String(),
@@ -260,6 +264,7 @@ class Match {
   factory Match.fromJson(Map<String, dynamic> j) => Match(
     id: j['id'] as String,
     opponent: j['o'] as String,
+    opponentId: j['oi'] as String?,
     opponentIsBot: j['ob'] == true,
     opponentMatches: (j['om'] as num?)?.toInt() ?? 0,
     start: DateTime.parse(j['s'] as String),
