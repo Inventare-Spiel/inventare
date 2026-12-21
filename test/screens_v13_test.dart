@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inventare/screens/levels.dart';
+import 'package:inventare/logic/level_rewards.dart';
+import 'package:inventare/logic/progression.dart';
 import 'package:inventare/logic/matchmaking.dart';
 import 'package:inventare/screens/matchmaking.dart';
 import 'package:inventare/screens/points_analysis.dart';
@@ -33,8 +35,16 @@ void main() {
     expect(find.text('Deine Belohnungen'), findsOneWidget);
     expect(find.text('ALS NÄCHSTES'), findsOneWidget);
     expect(find.text('Level 1'), findsNothing, reason: 'vergangene Level nicht zeigen');
-    await tester.scrollUntilVisible(find.textContaining('Neues Gebäude: Fondshaus'), 300, scrollable: find.byType(Scrollable).first);
+    // Keine lange Liste mehr: nur die Ränge, Belohnungen erst im Popup.
+    expect(find.textContaining('Neues Gebäude: Fondshaus'), findsNothing);
+    final lv = [for (var l = 2; l <= maxLevel; l++) l].firstWhere((l) => levelUnlocks(l).any((u) => u.text('de') == 'Neues Gebäude: Fondshaus'));
+    final t = titles[rankIndex(lv)];
+    await tester.scrollUntilVisible(find.byKey(Key('rank_${t.id}')), 300, scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.byKey(Key('rank_${t.id}')));
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.textContaining('Neues Gebäude: Fondshaus'), findsOneWidget);
+    expect(find.textContaining('XP (Level ${t.level})'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Saison-Pass zeigt alle Stufen und gibt Belohnungen', (tester) async {

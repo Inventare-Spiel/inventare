@@ -182,7 +182,8 @@ class NextRewardsCard extends StatelessWidget {
   }
 }
 
-/// Belohnungen als Popup: nur dein aktuelles Level und alles, was noch kommt.
+/// Belohnungen als Popup: oben die nächste Belohnung, darunter alle Ränge kompakt.
+/// Was ein Rang bringt, zeigt erst ein Tipp darauf (eigenes Popup).
 Future<void> showLevelsSheet(BuildContext context) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
@@ -257,88 +258,11 @@ class LevelsView extends StatelessWidget {
         ),
       );
       rows.add(const SizedBox(height: 18));
-      rows.add(
-        Text(
-          app.tr('DANACH', 'AFTER THAT'),
-          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: .8, color: p.sub),
-        ),
-      );
-      rows.add(const SizedBox(height: 8));
-      for (var l = next + 1; l <= maxLevel; l++) {
-        final r = rankIndex(l);
-        if (titles[r].level == l) {
-          rows.add(
-            Padding(
-              padding: const EdgeInsets.fromLTRB(0, 10, 0, 6),
-              child: TitlePlate(title: titles[r], lang: app.lang, rank: r + 1, dim: true),
-            ),
-          );
-        }
-        rows.add(_row(context, l));
-      }
+      rows.add(const RankGrid());
     } else {
       rows.add(AppCard(child: Text(app.tr('Du hast alles erreicht.', 'You reached everything.'))));
     }
     return ListView(controller: controller, padding: const EdgeInsets.fromLTRB(18, 12, 18, 24), children: rows);
-  }
-
-  Widget _row(BuildContext context, int l) {
-    final app = context.app;
-    final p = context.pal;
-    final items = levelUnlocks(l);
-    final big = items.any((u) => u.big);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      // Hintergrund in der Farbe des Rangs, zu dem dieses Level gehört
-      decoration: BoxDecoration(
-        gradient: rankBg(titles[rankIndex(l)], p.card2, .6),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Color(titles[rankIndex(l)].edge).withValues(alpha: big ? .7 : .3)),
-      ),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 42,
-            child: Column(
-              children: [
-                Text(
-                  '$l',
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: Color(0xE6FFFFFF)),
-                ),
-                Text('★' * rankStars(l), style: const TextStyle(fontSize: 9, color: Color(0xFFFFD36B))),
-              ],
-            ),
-          ),
-          Expanded(
-            child: Wrap(
-              spacing: 10,
-              runSpacing: 6,
-              children: [
-                for (final u in items)
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      RewardIcon(u.kind, id: u.id, size: 22, dim: !u.big),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          u.text(app.lang),
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: u.big ? FontWeight.w700 : FontWeight.w400,
-                            color: u.big ? Colors.white : const Color(0xD9FFFFFF),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 
@@ -356,7 +280,7 @@ LinearGradient rankBg(PlayerTitle t, Color card, double mix) => LinearGradient(
   colors: [Color.lerp(Color(t.c1), card, mix)!, Color.lerp(Color(t.c2), Colors.black, mix * .5)!],
 );
 
-/// Rang-Popup: wo du stehst, wie viel bis zum nächsten Stern fehlt und welche Titel noch kommen.
+/// Rang-Popup: wo du stehst, wie viel bis zum nächsten Stern fehlt, und alle Ränge kompakt.
 Future<void> showRankSheet(BuildContext context) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
@@ -389,105 +313,270 @@ class RankView extends StatelessWidget {
         ),
         Text(app.tr('Dein Rang', 'Your rank'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
         const SizedBox(height: 12),
-        for (var i = 0; i < titles.length; i++)
-          if (i < cur)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: GestureDetector(
-                onTap: () => app.setTitle(titles[i].id),
-                child: Row(
-                  children: [
-                    Icon(Icons.check_circle, size: 18, color: p.up),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TitlePlate(title: titles[i], lang: app.lang, rank: i + 1, stars: starsPerTitle),
-                    ),
-                  ],
-                ),
+        Container(
+          margin: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            gradient: rankBg(titles[cur], p.card2, .35),
+            border: Border.all(color: Color(titles[cur].edge), width: 1.6),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                app.tr('DU BIST HIER', 'YOU ARE HERE'),
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: .8, color: Color(titles[cur].edge)),
               ),
-            )
-          else if (i == cur)
-            Container(
-              margin: const EdgeInsets.symmetric(vertical: 8),
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(18),
-                gradient: rankBg(titles[i], p.card2, .35),
-                border: Border.all(color: Color(titles[i].edge), width: 1.6),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    app.tr('DU BIST HIER', 'YOU ARE HERE'),
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: .8, color: Color(titles[i].edge)),
-                  ),
-                  const SizedBox(height: 8),
-                  TitlePlate(title: titles[i], lang: app.lang, rank: i + 1, stars: rankStars(lv), big: true),
-                  const SizedBox(height: 10),
-                  Progress(levelProgress(app.xp)),
-                  const SizedBox(height: 6),
-                  Label(
-                    lv >= maxLevel
-                        ? app.tr('Höchster Rang erreicht', 'Top rank reached')
-                        : app.tr(
-                            'noch ${xpForLevel(lv + 1) - app.xp} XP bis zum nächsten Stern · ${i + 1 < titles.length ? 'noch ${xpForLevel(titles[i + 1].level) - app.xp} XP bis ${titles[i + 1].de}' : ''}',
-                            '${xpForLevel(lv + 1) - app.xp} XP to the next star · ${i + 1 < titles.length ? '${xpForLevel(titles[i + 1].level) - app.xp} XP to ${titles[i + 1].en}' : ''}',
-                          ),
-                  ),
-                ],
-              ),
-            )
-          else
-            Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.all(12),
-              // Hintergrund in der Farbe des Rangs, gedämpft, damit die Schrift lesbar bleibt
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                gradient: rankBg(titles[i], p.card2, .5),
-                border: Border.all(color: Color(titles[i].edge).withValues(alpha: .45)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TitlePlate(title: titles[i], lang: app.lang, rank: i + 1, dim: true),
+              const SizedBox(height: 8),
+              TitlePlate(title: titles[cur], lang: app.lang, rank: cur + 1, stars: rankStars(lv), big: true),
+              const SizedBox(height: 10),
+              Progress(levelProgress(app.xp)),
+              const SizedBox(height: 6),
+              Label(
+                lv >= maxLevel
+                    ? app.tr('Höchster Rang erreicht', 'Top rank reached')
+                    : app.tr(
+                        'noch ${xpForLevel(lv + 1) - app.xp} XP bis zum nächsten Stern · ${cur + 1 < titles.length ? 'noch ${xpForLevel(titles[cur + 1].level) - app.xp} XP bis ${titles[cur + 1].de}' : ''}',
+                        '${xpForLevel(lv + 1) - app.xp} XP to the next star · ${cur + 1 < titles.length ? '${xpForLevel(titles[cur + 1].level) - app.xp} XP to ${titles[cur + 1].en}' : ''}',
                       ),
-                      const SizedBox(width: 8),
-                      Text(
-                        '${_k(xpForLevel(titles[i].level))} XP',
-                        style: const TextStyle(fontSize: 12, color: Color(0xE6FFFFFF), fontWeight: FontWeight.w800),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 6,
-                    children: [
-                      for (var l = titles[i].level; l < titles[i].level + starsPerTitle && l <= maxLevel; l++)
-                        for (final u in levelUnlocks(l).where((u) => u.big || u.kind == RewardKind.portrait || u.kind == RewardKind.frame))
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              RewardIcon(u.kind, id: u.id, size: 20),
-                              const SizedBox(width: 5),
-                              Flexible(
-                                child: Text(u.text(app.lang), style: const TextStyle(fontSize: 12, color: Color(0xD9FFFFFF))),
-                              ),
-                            ],
-                          ),
-                    ],
-                  ),
-                ],
               ),
-            ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        const RankGrid(),
       ],
     );
   }
+}
 
-  static String _k(int v) => v >= 1000 ? '${(v / 1000).toStringAsFixed(1).replaceAll('.0', '')}k' : '$v';
+/// Alle Ränge breit untereinander, ohne Belohnungsliste.
+/// Ein Tipp auf einen Rang öffnet ein Popup: wie viel XP er braucht und was er bringt.
+class RankGrid extends StatelessWidget {
+  const RankGrid({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    final p = context.pal;
+    final cur = rankIndex(app.level);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          app.tr('ALLE RÄNGE', 'ALL RANKS'),
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: .8, color: p.sub),
+        ),
+        const SizedBox(height: 2),
+        Label(app.tr('Tippe auf einen Rang, um zu sehen, was du dafür bekommst.', 'Tap a rank to see what you get for it.')),
+        const SizedBox(height: 10),
+        for (var i = 0; i < titles.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _RankTile(i: i, cur: cur),
+          ),
+      ],
+    );
+  }
+}
+
+class _RankTile extends StatelessWidget {
+  final int i, cur;
+  const _RankTile({required this.i, required this.cur});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    final p = context.pal;
+    final t = titles[i];
+    final reached = i <= cur;
+    final here = i == cur;
+    final status = here
+        ? app.tr('DU', 'YOU')
+        : reached
+        ? app.tr('Erreicht', 'Reached')
+        : '${_k(xpForLevel(t.level))} XP';
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: Key('rank_${t.id}'),
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => showRankRewards(context, i),
+        child: Opacity(
+          opacity: reached ? 1 : .7,
+          child: Container(
+            height: 62,
+            padding: const EdgeInsets.fromLTRB(10, 6, 8, 6),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              gradient: rankBg(t, p.card2, reached ? .35 : .62),
+              border: Border.all(
+                color: Color(t.edge).withValues(alpha: here ? 1 : .45),
+                width: here ? 2 : 1,
+              ),
+              boxShadow: here ? [BoxShadow(color: Color(t.edge).withValues(alpha: .45), blurRadius: 10)] : null,
+            ),
+            child: Row(
+              children: [
+                SvgPicture.asset(t.asset, width: 40, height: 40),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        app.tr('RANG ${i + 1}', 'RANK ${i + 1}'),
+                        style: const TextStyle(fontSize: 9.5, letterSpacing: 1.4, fontWeight: FontWeight.w700, color: Color(0xBFFFFFFF)),
+                      ),
+                      Text(
+                        app.lang == 'en' ? t.en : t.de,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                if (here || reached)
+                  Icon(here ? Icons.place_rounded : Icons.check_circle, size: 16, color: here ? Color(t.edge) : p.up)
+                else
+                  const Icon(Icons.lock_rounded, size: 14, color: Color(0xB3FFFFFF)),
+                const SizedBox(width: 4),
+                Text(
+                  status,
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xE6FFFFFF)),
+                ),
+                const SizedBox(width: 2),
+                const Icon(Icons.chevron_right, size: 18, color: Color(0x99FFFFFF)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+String _k(int v) => v >= 1000 ? '${(v / 1000).toStringAsFixed(1).replaceAll('.0', '').replaceAll('.', ',')}k' : '$v';
+
+/// Belohnungen eines Rangs (alle drei Sterne zusammen), Münzen zu einer Zeile zusammengefasst.
+List<LevelUnlock> rankRewards(int i) {
+  final first = titles[i].level;
+  final out = <LevelUnlock>[];
+  var coins = 0;
+  for (var l = first; l < first + starsPerTitle && l <= maxLevel; l++) {
+    for (final u in levelUnlocks(l)) {
+      if (u.kind == RewardKind.coins) {
+        coins += levelBricks(l);
+      } else if (u.kind != RewardKind.title) {
+        out.add(u);
+      }
+    }
+  }
+  out.sort((a, b) => (b.big ? 1 : 0) - (a.big ? 1 : 0));
+  if (coins > 0) out.add(LevelUnlock(RewardKind.coins, '+$coins Münzen', '+$coins coins'));
+  return out;
+}
+
+/// Popup zu einem Rang: Schild, benötigte XP und was man bekommt.
+Future<void> showRankRewards(BuildContext context, int i) => showDialog<void>(
+  context: context,
+  builder: (_) => _RankRewardsDialog(i: i),
+);
+
+class _RankRewardsDialog extends StatelessWidget {
+  final int i;
+  const _RankRewardsDialog({required this.i});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    final p = context.pal;
+    final t = titles[i];
+    final cur = rankIndex(app.level);
+    final need = xpForLevel(t.level);
+    final missing = need - app.xp;
+    final reached = i <= cur;
+    final String xpLine;
+    if (i == 0) {
+      xpLine = app.tr('Startrang', 'Starting rank');
+    } else if (reached) {
+      xpLine = app.tr('Erreicht · ab ${_k(need)} XP (Level ${t.level})', 'Reached · from ${_k(need)} XP (level ${t.level})');
+    } else {
+      xpLine = app.tr('Ab ${_k(need)} XP (Level ${t.level}) · noch $missing XP', 'From ${_k(need)} XP (level ${t.level}) · $missing XP to go');
+    }
+    return Dialog(
+      backgroundColor: p.card,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 40),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 18, 18, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TitlePlate(title: t, lang: app.lang, rank: i + 1, big: true, dim: !reached),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Icon(reached ? Icons.check_circle : Icons.bolt_rounded, size: 18, color: reached ? p.up : Color(t.edge)),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(xpLine, style: const TextStyle(fontWeight: FontWeight.w700)),
+                ),
+              ],
+            ),
+            if (!reached && i == cur + 1) ...[
+              const SizedBox(height: 8),
+              Progress(((app.xp - xpForLevel(titles[cur].level)) / (need - xpForLevel(titles[cur].level))).clamp(0.0, 1.0)),
+            ],
+            const SizedBox(height: 16),
+            Text(
+              reached ? app.tr('DAS HAST DU BEKOMMEN', 'YOU GOT') : app.tr('DAS BEKOMMST DU', 'YOU GET'),
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: .8, color: p.sub),
+            ),
+            const SizedBox(height: 10),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  children: [
+                    for (final u in rankRewards(i))
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Row(
+                          children: [
+                            RewardIcon(u.kind, id: u.id, size: 36),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(u.text(app.lang), style: TextStyle(fontSize: 15, fontWeight: u.big ? FontWeight.w800 : FontWeight.w600)),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                if (reached && app.title.id != t.id)
+                  TextButton(
+                    onPressed: () {
+                      app.setTitle(t.id);
+                      Navigator.pop(context);
+                    },
+                    child: Text(app.tr('Titel anlegen', 'Use title')),
+                  ),
+                TextButton(onPressed: () => Navigator.pop(context), child: Text(app.tr('Schließen', 'Close'))),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

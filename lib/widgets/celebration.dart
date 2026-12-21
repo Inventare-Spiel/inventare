@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 import '../audio/music.dart';
 import '../models.dart';
 import '../state/app_state.dart';
+import '../logic/cosmetics.dart';
+import 'profile_avatar.dart';
 import 'tier_badge.dart';
 
-/// Feier über dem ganzen Spiel: Level-up oder Liga-Aufstieg, mit Lichtstrahlen,
+/// Feier über dem ganzen Spiel: Level-up, Liga-Aufstieg oder Liga-Belohnung zum Saisonende, mit Lichtstrahlen,
 /// Konfetti und eigenem Geräusch. Antippen schließt sie.
 class CelebrationLayer extends StatelessWidget {
   const CelebrationLayer({super.key});
@@ -44,13 +46,14 @@ class _CelebrationViewState extends State<_CelebrationView> with TickerProviderS
   late final List<_Piece> _pieces;
 
   bool get _promo => widget.c.tier != null;
+  bool get _season => widget.c.season != null;
 
   @override
   void initState() {
     super.initState();
     final r = math.Random();
-    _pieces = List.generate(_promo ? 90 : 50, (_) => _Piece(r));
-    if (_promo) {
+    _pieces = List.generate(_promo || _season ? 90 : 50, (_) => _Piece(r));
+    if (_promo || _season) {
       Music.instance.promotion();
     } else {
       Music.instance.levelUp();
@@ -69,7 +72,11 @@ class _CelebrationViewState extends State<_CelebrationView> with TickerProviderS
   Widget build(BuildContext context) {
     final app = context.app;
     final c = widget.c;
-    final (c1, c2) = _promo ? TierBadge.colors[c.tier!]! : (const Color(0xFFFFE27A), const Color(0xFFF0A400));
+    final (c1, c2) = _promo
+        ? TierBadge.colors[c.tier!]!
+        : _season
+        ? TierBadge.colors[c.season!.tier]!
+        : (const Color(0xFFFFE27A), const Color(0xFFF0A400));
     return GestureDetector(
       key: const Key('celebration'),
       behavior: HitTestBehavior.opaque,
@@ -99,7 +106,11 @@ class _CelebrationViewState extends State<_CelebrationView> with TickerProviderS
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        _promo ? app.tr('AUFSTIEG!', 'PROMOTED!') : 'LEVEL UP!',
+                        _promo
+                            ? app.tr('AUFSTIEG!', 'PROMOTED!')
+                            : _season
+                            ? app.tr('LIGA-BELOHNUNG', 'LEAGUE REWARD')
+                            : 'LEVEL UP!',
                         style: TextStyle(
                           fontSize: 44,
                           fontWeight: FontWeight.w900,
@@ -114,13 +125,31 @@ class _CelebrationViewState extends State<_CelebrationView> with TickerProviderS
                       const SizedBox(height: 18),
                       Transform.scale(
                         scale: 0.3 + 0.7 * pop,
-                        child: _promo ? TierBadge(c.tier!, size: 170) : _LevelBadge(level: c.level!, c1: c1, c2: c2),
+                        child: _promo
+                            ? TierBadge(c.tier!, size: 170)
+                            : _season
+                            ? (c.frameId != null
+                                  ? ProfileAvatar(
+                                      key: const Key('seasonFrame'),
+                                      portrait: app.portrait,
+                                      frame: frames.firstWhere((f) => f.id == c.frameId),
+                                      size: 150,
+                                      lang: app.lang,
+                                    )
+                                  : TierBadge(c.season!.tier, size: 150))
+                            : _LevelBadge(level: c.level!, c1: c1, c2: c2),
                       ),
                       const SizedBox(height: 18),
                       Text(
                         _promo
                             ? app.tr('Willkommen in ${c.tier!.name2(app.lang)}!', 'Welcome to ${c.tier!.name2(app.lang)}!')
+                            : _season
+                            ? app.tr(
+                                'Saison beendet: Platz ${c.season!.rank} in ${c.season!.tier.name2('de')}',
+                                'Season over: rank ${c.season!.rank} in ${c.season!.tier.name2('en')}',
+                              )
                             : app.tr('Level ${c.level} erreicht', 'Reached level ${c.level}'),
+                        textAlign: TextAlign.center,
                         style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Colors.white),
                       ),
                       const SizedBox(height: 8),
@@ -129,6 +158,14 @@ class _CelebrationViewState extends State<_CelebrationView> with TickerProviderS
                         child: Text(
                           _promo
                               ? app.tr('Belohnung: ${c.tier!.reward(app.lang)}', 'Reward: ${c.tier!.reward(app.lang)}')
+                              : _season
+                              ? app.tr('+${c.bricks} Münzen', '+${c.bricks} coins') +
+                                    (c.frameId == null
+                                        ? ''
+                                        : app.tr(
+                                            ' und Rahmen „${frames.firstWhere((f) => f.id == c.frameId).de}“',
+                                            ' and the “${frames.firstWhere((f) => f.id == c.frameId).en}” frame',
+                                          ))
                               : (c.bricks > 0 ? app.tr('+${c.bricks} Bausteine', '+${c.bricks} bricks') : ''),
                           textAlign: TextAlign.center,
                           style: TextStyle(fontSize: 16, color: Colors.white.withValues(alpha: 0.85), fontWeight: FontWeight.w600),

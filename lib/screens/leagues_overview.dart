@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../logic/cosmetics.dart';
 import '../logic/estate.dart';
 import '../logic/progression.dart';
 import '../models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/profile_avatar.dart';
 import '../widgets/tier_badge.dart';
 
 /// Ligen als Popup, das bei der angetippten Liga aufgeht (sonst bei deiner eigenen).
@@ -21,6 +23,77 @@ Future<void> showLeaguesSheet(BuildContext context, {Tier? focus}) => showModalB
     builder: (context, ctrl) => LeaguesOverviewScreen(focus: focus, controller: ctrl),
   ),
 );
+
+/// Eine einzelne Liga als kleines Popup: wie man hinkommt und was sie bringt.
+/// Wird im Profil beim Antippen einer Liga im Liga-Weg geöffnet.
+Future<void> showLeagueInfo(BuildContext context, Tier t) => showDialog<void>(
+  context: context,
+  builder: (_) => LeagueInfoDialog(t: t),
+);
+
+class LeagueInfoDialog extends StatelessWidget {
+  final Tier t;
+  const LeagueInfoDialog({super.key, required this.t});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    final p = context.pal;
+    final mine = app.tier;
+    final prev = t.index > 0 ? Tier.values[t.index - 1] : null;
+    final String how;
+    if (prev == null) {
+      how = app.tr('Hier startet jeder.', 'Everyone starts here.');
+    } else if (t.index <= mine.index) {
+      how = app.tr(
+        'Erreicht. Du warst unter den Top ${prev.promote} in ${prev.name2(app.lang)}.',
+        'Reached. You made the top ${prev.promote} in ${prev.name2(app.lang)}.',
+      );
+    } else {
+      how = app.tr('Beende ${prev.name2(app.lang)} unter den Top ${prev.promote}.', 'Finish ${prev.name2(app.lang)} in the top ${prev.promote}.');
+    }
+    return Dialog(
+      backgroundColor: p.card,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 40),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _LeagueCard(t: t, mine: mine),
+                    _SeasonRewardBox(t: t),
+                    const SizedBox(height: 12),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(t.index <= mine.index ? Icons.check_circle : Icons.flag_rounded, size: 18, color: t.index <= mine.index ? p.up : p.acc),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(how, style: const TextStyle(fontWeight: FontWeight.w600)),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(onPressed: () => Navigator.pop(context), child: Text(app.tr('Schließen', 'Close'))),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 /// Alle sieben Ligen untereinander, jede in ihren eigenen Farben:
 /// Aufstiegs-Richtwert, Freischaltungen, Belohnung und Liga-Boni.
@@ -74,7 +147,7 @@ class _LeaguesOverviewScreenState extends State<LeaguesOverviewScreen> {
             ),
           Label(
             app.tr(
-              'Jede Woche spielst du in einer 30er-Gruppe. Am Sonntag steigen die besten auf, die letzten ab. Match-Bonus und Saisonende-Bausteine gelten nur in deiner aktuellen Liga.',
+              'Jede Woche spielst du in einer 30er-Gruppe. Am Sonntag steigen die besten auf, die letzten ab. Match-Bonus und Saisonende-Münzen gelten nur in deiner aktuellen Liga.',
               'Every week you play in a group of 30. On Sunday the best move up, the last move down. Match bonus and season-end bricks apply only in your current league.',
             ),
           ),
@@ -158,7 +231,11 @@ class _LeagueCard extends StatelessWidget {
                 _Perk(ok: reached, icon: Icons.lock_open_rounded, value: unlockText(t, app.lang).replaceFirst('+ ', '')),
                 _Perk(ok: reached, icon: Icons.card_giftcard_rounded, value: t.reward(app.lang)),
                 if (t.xpBonus > 0) _Perk(ok: cur, icon: Icons.bolt_rounded, value: '+${t.xpBonus} % XP'),
-                _Perk(ok: cur, icon: Icons.toll_rounded, value: '+${t.seasonEndBricks} ${app.tr('Bausteine zum Saisonende', 'bricks at season end')}'),
+                _Perk(
+                  ok: cur,
+                  icon: Icons.toll_rounded,
+                  value: '${t.seasonEndCoins}–${t.seasonCoins(1)} ${app.tr('Münzen zum Saisonende', 'coins at season end')}',
+                ),
               ],
             ),
             if (islandReqFor(t) case final req?) ...[
@@ -239,4 +316,59 @@ class StatusDot extends StatelessWidget {
     ),
     child: Icon(ok ? Icons.check_rounded : Icons.lock_rounded, size: size * .66, color: Colors.white),
   );
+}
+
+/// Liga-Belohnung zum Saisonende: Saison-Rahmen (beim ersten Abschluss) und Münzen nach Platz.
+class _SeasonRewardBox extends StatelessWidget {
+  final Tier t;
+  const _SeasonRewardBox({required this.t});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    final p = context.pal;
+    final f = frames.firstWhere((f) => f.id == t.seasonFrameId);
+    final have = app.seasonsDone.contains(t.name);
+    final (c1, _) = TierBadge.colors[t]!;
+    return Container(
+      key: const Key('seasonReward'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: p.card2,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: c1.withValues(alpha: .5)),
+      ),
+      child: Row(
+        children: [
+          ProfileAvatar(portrait: app.portrait, frame: f, size: 64, lang: app.lang, locked: !have),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  app.tr('LIGA-BELOHNUNG ZUM SAISONENDE', 'LEAGUE REWARD AT SEASON END'),
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: .6, color: c1),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  have
+                      ? app.tr('Rahmen „${f.de}“ ✓', '“${f.en}” frame ✓')
+                      : app.tr('Rahmen „${f.de}“ beim ersten Abschluss', '“${f.en}” frame on your first finish'),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 2),
+                Label(
+                  app.tr(
+                    'Jede Saison: ${t.seasonEndCoins} Münzen · Top 3: ${t.seasonCoins(3)} · Platz 1: ${t.seasonCoins(1)}',
+                    'Every season: ${t.seasonEndCoins} coins · top 3: ${t.seasonCoins(3)} · 1st: ${t.seasonCoins(1)}',
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

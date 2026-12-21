@@ -24,6 +24,13 @@ const F=[
  {id:"apex",de:"Titan-Krone",en:"Titan crown",req:["5 Matches in Folge vor Gegner und Welt-ETF","5 matches in a row ahead of rival and world ETF"]},
  {id:"throne_epic",de:"Amethyst-Thron",en:"Amethyst throne",req:["Platz 1 in der Liga Episch","1st place in the Epic league"],sh:"circle"},
  {id:"throne_legend",de:"Sonnenthron",en:"Sun throne",req:["Platz 1 in der Liga Legendär","1st place in the Legendary league"],sh:"circle"},
+ {id:"season_bronze",de:"Saison Bronze",en:"Bronze season",req:["Saison in Bronze abgeschlossen","Season finished in Bronze"]},
+ {id:"season_silver",de:"Saison Silber",en:"Silver season",req:["Saison in Silber abgeschlossen","Season finished in Silver"]},
+ {id:"season_gold",de:"Saison Gold",en:"Gold season",req:["Saison in Gold abgeschlossen","Season finished in Gold"]},
+ {id:"season_platinum",de:"Saison Platin",en:"Platinum season",req:["Saison in Platin abgeschlossen","Season finished in Platinum"]},
+ {id:"season_diamond",de:"Saison Diamant",en:"Diamond season",req:["Saison in Diamant abgeschlossen","Season finished in Diamond"]},
+ {id:"season_epic",de:"Saison Episch",en:"Epic season",req:["Saison in Episch abgeschlossen","Season finished in Epic"]},
+ {id:"season_legendary",de:"Saison Legendär",en:"Legendary season",req:["Saison in Legendär abgeschlossen","Season finished in Legendary"]},
 ];
 const MAT={
  bronze:["#ffd9a8","#c27a3a","#7a4113","#4a2508"],
@@ -56,7 +63,7 @@ const shapeOf=id=>(F.find(f=>f.id===id)||{}).sh||"sq";
 function clipFor(id){const k=shapeOf(id);return k==="sq"?null:SP(k,50)}
 function frame(id,u,lang){const g="f"+u,de=lang!=="en";
 if(id==="plain")return`<rect x="6" y="6" width="88" height="88" rx="14" fill="none" stroke="#64748b" stroke-width="3"/>`;
-const m={bronze:"bronze",silver:"silver",bull:"gold",gold:"gold",winter:"ice",bell:"gold",veteran:"steel",diamond:"sapph",legend:"gold",bear:"blood",neon:"neon",deco:"gold",halving:"copper",emerald:"emer",ruby:"ruby",obsidian:"obsid",champion:"gold",contrarian:"teal",apex:"plat",throne_epic:"amethyst",throne_legend:"sun",scholar:"wood"}[id],M=MAT[m];
+const m={bronze:"bronze",silver:"silver",bull:"gold",gold:"gold",winter:"ice",bell:"gold",veteran:"steel",diamond:"sapph",legend:"gold",bear:"blood",neon:"neon",deco:"gold",halving:"copper",emerald:"emer",ruby:"ruby",obsidian:"obsid",champion:"gold",contrarian:"teal",apex:"plat",throne_epic:"amethyst",throne_legend:"sun",scholar:"wood",season_bronze:"bronze",season_silver:"silver",season_gold:"gold",season_platinum:"emer",season_diamond:"sapph",season_epic:"amethyst",season_legendary:"sun"}[id],M=MAT[m];
 let d=`<linearGradient id="${g}m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${M[0]}"/><stop offset=".3" stop-color="${M[1]}"/><stop offset=".55" stop-color="${M[2]}"/><stop offset=".75" stop-color="${M[1]}"/><stop offset="1" stop-color="${M[2]}"/></linearGradient><linearGradient id="${g}v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${M[0]}"/><stop offset=".5" stop-color="${M[1]}"/><stop offset="1" stop-color="${M[2]}"/></linearGradient>`;
 const gemC={bronze:"#ef4444",silver:"#3b82f6",bull:"#22c55e",gold:"#dc2626",winter:"#e0f2fe",bell:"#f59e0b",veteran:"#ef4444",diamond:"#60a5fa",legend:"#a855f7"}[id];
 const gem=(x,y,r,c)=>`<circle cx="${x}" cy="${y}" r="${r+2.2}" fill="url(#${g}m)" stroke="${M[3]}" stroke-width=".8"/><circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/><circle cx="${x}" cy="${y}" r="${r}" fill="url(#${g}gs)"/><ellipse cx="${x-r*.35}" cy="${y-r*.4}" rx="${r*.38}" ry="${r*.25}" fill="#fff" opacity=".85"/>`;
@@ -172,6 +179,13 @@ case"scholar":{const br="#e9c46a",ink="#1e3a8a",bk=["#7f1d1d","#14532d","#1e3a8a
  // Schreibfeder rechts unten
  `<g transform="translate(96 84) rotate(35)"><path d="M0-22C5-16 5-4 1 6L0 9L-1 6C-4-4-4-16 0-22Z" fill="#f8fafc" stroke="#94a3b8" stroke-width=".5"/><path d="M0-20V9" stroke="#94a3b8" stroke-width=".5"/>${[-14,-9,-4,1].map(y=>`<path d="M0 ${y}l3 -2.5M0 ${y}l-3 -2.5" stroke="#cbd5e1" stroke-width=".4"/>`).join("")}<path d="M-.8 9h1.6L0 14z" fill="url(#${g}br)"/></g>`;
  break}
+case"season_bronze":case"season_silver":case"season_gold":case"season_platinum":case"season_diamond":case"season_epic":case"season_legendary":{
+ const lv=["bronze","silver","gold","platinum","diamond","epic","legendary"].indexOf(id.slice(7));
+ const gc={"bronze": "#ef4444", "silver": "#3b82f6", "gold": "#dc2626", "platinum": "#10b981", "diamond": "#60a5fa", "epic": "#c084fc", "legendary": "#f43f5e"}[id.slice(7)];
+ const lab={"bronze": ["BRONZE", "BRONZE"], "silver": ["SILBER", "SILVER"], "gold": ["GOLD", "GOLD"], "platinum": ["PLATIN", "PLATINUM"], "diamond": ["DIAMANT", "DIAMOND"], "epic": ["EPISCH", "EPIC"], "legendary": ["LEGENDÄR", "LEGENDARY"]}[id.slice(7)][de?0:1];
+ pre=(lv>=2?rays(M[1],.18+lv*.04):"")+laurel(57,6+lv,M[1],M[0])+(lv>=4?bigWing(1,3+lv-4)+bigWing(-1,3+lv-4):"");
+ const star=(x,y,r)=>{let p="";for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,rr=k%2?r*.45:r;p+=(k?"L":"M")+(x+Math.cos(a)*rr).toFixed(1)+" "+(y+Math.sin(a)*rr).toFixed(1)}return`<path d="${p}Z" fill="url(#${g}m)" stroke="${M[3]}" stroke-width=".8"/>`};
+ post=(lv>=1?corners():"")+gem(1,50,3.4,gc)+gem(99,50,3.4,gc)+star(50,-4,9)+(lv>=3?star(36,-1,4.5)+star(64,-1,4.5):"")+gem(50,-4,2.2,gc)+plate(lab,M[3],M[0]);break}
 case"legend":pre=rays("#ffd36b",.5)+bigWing(1,7)+bigWing(-1,7);post=corners()+sideArcs()+gem(1,50,4.4,"#dc2626")+gem(99,50,4.4,"#dc2626")+`<path d="M30 4l5-16 8 9 7-14 7 14 8-9 5 16z" fill="url(#${g}m)" stroke="${M[3]}"/>`+gem(50,-10,2.6,"#a855f7")+gem(38,-1,1.8,"#3b82f6")+gem(62,-1,1.8,"#22c55e")+plate(de?"LEGENDÄR":"LEGENDARY","#4c1d95","#fff3b0");break;}
 return`<defs>${d}</defs>${pre}${s}${post}`}
 if(typeof module!=="undefined")module.exports={F,frame,clipFor,SP};

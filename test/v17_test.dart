@@ -141,7 +141,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Liga-Weg: Tipp auf Diamant öffnet das Popup bei Diamant', (tester) async {
+  testWidgets('Liga-Weg: Tipp auf Diamant öffnet nur das Diamant-Popup, keine lange Liste', (tester) async {
     final app = await setup(tester);
     await tester.pumpWidget(
       AppScope(
@@ -150,17 +150,26 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 300));
+    expect(find.textContaining('Profilbild „Tycoon“'), findsNothing, reason: 'Belohnungen erst im Popup');
     await tester.ensureVisible(find.text('Diamant'));
     await tester.pump();
     await tester.tap(find.text('Diamant'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(find.byType(LeaguesOverviewScreen), findsOneWidget);
-    final sheet = find.byType(LeaguesOverviewScreen);
-    final dia = find.descendant(of: sheet, matching: find.text('Diamant')).first;
-    final y = tester.getTopLeft(dia).dy;
-    expect(y, lessThan(tester.view.physicalSize.height / tester.view.devicePixelRatio * .6), reason: 'Diamant steht oben im Popup');
+    expect(find.byType(LeaguesOverviewScreen), findsNothing);
+    final pop = find.byType(LeagueInfoDialog);
+    expect(pop, findsOneWidget);
+    expect(find.descendant(of: pop, matching: find.text('Diamant')), findsOneWidget);
+    expect(
+      find.descendant(of: pop, matching: find.text('Platin')),
+      findsNothing,
+      reason: 'nur die angetippte Liga',
+    );
+    expect(find.descendant(of: pop, matching: find.text('Beende Platin unter den Top ${Tier.platinum.promote}.')), findsOneWidget);
+    await tester.tap(find.text('Schließen'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(LeagueInfoDialog), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

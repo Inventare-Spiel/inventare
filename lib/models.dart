@@ -135,8 +135,22 @@ extension TierInfo on Tier {
   /// Liga-Bonus: Prozent mehr XP pro Match, solange man in dieser Liga spielt.
   int get xpBonus => const [0, 5, 10, 15, 20, 25, 30][index];
 
-  /// Bausteine, die jeder in dieser Liga am Saisonende bekommt.
-  int get seasonEndBricks => const [3, 5, 9, 13, 19, 25, 38][index];
+  /// Liga-Belohnung zum Saisonende: Grund-Münzen für jeden, der in dieser Liga
+  /// mitgespielt hat (mindestens ein beendetes Match). Der Platz legt noch etwas drauf,
+  /// siehe [seasonCoins].
+  int get seasonEndCoins => const [40, 60, 90, 130, 180, 240, 320][index];
+
+  /// Saison-Rahmen dieser Liga: gibt es beim ersten Saisonabschluss in der Liga.
+  String get seasonFrameId => 'season_$name';
+
+  /// Münzen am Saisonende für Platz [rank]: Platz 1 doppelt, Top 3 +50 %, Aufstiegsplatz +25 %.
+  int seasonCoins(int rank) {
+    final b = seasonEndCoins;
+    if (rank == 1) return b * 2;
+    if (rank <= 3) return (b * 1.5).round();
+    if (promote > 0 && rank <= promote) return (b * 1.25).round();
+    return b;
+  }
 }
 
 class Season {

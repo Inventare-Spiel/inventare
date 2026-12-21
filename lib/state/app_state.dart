@@ -56,8 +56,11 @@ class Celebration {
   final int? level; // neues Level
   final Tier? tier; // neue Liga
   final int bricks; // Belohnung, die dabei gutgeschrieben wurde
-  const Celebration.level(int this.level, {this.bricks = 0}) : tier = null;
-  const Celebration.promotion(Tier this.tier, {this.bricks = 0}) : level = null;
+  final SeasonResult? season; // Liga-Belohnung zum Saisonende
+  final String? frameId; // dabei neu freigeschalteter Rahmen
+  const Celebration.level(int this.level, {this.bricks = 0}) : tier = null, season = null, frameId = null;
+  const Celebration.promotion(Tier this.tier, {this.bricks = 0}) : level = null, season = null, frameId = null;
+  const Celebration.season(SeasonResult this.season, {this.bricks = 0, this.frameId}) : level = null, tier = null;
 }
 
 class AppState extends ChangeNotifier {
@@ -107,6 +110,7 @@ class AppState extends ChangeNotifier {
   Set<String> passItems = {}; // dauerhaft freigeschaltet über den Pass (p:quant, f:winter)
   int seasonTitles = 0; // Saisons auf Platz 1 beendet (wird vom Server gesetzt)
   Set<String> seasonTitleTiers = {}; // Ligen, in denen man eine Saison auf Platz 1 beendet hat (Server)
+  Set<String> seasonsDone = {}; // Ligen, in denen man schon eine Saison abgeschlossen hat (Saison-Rahmen)
   String portraitId = 'broker';
   String frameId = 'plain';
   List<String> friends = []; // Freundesliste (Namen)
@@ -183,8 +187,6 @@ class AppState extends ChangeNotifier {
     await _prefs!.setString('seasonSeen', now);
     // Umstellung von Monats- auf Wochensaisons: die alte Monatssaison nicht mehr abrechnen.
     if (seen == null || !seen.contains('-W')) return null;
-    bricks += tier.seasonEndBricks;
-    await _prefs!.setInt('bricks', bricks);
     final g = group;
     if (g == null || g.season != seen) return null; // in der alten Saison keiner Gruppe beigetreten
     List<GroupMember> humans = const [];
@@ -199,6 +201,16 @@ class AppState extends ChangeNotifier {
     final o = groupOutcome(tier, rank, finished, size: st.members.length, islandOk: canPromoteFrom(tier, estate));
     lastSeason = SeasonResult(season: seen, tier: before, rank: rank, size: st.members.length, outcome: o, lp: st.me?.points ?? 0);
     await _prefs!.setString('lastSeason', jsonEncode(lastSeason!.toJson()));
+    // Liga-Belohnung: wer mitgespielt hat, bekommt Münzen nach Liga und Platz,
+    // beim ersten Abschluss in dieser Liga dazu ihren Saison-Rahmen.
+    if (finished > 0) {
+      final coins = before.seasonCoins(rank);
+      bricks += coins;
+      await _prefs!.setInt('bricks', bricks);
+      final first = seasonsDone.add(before.name);
+      if (first) await _prefs!.setStringList('seasonsDone', seasonsDone.toList());
+      celebrations.add(Celebration.season(lastSeason!, bricks: coins, frameId: first ? before.seasonFrameId : null));
+    }
     if (o != Outcome.stayed) await setTier(nextTier(tier, o));
     return lastSeason;
   }
@@ -388,6 +400,7 @@ class AppState extends ChangeNotifier {
     bonusOrders = _prefs!.getInt('bonusOrders') ?? 0;
     seasonTitles = _prefs!.getInt('seasonTitles') ?? 0;
     seasonTitleTiers = (_prefs!.getStringList('seasonTitleTiers') ?? const []).toSet();
+    seasonsDone = (_prefs!.getStringList('seasonsDone') ?? const []).toSet();
     final sx = _prefs!.getString('seasonXp');
     seasonXp = sx != null ? Map<String, int>.from(jsonDecode(sx) as Map) : {};
     passItems = (_prefs!.getStringList('passItems') ?? const []).toSet();
@@ -425,6 +438,7 @@ class AppState extends ChangeNotifier {
         seasonWins: seasonRecord.values.fold(0, (m, r) => r[0] > m ? r[0] : m),
         seasonTitles: seasonTitles,
         titleTiers: seasonTitleTiers,
+        seasonsDone: seasonsDone,
         allLessons: lessons.every((l) => readLessons.contains(l.id)),
       );
 

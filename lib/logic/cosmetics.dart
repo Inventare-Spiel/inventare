@@ -161,6 +161,46 @@ const frames = [
     shape: FrameShape.circle,
     rarity: Rarity.elite,
   ),
+  // Liga-Belohnung: beim ersten Saisonabschluss in einer Liga.
+  FrameDef('season_bronze', 'Saison Bronze', 'Bronze season', 'Saison in Bronze abgeschlossen', 'Season finished in Bronze'),
+  FrameDef('season_silver', 'Saison Silber', 'Silver season', 'Saison in Silber abgeschlossen', 'Season finished in Silver', rarity: Rarity.rare),
+  FrameDef('season_gold', 'Saison Gold', 'Gold season', 'Saison in Gold abgeschlossen', 'Season finished in Gold', glow: 0xFFF2C14E, rarity: Rarity.rare),
+  FrameDef(
+    'season_platinum',
+    'Saison Platin',
+    'Platinum season',
+    'Saison in Platin abgeschlossen',
+    'Season finished in Platinum',
+    glow: 0xFF34D399,
+    rarity: Rarity.epic,
+  ),
+  FrameDef(
+    'season_diamond',
+    'Saison Diamant',
+    'Diamond season',
+    'Saison in Diamant abgeschlossen',
+    'Season finished in Diamond',
+    glow: 0xFF93C5FD,
+    rarity: Rarity.epic,
+  ),
+  FrameDef(
+    'season_epic',
+    'Saison Episch',
+    'Epic season',
+    'Saison in Episch abgeschlossen',
+    'Season finished in Epic',
+    glow: 0xFFC084FC,
+    rarity: Rarity.legendary,
+  ),
+  FrameDef(
+    'season_legendary',
+    'Saison Legendär',
+    'Legendary season',
+    'Saison in Legendär abgeschlossen',
+    'Season finished in Legendary',
+    glow: 0xFFFFCF3A,
+    rarity: Rarity.legendary,
+  ),
 ];
 
 /// Freischalt-Regeln. [rank] 1..10, [bestStreak] längste Siegesserie,
@@ -186,6 +226,7 @@ bool frameUnlocked(
   int seasonTitles = 0,
   Set<String> titleTiers = const {},
   bool allLessons = false,
+  Set<String> seasonsDone = const {},
   DateTime? now,
 }) {
   return switch (f.id) {
@@ -208,6 +249,7 @@ bool frameUnlocked(
     'scholar' => allLessons,
     'throne_epic' => titleTiers.contains(Tier.epic.name),
     'throne_legend' => titleTiers.contains(Tier.legendary.name),
+    _ when f.id.startsWith('season_') => seasonsDone.contains(f.id.substring(7)),
     _ => false,
   };
 }
