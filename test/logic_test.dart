@@ -125,6 +125,32 @@ void main() {
       });
     }
 
+    test('jeder Katalogwert hat Kurse (echt oder angenähert), keiner fällt auf Zufallsdaten zurück', () {
+      final ohne = [for (final a in catalog) if (!repo.hasRealPrices(a.symbol)) a.symbol];
+      expect(ohne, isEmpty);
+      expect(repo.approximatedBy('IWDA'), isNull); // Welt-ETF: echte Kurse des Produkts
+      expect(repo.approximatedBy('DEUT'), 'EWG');
+      expect(repo.approximatedBy('BTCS'), 'BTC-USD ×-1');
+    });
+
+    test('keine Datenfehler: Aktien/ETFs springen nie um mehr als Faktor 20 in einem Monat', () async {
+      final syms = {for (final a in catalog) if (a.assetClass != AssetClass.crypto) a.symbol};
+      final p = await repo.monthly(syms, 120);
+      for (final e in p.entries) {
+        for (var i = 1; i < e.value.length; i++) {
+          final q = e.value[i].close / e.value[i - 1].close;
+          expect(q, inInclusiveRange(1 / 20, 20), reason: '${e.key} ${e.value[i].date}');
+        }
+      }
+    });
+
+    test('Short-Produkt läuft gegen seinen Basiswert', () async {
+      final p = await repo.monthly({'SQQ1', 'EQQQ'}, 120);
+      final s = p['SQQ1']!, q = p['EQQQ']!;
+      expect(s.last.close / s.first.close, lessThan(1)); // Nasdaq stieg, Short fiel
+      expect(q.last.close / q.first.close, greaterThan(1));
+    });
+
     test('10-Jahres-Backtest Welt-ETF: deutlich im Plus, realistische Kennzahlen', () async {
       final p = await repo.monthly({benchmarkSymbol}, 120);
       final r = runBacktest(prices: p, holdings: const [Holding(benchmarkSymbol, 1)], startCapital: 10000);
