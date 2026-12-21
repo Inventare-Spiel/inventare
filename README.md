@@ -40,6 +40,9 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   - Börse: +5 % auf Siegpunkte je Stufe.
   - Zentralbank: 1 Niederlage pro Monat ohne Minuspunkte, auf Stufe 3 zwei.
   - Bankturm ermöglicht Scouting: Stufe 1 zeigt die größte Position des Gegnerdepots, Stufe 2 die zwei größten, Stufe 3 die drei größten.
+  Das gilt auch für fremde Profile in der Liga: ohne Scouting ist das aktuelle Depot verborgen. Sichtbar ist für alle nur die
+  **ewige Top-Position** (der Wert mit dem meisten investierten Kapital über alle Matches) und der Anlegertyp, der sich daraus
+  ergibt (z. B. Welt-ETF-Fan, Aktienliebhaber, Krypto-Fan, Goldgräber, Hebel-Held).
   - Konzernzentrale: +150 € Startkapital pro Stufe in neuen Matches (ändert nur das Gebühren-Gewicht, nicht die Rendite-Wertung).
   - Parlament: +1 Baustein pro beendetem Match und Stufe.
   - Jedes Gebäude hat 3 Stufen mit eigenem Design (klein, ausgebaut, prachtvoll).
@@ -136,7 +139,8 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   Renditen zählen hoch, LP- und XP-Zeilen ploppen nacheinander auf, die XP-Leiste füllt sich (mit LEVEL UP), dann Bausteine.
   Die letzte Seite zeigt Platz und LP vorher/nachher und am Wochenende das Saisonergebnis. Läuft ein Match bei offener App ab, wird es
   innerhalb von 20 Sekunden abgerechnet. Die Saison wird erst nach den Matches abgerechnet, damit alles bis Sonntag zählt.
-  Bots spielen echte Matches gegeneinander (Paare werden täglich gelost, Punkte nach scoreMatch für beide Seiten),
+  Bots spielen echte Matches gegeneinander (Paare werden täglich gelost, Punkte nach scoreMatch für beide Seiten); laufende Bot-Matches
+  stehen schon vom ersten Tag an als Live-Prognose („● +X live“) in der Tabelle,
   je nach Liga 1–2 (Bronze) bis 4–5 (Legendär) Matches am Tag (botMatchesPerDay in lib/logic/cohort.dart).
 
 Die Spielregeln stehen zentral in `lib/logic/match.dart` (Punkte) und `lib/logic/estate.dart` (Gebäude).

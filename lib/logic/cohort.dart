@@ -47,7 +47,10 @@ class BotStanding {
   final Player bot;
   final int lp;
   final List<int> record; // Siege, Unentschieden, Niederlagen
-  const BotStanding(this.bot, this.lp, this.record);
+  /// Prognose der gerade laufenden Bot-Matches (LP, so wie es stünde, wenn sie jetzt endeten).
+  /// Nicht in [lp] enthalten; die Tabelle zeigt sie wie bei echten Spielern als „live“.
+  final int live;
+  const BotStanding(this.bot, this.lp, this.record, {this.live = 0});
 }
 
 /// Bots einer Gruppe zum Zeitpunkt [at]. Deterministisch: gleiche Gruppe, gleiche Zeit, gleicher Stand.
@@ -74,7 +77,10 @@ List<BotStanding> groupBots(LeagueGroup g, int count, {DateTime? at}) {
   // Stärke je Bot: wie gut seine Depots im Schnitt laufen (Rendite-Vorteil pro Match)
   final skill = [for (var b = 0; b < count; b++) (Random(g.seed ^ (b * 7919 + 13)).nextDouble() - 0.5) * 0.006];
   final lp = List<int>.filled(count, 0);
-  final rec = [for (var b = 0; b < count; b++) [0, 0, 0]];
+  final rec = [
+    for (var b = 0; b < count; b++) [0, 0, 0],
+  ];
+  final live = List<int>.filled(count, 0);
   void add(int b, MatchScore sc) {
     lp[b] += sc.total;
     rec[b][sc.outcome.index]++;
@@ -99,12 +105,19 @@ List<BotStanding> groupBots(LeagueGroup g, int count, {DateTime? at}) {
       final ra = bench + skill[a] + (dr.nextDouble() - 0.5) * 0.016;
       final rb = bench + (b == null ? 0 : skill[b]) + (dr.nextDouble() - 0.5) * 0.016;
       // zählt nur, wenn es vor Saisonende fertig ist (wie bei echten Spielern)
-      if (ends.isAfter(g.end) || ends.isAfter(t)) continue;
+      if (ends.isAfter(g.end) || !started.isBefore(t)) continue;
+      if (ends.isAfter(t)) {
+        // läuft noch: Zwischenstand als Live-Prognose, die Renditen wachsen mit der verstrichenen Zeit
+        final f = sqrt(t.difference(started).inMinutes / (matchHours * 60));
+        live[a] += scoreMatch(myReturn: ra * f, oppReturn: rb * f, benchReturn: bench * f).total;
+        if (b != null) live[b] += scoreMatch(myReturn: rb * f, oppReturn: ra * f, benchReturn: bench * f).total;
+        continue;
+      }
       add(a, scoreMatch(myReturn: ra, oppReturn: rb, benchReturn: bench));
       if (b != null) add(b, scoreMatch(myReturn: rb, oppReturn: ra, benchReturn: bench));
     }
   }
-  final out = [for (var b = 0; b < count; b++) BotStanding(bots[b], lp[b], rec[b])];
+  final out = [for (var b = 0; b < count; b++) BotStanding(bots[b], lp[b], rec[b], live: live[b])];
   if (_botCache.length > 64) _botCache.clear();
   _botCache[key] = out;
   return out;
