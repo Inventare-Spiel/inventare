@@ -46,12 +46,13 @@ class _EstateScreenState extends State<EstateScreen> {
   );
 
   /// Zoomt um die Mitte des sichtbaren Ausschnitts.
-  void _zoom(double f, double vw, double vh, {double minScale = 0, double maxScale = 2.6, Size? canvas}) {
+  void _zoom(double f, double vw, double vh, {double minScale = 0, double maxScale = 2.6, Size? canvas, double top = 0}) {
     final m = _islandZoom!.value;
     final s = m.getMaxScaleOnAxis();
     final ns = (s * f).clamp(minScale, maxScale);
     final k = ns / s;
-    final cx = vw / 2, cy = vh / 2;
+    // Mitte des freien Bereichs unter der schwebenden Kopfzeile
+    final cx = vw / 2, cy = (vh + top) / 2;
     _islandZoom!.value = Matrix4.identity()
       ..translateByDouble(cx, cy, 0, 1)
       ..scaleByDouble(k, k, k, 1)
@@ -103,7 +104,12 @@ class _EstateScreenState extends State<EstateScreen> {
                       // Meeresfläche um die Insel, mit der Insel in der Mitte: ganz herausgezoomt sieht man sie komplett
                       // (900 Einheiten breit), samt Festland an den Ecken; das Meer wird größer, die Insel bleibt mittig.
                       const center = Offset(212, 165), viewW = 480.0, minViewW = 900.0;
-                      final seaArea = Rect.fromCenter(center: center, width: minViewW, height: minViewW * boxH / cw);
+                      // Die Fläche ist um die halbe Kopfzeile nach oben verschoben, damit die Insel ganz herausgezoomt mittig unter der Kopfzeile liegt.
+                      final seaArea = Rect.fromCenter(
+                        center: center.translate(0, -_headerH / 2 * minViewW / cw),
+                        width: minViewW,
+                        height: minViewW * boxH / cw,
+                      );
                       final fit = cw / (minViewW * px);
                       // Standard: ganze Insel mit den Nebeninseln, mittig unter der Kopfzeile, kein Festland zu sehen
                       final start = cw / (viewW * px);
@@ -187,13 +193,13 @@ class _EstateScreenState extends State<EstateScreen> {
                                   _zoomBtn(
                                     Icons.add,
                                     app.tr('Hineinzoomen', 'Zoom in'),
-                                    () => _zoom(1.4, cw, boxH, minScale: fit, maxScale: 1.7, canvas: canvas),
+                                    () => _zoom(1.4, cw, boxH, minScale: fit, maxScale: 1.7, canvas: canvas, top: _headerH),
                                   ),
                                   const SizedBox(height: 6),
                                   _zoomBtn(
                                     Icons.remove,
                                     app.tr('Herauszoomen', 'Zoom out'),
-                                    () => _zoom(1 / 1.4, cw, boxH, minScale: fit, maxScale: 1.7, canvas: canvas),
+                                    () => _zoom(1 / 1.4, cw, boxH, minScale: fit, maxScale: 1.7, canvas: canvas, top: _headerH),
                                   ),
                                 ],
                               ),
