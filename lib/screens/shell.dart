@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../audio/music.dart';
@@ -21,15 +23,20 @@ class _ShellState extends State<Shell> {
   // Matches-Tab: Match-Version der Musik, sonst die ruhige. Der Wechsel blendet im Takt über.
   void _music() => Music.instance.base(shellTab.value == 0 ? Track.match : Track.game);
 
+  // Endet ein Match, während die App offen ist, wird es sofort abgerechnet (Tabelle, Profil, Auswertung).
+  Timer? _settle;
+
   @override
   void initState() {
     super.initState();
     shellTab.addListener(_music);
     _music();
+    _settle = Timer.periodic(const Duration(seconds: 20), (_) => context.app.settleIfDue());
   }
 
   @override
   void dispose() {
+    _settle?.cancel();
     shellTab.removeListener(_music);
     super.dispose();
   }

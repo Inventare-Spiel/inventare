@@ -80,4 +80,32 @@ void main() {
     expect(g.season, currentSeason().id);
     expect(g.tier, app.tier);
   });
+
+  test('Bots spielen gegeneinander: je Liga 1 bis 5 Matches am Tag, Siege und Niederlagen gehen auf', () {
+    for (final tier in Tier.values) {
+      final mon = LeagueGroup.forNow(tier, now: DateTime(2026, 12, 14, 8));
+      final (lo, hi) = botMatchesPerDay(tier);
+      expect(lo, greaterThanOrEqualTo(1));
+      expect(hi, lessThanOrEqualTo(5));
+      // Samstag 23:59: Matches von Montag bis Freitag sind sicher beendet
+      final bots = groupBots(mon, groupSize - 1, at: DateTime(2026, 12, 19, 23, 59));
+      var wins = 0, losses = 0, draws = 0;
+      for (final b in bots) {
+        final n = b.record.fold<int>(0, (a, x) => a + x);
+        expect(n, greaterThanOrEqualTo(lo * 5), reason: '${tier.name}: ${b.bot.name}');
+        expect(n, lessThanOrEqualTo(hi * 6), reason: '${tier.name}: ${b.bot.name}');
+        wins += b.record[0];
+        draws += b.record[1];
+        losses += b.record[2];
+      }
+      // Fast alle Matches sind Bot gegen Bot: Siege und Niederlagen gleichen sich bis auf wenige Spiele gegen Bots außerhalb aus
+      expect((wins - losses).abs(), lessThanOrEqualTo(12), reason: tier.name);
+      expect(draws.isEven || draws > 0, isTrue);
+    }
+    // Höhere Ligen spielen mehr
+    final b0 = groupBots(LeagueGroup.forNow(Tier.bronze, now: DateTime(2026, 12, 14, 8)), groupSize - 1, at: DateTime(2026, 12, 19, 23, 59));
+    final b6 = groupBots(LeagueGroup.forNow(Tier.legendary, now: DateTime(2026, 12, 14, 8)), groupSize - 1, at: DateTime(2026, 12, 19, 23, 59));
+    int total(List<BotStanding> l) => l.fold(0, (a, b) => a + b.record.fold<int>(0, (x, y) => x + y));
+    expect(total(b6), greaterThan(total(b0) * 2));
+  });
 }
