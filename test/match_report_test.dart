@@ -165,7 +165,9 @@ void main() {
     expect(st.me!.live, me);
     expect(st.me!.points, app.myLp + me);
     final b = st.members.firstWhere((m) => m.userId == bot.id);
-    expect(b.live, bots[bot.id]);
+    // Live = Duell gegen mich plus die laufenden Matches des Bots gegen andere Bots
+    final own = groupBots(g, groupSize - 1).firstWhere((x) => x.bot.id == bot.id).live;
+    expect(b.live, bots[bot.id]! + own);
     expect(me, isNot(0));
     expect(app.matchReport, isNull, reason: 'läuft noch');
   });

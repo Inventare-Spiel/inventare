@@ -145,4 +145,4 @@ List<int> botDuelResult({required double myReturn, required double botReturn, re
 /// Duell-Ergebnisse gegen echte Spieler zum simulierten Stand eines Bots addieren.
 BotStanding withDuels(BotStanding b, List<int>? d) => d == null
     ? b
-    : BotStanding(b.bot, b.lp + d[0], [b.record[0] + d[1], b.record[1] + d[2], b.record[2] + d[3]]);
+    : BotStanding(b.bot, b.lp + d[0], [b.record[0] + d[1], b.record[1] + d[2], b.record[2] + d[3]], live: b.live);
