@@ -216,11 +216,20 @@ class Music {
 
   /// Match-Auswertung: weicher Blubb je LP-Zeile, Glitzer je XP-Zeile, Aufsteigen der XP-Leiste,
   /// Münzklang für Bausteine, zwei tiefe Töne bei einer Niederlage.
-  Future<void> lpPop() => _effect('audio/lp-pop.mp3', 0.35);
-  Future<void> xpGain() => _effect('audio/xp.mp3', 0.4);
-  Future<void> xpFill() => _effect('audio/fuellen.mp3', 0.22);
-  Future<void> bricksGain() => _effect('audio/bausteine.mp3', 0.4);
-  Future<void> defeat() => _effect('audio/niederlage.mp3', 0.35);
+  Future<void> lpPop() => _effect('audio/lp-pop.mp3', 0.45);
+  Future<void> xpGain() => _effect('audio/xp.mp3', 0.45);
+  Future<void> xpFill() => _effect('audio/fuellen.mp3', 0.35);
+  Future<void> bricksGain() => _effect('audio/bausteine.mp3', 0.45);
+  Future<void> defeat() {
+    _duck(const Duration(milliseconds: 1400));
+    return _effect('audio/niederlage.mp3', 0.5);
+  }
+
+  /// Sieg in der Match-Auswertung: Pauke, Bläser-Akkord und Becken.
+  Future<void> victory() {
+    _duck(const Duration(milliseconds: 1800));
+    return _effect('audio/sieg.mp3', 0.55);
+  }
 
   /// Kurze Fanfare, z. B. wenn ein Gegner gefunden ist.
   Future<void> success() => _effect('audio/gefunden.mp3', 0.5);

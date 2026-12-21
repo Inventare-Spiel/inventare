@@ -195,7 +195,7 @@ class _MatchPageState extends State<_MatchPage> with SingleTickerProviderStateMi
     if (hit(0.05)) {
       switch (e.outcome) {
         case MatchOutcome.win:
-          Music.instance.success();
+          Music.instance.victory();
         case MatchOutcome.loss:
           Music.instance.defeat();
         case MatchOutcome.draw:
