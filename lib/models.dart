@@ -188,6 +188,7 @@ class GroupMember {
   final bool isBot;
   final String? botStyleDe, botStyleEn; // Strategie des Bots
   final String? portraitId, frameId; // echtes Profil (Server), sonst aus dem Namen abgeleitet
+  final int live; // Prognose laufender Matches, schon in [points] enthalten
   const GroupMember({
     required this.userId,
     required this.name,
@@ -201,6 +202,7 @@ class GroupMember {
     this.botStyleEn,
     this.portraitId,
     this.frameId,
+    this.live = 0,
   });
   String get recordText => '${record[0]}–${record[2]}';
   int get winRate => record[0] + record[2] == 0 ? 0 : (record[0] / (record[0] + record[2]) * 100).round();

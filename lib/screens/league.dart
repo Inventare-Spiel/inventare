@@ -1,6 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
-import '../logic/cohort.dart';
 import '../logic/league.dart';
 import '../logic/estate.dart';
 import '../logic/match.dart';
@@ -38,6 +39,22 @@ class _LeagueScreenState extends State<LeagueScreen> {
   }
 
   String? _sig;
+  Timer? _live;
+
+  @override
+  void initState() {
+    super.initState();
+    // Live: solange Matches laufen, die Tabelle alle 30 Sekunden neu hochrechnen
+    _live = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted && context.app.activeMatches.isNotEmpty) _reload();
+    });
+  }
+
+  @override
+  void dispose() {
+    _live?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -65,7 +82,6 @@ class _LeagueScreenState extends State<LeagueScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 18),
               children: [
                 ScreenTitle(app.tr('Liga', 'League'), over: '${app.tr('Saison', 'Season')} ${st.season.label(app.lang)} · ${st.groupName}'),
-                if (app.lastSeason != null && app.lastSeason!.season != st.season.id) _lastSeason(context, app.lastSeason!),
                 GestureDetector(
                   key: const Key('leagueHeader'),
                   onTap: () => showLeaguesSheet(context),
@@ -153,6 +169,7 @@ class _LeagueScreenState extends State<LeagueScreen> {
                 ),
                 const SeasonPassCard(),
                 _rules(context),
+                _history(context),
                 const Disclaimer(),
               ],
             ),
@@ -168,41 +185,6 @@ class _LeagueScreenState extends State<LeagueScreen> {
     if (d.isNegative) return en ? '0 h' : '0 Std.';
     if (d.inHours >= 24) return en ? '${d.inDays} d ${d.inHours % 24} h' : '${d.inDays} T. ${d.inHours % 24} Std.';
     return en ? '${d.inHours} h ${d.inMinutes % 60} min' : '${d.inHours} Std. ${d.inMinutes % 60} Min.';
-  }
-
-  /// Ergebnis der letzten Saison: Platz und Auf-/Abstieg.
-  Widget _lastSeason(BuildContext context, SeasonResult r) {
-    final app = context.app;
-    final p = context.pal;
-    final (t, c, i) = switch (r.outcome) {
-      Outcome.promoted => (app.tr('Aufgestiegen!', 'Promoted!'), p.up, Icons.north_rounded),
-      Outcome.relegated => (app.tr('Abgestiegen', 'Relegated'), p.down, Icons.south_rounded),
-      Outcome.stayed => (app.tr('Liga gehalten', 'Stayed'), p.sub, Icons.horizontal_rule_rounded),
-    };
-    return Container(
-      margin: const EdgeInsets.only(top: 4, bottom: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: c.withValues(alpha: .12),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: c.withValues(alpha: .45)),
-      ),
-      child: Row(
-        children: [
-          Icon(i, color: c),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              app.tr(
-                'Letzte Saison: Platz ${r.rank} von ${r.size} in ${r.tier.name2('de')} · $t',
-                'Last season: rank ${r.rank} of ${r.size} in ${r.tier.name2('en')} · $t',
-              ),
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 
   Widget _promoRow(BuildContext context, Tier tier, int rank, int n) => Row(
@@ -285,10 +267,21 @@ class _LeagueScreenState extends State<LeagueScreen> {
             const SizedBox(width: 10),
             SizedBox(
               width: 64,
-              child: Text(
-                dec(m.points.toDouble(), 0),
-                textAlign: TextAlign.right,
-                style: TextStyle(fontWeight: FontWeight.w700, color: m.points < 0 ? p.down : null),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    dec(m.points.toDouble(), 0),
+                    textAlign: TextAlign.right,
+                    style: TextStyle(fontWeight: FontWeight.w700, color: m.points < 0 ? p.down : null),
+                  ),
+                  // Laufende Matches: so viel steckt als Prognose schon in den Punkten
+                  if (m.live != 0)
+                    Text(
+                      '● ${m.live > 0 ? '+' : '−'}${m.live.abs()} live',
+                      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: m.live > 0 ? p.up : p.down),
+                    ),
+                ],
               ),
             ),
           ],
@@ -313,6 +306,76 @@ class _LeagueScreenState extends State<LeagueScreen> {
               styleDe: m.botStyleDe,
               styleEn: m.botStyleEn,
             ),
+    );
+  }
+
+  /// Saisonhistorie: jede abgerechnete Woche mit Liga, Platz, LP und Auf- oder Abstieg.
+  Widget _history(BuildContext context) {
+    final app = context.app;
+    final p = context.pal;
+    final h = app.seasonHistory;
+    return AppCard(
+      key: const Key('seasonHistory'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.history_rounded, color: p.acc),
+              const SizedBox(width: 8),
+              Text(app.tr('Saisonhistorie', 'Season history'), style: const TextStyle(fontWeight: FontWeight.w700)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          if (h.isEmpty)
+            Label(app.tr('Noch keine Saison beendet. Am Sonntag um Mitternacht steht hier deine erste.', 'No season finished yet. Your first one appears here after Sunday midnight.')),
+          for (final r in h)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Row(
+                children: [
+                  TierBadge(r.tier, size: 34),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${app.tr('KW', 'Week')} ${r.season.split('-W').last.replaceFirst(RegExp('^0'), '')} · ${r.season.split('-').first}',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        Label(
+                          app.tr(
+                            '${r.tier.name2('de')} · Platz ${r.rank} von ${r.size} · ${dec(r.lp.toDouble(), 0)} LP',
+                            '${r.tier.name2('en')} · rank ${r.rank} of ${r.size} · ${dec(r.lp.toDouble(), 0)} LP',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  _outcomePill(context, r.outcome),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _outcomePill(BuildContext context, Outcome o) {
+    final p = context.pal;
+    final (t, c) = switch (o) {
+      Outcome.promoted => ('▲ ${context.tr('Aufstieg', 'Promoted')}', p.up),
+      Outcome.relegated => ('▼ ${context.tr('Abstieg', 'Relegated')}', p.down),
+      Outcome.stayed => (context.tr('Gehalten', 'Stayed'), p.sub),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(color: c.withValues(alpha: .15), borderRadius: BorderRadius.circular(99)),
+      child: Text(
+        t,
+        style: TextStyle(color: c, fontWeight: FontWeight.w700, fontSize: 12),
+      ),
     );
   }
 

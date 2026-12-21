@@ -72,6 +72,7 @@ void main() {
     expect(app.lastSeason, isNotNull);
     expect(app.lastSeason!.season, prev.id);
     expect(app.lastSeason!.rank, 1);
+    expect(app.seasonHistory.first.season, prev.id, reason: 'Saisonhistorie');
     final islandOk = canPromoteFrom(Tier.silver, app.estate);
     expect(app.lastSeason!.outcome, islandOk ? Outcome.promoted : Outcome.stayed);
     expect(app.tier, islandOk ? Tier.gold : Tier.silver);

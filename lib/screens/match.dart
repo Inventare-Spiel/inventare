@@ -18,11 +18,7 @@ import '../widgets/player_card.dart';
 String lpText(int v) => '${v > 0 ? '+' : ''}${dec(v.toDouble(), 0)} LP';
 
 /// Hochrechnung bzw. Ergebnis eines Matches mit den aktuellen Gebäude-Boni.
-MatchScore projectScore(AppState app, Match m, (double, double, double) r) {
-  final sid = app.seasonId;
-  final bailout = (app.bailoutsUsed[sid] ?? 0) < app.perks.bailoutsPerSeason && r.$1 < r.$2 - Lp.drawBand;
-  return scoreMatch(myReturn: r.$1, oppReturn: r.$2, benchReturn: r.$3, perks: app.perks, streakBefore: app.winStreak, bailout: bailout);
-}
+MatchScore projectScore(AppState app, Match m, (double, double, double) r) => app.projectMatch(r.$1, r.$2, r.$3);
 
 /// Balken: grüner Anteil = eigener Vorsprung.
 class VsBar extends StatelessWidget {
