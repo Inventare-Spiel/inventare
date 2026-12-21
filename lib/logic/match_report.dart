@@ -10,6 +10,8 @@ class ReportEntry {
   final MatchOutcome outcome;
   final List<ScoreLine> lines;
   final int xp, bricks;
+  final List<ScoreLine> xpLines; // woher die XP kommen (points = XP)
+  final int xpBefore; // XP-Stand vor diesem Match, für die Leiste
   const ReportEntry({
     required this.opponent,
     required this.opponentIsBot,
@@ -20,6 +22,8 @@ class ReportEntry {
     required this.lines,
     required this.xp,
     required this.bricks,
+    this.xpLines = const [],
+    this.xpBefore = 0,
   });
 
   int get lp => lines.fold(0, (a, l) => a + l.points);
@@ -36,6 +40,10 @@ class ReportEntry {
     ],
     'xp': xp,
     'br': bricks,
+    'xl': [
+      for (final l in xpLines) [l.de, l.en, l.points],
+    ],
+    'xb': xpBefore,
   };
 
   factory ReportEntry.fromJson(Map<String, dynamic> j) => ReportEntry(
@@ -51,6 +59,8 @@ class ReportEntry {
     ],
     xp: (j['xp'] as num).toInt(),
     bricks: (j['br'] as num).toInt(),
+    xpLines: [for (final e in (j['xl'] as List? ?? const [])) ScoreLine(e[0] as String, e[1] as String, (e[2] as num).toInt())],
+    xpBefore: (j['xb'] as num?)?.toInt() ?? 0,
   );
 }
 

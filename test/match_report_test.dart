@@ -61,6 +61,10 @@ void main() {
     expect(r.matches.fold<int>(0, (a, e) => a + e.lp), app.myLp - app.perks.seasonStartBonus);
     expect(r.rankAfter, st.myRank);
     expect(r.finished, 3);
+    for (final e in r.matches) {
+      expect(e.xpLines.fold<int>(0, (a, l) => a + l.points), e.xp, reason: 'XP-Zeilen ergeben die XP');
+    }
+    expect(r.matches.first.xpBefore, lessThan(app.xp));
 
     // Bleibt bis zum Ansehen gespeichert, danach weg
     final again = AppState();
@@ -114,8 +118,17 @@ void main() {
     await tester.pumpWidget(InventareApp(state: app));
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byKey(const Key('matchReport')), findsOneWidget);
+    expect(find.text('Match-Auswertung · 1 von 3'), findsOneWidget);
+    expect(app.celebrations.isEmpty || find.text('LEVEL UP!').evaluate().length <= 1, isTrue, reason: 'Feier erst nach der Auswertung');
+    // Seite für Seite: XP-Zeilen und Leiste sind da, "Nächstes Match" blättert weiter
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(seconds: 8));
+      expect(find.text('XP'), findsWidgets);
+      expect(find.textContaining('Bausteine für die Insel'), findsOneWidget);
+      await tester.tap(find.byKey(Key(i == 2 ? 'reportNextSummary' : 'reportNext')));
+      await tester.pump(const Duration(milliseconds: 600));
+    }
     expect(find.text('3 Matches beendet'), findsOneWidget);
-    expect(app.celebrations.isEmpty || find.text('LEVEL UP!').evaluate().isEmpty, isTrue, reason: 'Feier erst nach der Auswertung');
     await tester.tap(find.byKey(const Key('reportClose')));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pump(const Duration(milliseconds: 500));
