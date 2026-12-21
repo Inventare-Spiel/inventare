@@ -206,6 +206,8 @@ class AppState extends ChangeNotifier {
     final o = groupOutcome(tier, rank, finished, size: st.members.length, islandOk: canPromoteFrom(tier, estate));
     lastSeason = SeasonResult(season: seen, tier: before, rank: rank, size: st.members.length, outcome: o, lp: st.me?.points ?? 0);
     await _prefs!.setString('lastSeason', jsonEncode(lastSeason!.toJson()));
+    seasonHistory = [lastSeason!, ...seasonHistory.where((s) => s.season != seen)];
+    await _prefs!.setString('seasonHistory', jsonEncode([for (final s in seasonHistory) s.toJson()]));
     // Liga-Belohnung: wer mitgespielt hat, bekommt Münzen nach Liga und Platz,
     // beim ersten Abschluss in dieser Liga dazu ihren Saison-Rahmen.
     if (finished > 0) {
@@ -232,8 +234,11 @@ class AppState extends ChangeNotifier {
   /// Gruppe der laufenden (oder zuletzt gespielten) Saison.
   LeagueGroup? group;
 
-  /// Ergebnis der letzten abgerechneten Saison (für die Liga-Seite).
+  /// Ergebnis der letzten abgerechneten Saison.
   SeasonResult? lastSeason;
+
+  /// Alle abgerechneten Saisons, neueste zuerst (Saisonhistorie unten auf der Liga-Seite).
+  List<SeasonResult> seasonHistory = [];
 
   /// Tritt der Gruppe der laufenden Saison bei (oder behält die bisherige).
   Future<LeagueGroup> ensureGroup() async {
@@ -265,9 +270,10 @@ class AppState extends ChangeNotifier {
   List<GroupMember> _humans = const [];
 
   /// Stand der eigenen Gruppe sofort, mit den zuletzt geladenen Mitspielern (null ohne Gruppe).
-  LeagueStatus? statusNow() {
+  /// [live]: laufende Matches als Prognose mitzählen (Tabelle), sonst nur beendete (Match-Auswertung).
+  LeagueStatus? statusNow({bool live = true}) {
     final g = group;
-    return g == null ? null : _buildStatus(g, g.id == _humansFor ? _humans : const []);
+    return g == null ? null : _buildStatus(g, g.id == _humansFor ? _humans : const [], live: live);
   }
 
   String? _humansFor;
@@ -282,12 +288,40 @@ class AppState extends ChangeNotifier {
     return [for (final b in groupBots(g, count, at: at)) withDuels(b, d[b.bot.id])];
   }
 
-  LeagueStatus _buildStatus(LeagueGroup g, List<GroupMember> humans, {DateTime? at, String? season}) {
+  /// Prognose der laufenden Matches dieser Saison: LP für mich und für die Bot-Gegner (Bot-ID -> LP),
+  /// so wie es stünde, wenn die Matches jetzt endeten. Damit lebt die Tabelle schon während der Matches.
+  (int, Map<String, int>) liveProjection(LeagueGroup g) {
+    var mine = 0;
+    final bots = <String, int>{};
+    for (final m in matches) {
+      if (m.settled || m.isOver() || currentSeason(m.end).id != g.season) continue;
+      final (a, b, c) = matchPaths(m);
+      final me = a.length == 1 ? -m.feesPaid / m.capital : a.last;
+      final sc = projectMatch(me, b.last, c.last);
+      mine += sc.total;
+      if (m.opponentIsBot) {
+        final id = m.opponentId ?? 'bot_${m.opponent}';
+        bots[id] = (bots[id] ?? 0) + botDuelResult(myReturn: me, botReturn: b.last, benchReturn: c.last)[0];
+      }
+    }
+    return (mine, bots);
+  }
+
+  /// Hochrechnung eines Matches mit den aktuellen Gebäude-Boni.
+  MatchScore projectMatch(double me, double opp, double bench) {
+    final bailout = (bailoutsUsed[seasonId] ?? 0) < perks.bailoutsPerSeason && me < opp - Lp.drawBand;
+    return scoreMatch(myReturn: me, oppReturn: opp, benchReturn: bench, perks: perks, streakBefore: winStreak, bailout: bailout);
+  }
+
+  LeagueStatus _buildStatus(LeagueGroup g, List<GroupMember> humans, {DateTime? at, String? season, bool live = true}) {
     final sid = season ?? g.season;
+    // Live-Prognose nur für den aktuellen Stand, nie für die Saison-Abrechnung
+    final (liveMe, liveBots) = at == null && live ? liveProjection(g) : (0, const <String, int>{});
     final me = GroupMember(
       userId: 'me',
       name: displayName,
-      points: perks.seasonStartBonus + (seasonLp[sid] ?? 0),
+      live: liveMe,
+      points: perks.seasonStartBonus + (seasonLp[sid] ?? 0) + liveMe,
       excessReturn: 0,
       isMe: true,
       holdings: current.holdings,
@@ -302,7 +336,8 @@ class AppState extends ChangeNotifier {
         GroupMember(
           userId: b.bot.id,
           name: b.bot.name,
-          points: b.lp,
+          points: b.lp + (liveBots[b.bot.id] ?? 0),
+          live: liveBots[b.bot.id] ?? 0,
           excessReturn: 0,
           holdings: botPortfolio(b.bot.strategy!, (s) => assetBySymbol(s).assetClass, unlockedHere),
           record: b.record,
@@ -349,6 +384,10 @@ class AppState extends ChangeNotifier {
     group = gRaw == null ? null : LeagueGroup.fromJson(Map<String, dynamic>.from(jsonDecode(gRaw) as Map));
     final lsRaw = _prefs!.getString('lastSeason');
     lastSeason = lsRaw == null ? null : SeasonResult.fromJson(Map<String, dynamic>.from(jsonDecode(lsRaw) as Map));
+    final shRaw = _prefs!.getString('seasonHistory');
+    seasonHistory = shRaw == null
+        ? [?lastSeason] // ältere Spielstände: die letzte Saison ist der Anfang der Historie
+        : [for (final e in jsonDecode(shRaw) as List) SeasonResult.fromJson(Map<String, dynamic>.from(e as Map))];
     duels = {
       for (final e in (jsonDecode(_prefs!.getString('duels') ?? '{}') as Map).entries)
         e.key as String: {for (final b in (e.value as Map).entries) b.key as String: List<int>.from(b.value as List)},
@@ -930,7 +969,7 @@ class AppState extends ChangeNotifier {
     final g = group;
     // Platz vorher und nachher nur, wenn alle Matches zur Saison der Gruppe gehören
     final sameSeason = g != null && due.every((i) => currentSeason(matches[i].end).id == g.season);
-    final before = sameSeason && due.isNotEmpty ? statusNow() : null;
+    final before = sameSeason && due.isNotEmpty ? statusNow(live: false) : null;
     final entries = <ReportEntry>[];
     for (final i in due.reversed) {
       // älteste zuerst (neue Matches stehen vorne in der Liste)
@@ -999,7 +1038,7 @@ class AppState extends ChangeNotifier {
     if (entries.isNotEmpty) {
       // duels alter Gruppen aufräumen: nur die aktuelle Gruppe zählt noch
       duels.removeWhere((k, _) => k != g?.id);
-      final after = before == null ? null : statusNow();
+      final after = before == null ? null : statusNow(live: false);
       final sid = sameSeason ? g.season : seasonId;
       final rep = MatchReport(
         matches: entries,

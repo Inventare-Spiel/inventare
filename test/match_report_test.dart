@@ -137,4 +137,36 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 4));
   });
+
+  test('Live: laufende Matches stehen schon als Prognose in der Tabelle, bei mir und beim Gegner', () async {
+    final g = LeagueGroup.forNow(Tier.bronze);
+    final bot = groupBots(g, groupSize - 1)[2].bot;
+    final running = Match(
+      id: 'live1',
+      opponent: bot.name,
+      opponentId: bot.id,
+      opponentIsBot: true,
+      start: DateTime.now().subtract(const Duration(hours: 3)),
+      mine: const [Holding('NVDA', 1)],
+      theirs: const [Holding('IWDA', 1)],
+    );
+    SharedPreferences.setMockInitialValues({
+      'disclaimer': true,
+      'lang': 'de',
+      'introDone': true,
+      'seasonSeen': currentSeason().id,
+      'leagueGroup': jsonEncode(g.toJson()),
+      'matches': jsonEncode([running.toJson()]),
+    });
+    final app = AppState();
+    await app.init();
+    final (me, bots) = app.liveProjection(g);
+    final st = app.statusNow()!;
+    expect(st.me!.live, me);
+    expect(st.me!.points, app.myLp + me);
+    final b = st.members.firstWhere((m) => m.userId == bot.id);
+    expect(b.live, bots[bot.id]);
+    expect(me, isNot(0));
+    expect(app.matchReport, isNull, reason: 'läuft noch');
+  });
 }

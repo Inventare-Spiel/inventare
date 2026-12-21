@@ -112,7 +112,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         'Siege bringen Liga-Punkte (LP), Niederlagen kosten welche, aber weniger.',
                         'Wins earn league points (LP); losses cost some, but less.',
                       ),
-                      app.tr('Jeden Montag startet eine neue Saison in Gruppen zu 30 Spielern.', 'Every Monday a new season starts in groups of 30 players.'),
+                      app.tr('Jeden Montag startet eine neue Saison in Gruppen zu 20 Spielern.', 'Every Monday a new season starts in groups of 20 players.'),
                       app.tr(
                         'Die Besten steigen auf: von Bronze bis Legendär. Höhere Ligen schalten neue Anlageklassen frei.',
                         'The best move up, from Bronze to Legendary. Higher leagues unlock new asset classes.',

@@ -102,11 +102,11 @@ extension TierInfo on Tier {
       : const ['Bronze', 'Silber', 'Gold', 'Platin', 'Diamant', 'Episch', 'Legendär'])[index];
   String get roman => const ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'][index];
 
-  /// Wie viele der 30 Spieler am Saisonende aufsteigen.
-  int get promote => const [8, 6, 6, 6, 4, 3, 0][index];
+  /// Wie viele der 20 Spieler am Saisonende aufsteigen.
+  int get promote => const [5, 4, 4, 4, 3, 2, 0][index];
 
   /// Wie viele absteigen (Bronze: niemand).
-  int get relegate => const [0, 6, 6, 6, 6, 6, 8][index];
+  int get relegate => const [0, 4, 4, 4, 4, 4, 5][index];
 
   /// Richtwert: LP des letzten Aufsteigers der Vorsaison (0 = kein Aufstieg möglich).
   int get lpToPromote => const [600, 800, 1000, 1200, 1500, 1800, 0][index];
@@ -188,6 +188,7 @@ class GroupMember {
   final bool isBot;
   final String? botStyleDe, botStyleEn; // Strategie des Bots
   final String? portraitId, frameId; // echtes Profil (Server), sonst aus dem Namen abgeleitet
+  final int live; // Prognose laufender Matches, schon in [points] enthalten
   const GroupMember({
     required this.userId,
     required this.name,
@@ -201,6 +202,7 @@ class GroupMember {
     this.botStyleEn,
     this.portraitId,
     this.frameId,
+    this.live = 0,
   });
   String get recordText => '${record[0]}–${record[2]}';
   int get winRate => record[0] + record[2] == 0 ? 0 : (record[0] / (record[0] + record[2]) * 100).round();

@@ -7,7 +7,7 @@ import 'matchmaking.dart';
 
 /// Liga-Gruppe einer Wochensaison. Wer an einem Tag in die Saison einsteigt, kommt in eine
 /// Gruppe mit Spielern, die am selben Tag starten: alle bei 0 LP, Ende am Sonntag um Mitternacht.
-/// Ist die Gruppe nicht voll mit echten Spielern, füllen Bots auf 30 auf. Die Bots starten
+/// Ist die Gruppe nicht voll mit echten Spielern, füllen Bots auf 20 auf. Die Bots starten
 /// ebenfalls bei 0 und spielen über die Woche verteilt, ihr Stand hängt nur von Gruppe und Uhrzeit ab.
 class LeagueGroup {
   final String id;
@@ -124,7 +124,7 @@ final Map<String, List<BotStanding>> _botCache = {};
   Tier.legendary => (4, 5),
 };
 
-/// Ergebnis am Saisonende in einer 30er-Gruppe: Platz entscheidet, dazu mindestens
+/// Ergebnis am Saisonende in einer 20er-Gruppe: Platz entscheidet, dazu mindestens
 /// [minMatchesForPromotion] beendete Matches für den Aufstieg und die Insel-Pflicht.
 Outcome groupOutcome(Tier tier, int rank, int finishedMatches, {int size = groupSize, bool islandOk = true}) {
   final o = seasonOutcome(tier, rank, size, canPromote: islandOk);

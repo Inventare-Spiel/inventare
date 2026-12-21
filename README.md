@@ -14,7 +14,7 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   - Unentschieden: +150 LP. Welt-ETF geschlagen: +200 LP.
 - **Titel-Leiter:** 10 Ränge mit eigenem Abzeichen (Bronze-Winkel, Silber-Schilde, Gold-Sterne, Kronen),
   vom Einsteiger bis zum Orakel der Märkte; die Schilder werden mit dem Rang farbiger.
-- **Bots:** Solange nicht genug echte Spieler da sind, füllen Bots die 30er-Gruppen und die Matches auf.
+- **Bots:** Solange nicht genug echte Spieler da sind, füllen Bots die 20er-Gruppen und die Matches auf.
   Echte Spieler kommen immer zuerst (gleiche Liga, möglichst ähnliche LP), nur der Rest wird mit Bots aufgefüllt.
   Bots sind überall mit „BOT“ gekennzeichnet und halten feste Strategie-Depots (z. B. Welt-ETF-Fan, Tech-Jäger),
   die sich mit echten Kursen bewegen. Logik: `lib/logic/matchmaking.dart`. Der Server muss dieselben Regeln umsetzen.
@@ -27,7 +27,7 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   zeichnet lib/widgets/building_anims.dart live; ihre Lage kommt aus lib/widgets/building_anim_data.dart (erzeugt).
   Oben stehen Level, Bausteine, Inselwert und Plätze in einer Übersicht, unter der Insel alle Gebäude mit Symbol,
   Stufe, Kosten für den nächsten Ausbau und dem, was die nächste Stufe bringt.
-- **Liga:** Monatssaison in Gruppen zu 30, Bronze bis Legendär. Die Besten steigen auf, die Letzten ab.
+- **Liga:** Monatssaison in Gruppen zu 20, Bronze bis Legendär. Die Besten steigen auf, die Letzten ab.
   Aufsteigen kann nur, wer mindestens 3 Matches beendet hat. Jede Liga schaltet neue Anlageklassen frei,
   bringt eine Belohnung beim Erreichen, einen XP-Bonus pro Match (Silber +5 % bis Legendär +30 %)
   und Bausteine am Saisonende (10 bis 150). Die Übersicht "Alle Ligen" öffnet sich per Tipp auf die eigene Liga.
