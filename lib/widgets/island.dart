@@ -662,7 +662,6 @@ class IslandLife {
     final o = <LifeObject>[];
     final (sx, sy) = _shipDock(t);
     o.add(LifeObject('ship', sx, sy, big: true));
-    o.add(LifeObject('ship', -1.9, -5 + 12 * ((t / 70) % 1), alongX: false));
     for (final c in _cars) {
       final (x, y, dx, dy, wf) = routeWait(c, t);
       if (c.park && wf >= 0) {
@@ -755,12 +754,15 @@ class IslandLife {
         bx(r(-l, -l * .9, w * .4, w * .8), 1.2, 1.8, const Color(0xFFDC2626), const Color(0xFFEF4444), const Color(0xFFB91C1C));
       case 'ship':
         final l = o.big ? .62 : .5, w = o.big ? .13 : .11;
-        List<double> r(double u0, double u1, double v0, double v1) =>
-            o.alongX ? [o.x + u0, o.y + v0, o.x + u1, o.y + v1] : [o.x + v0, o.y + u0, o.x + v1, o.y + u1];
+        final sd = o.step == 1 ? -1.0 : 1.0; // Bug zeigt nach -x bzw. -y
+        List<double> r(double a0, double a1, double v0, double v1) {
+          final u0 = math.min(a0 * sd, a1 * sd), u1 = math.max(a0 * sd, a1 * sd);
+          return o.alongX ? [o.x + u0, o.y + v0, o.x + u1, o.y + v1] : [o.x + v0, o.y + u0, o.x + v1, o.y + u1];
+        }
         void bx(List<double> q, double z0, double z1, Color f, Color t, Color s) => _box(c, q[0], q[1], q[2], q[3], z0, z1, f, t, s);
         // Kielwasser
-        final a = o.alongX ? IslandView.tile(o.x - l - .05, o.y + w + .06) : IslandView.tile(o.x + w + .06, o.y - l - .05);
-        final e = o.alongX ? IslandView.tile(o.x + l + .1, o.y + w + .06) : IslandView.tile(o.x + w + .06, o.y + l + .1);
+        final a = o.alongX ? IslandView.tile(o.x - (l + .05) * sd, o.y + w + .06) : IslandView.tile(o.x + w + .06, o.y - (l + .05) * sd);
+        final e = o.alongX ? IslandView.tile(o.x + (l + .1) * sd, o.y + w + .06) : IslandView.tile(o.x + w + .06, o.y + (l + .1) * sd);
         c.drawPath(
           Path()
             ..moveTo(a.dx, a.dy + 1)
@@ -781,7 +783,7 @@ class IslandLife {
           }
         }
         bx(r(-l + .02, -l + .17, -w * .8, w * .8), 3, 10, const Color(0xFFF8FAFC), const Color(0xFFE2E8F0), const Color(0xFFCBD5E1));
-        final fp = o.alongX ? IslandView.tile(o.x - l + .1, o.y) : IslandView.tile(o.x, o.y - l + .1);
+        final fp = o.alongX ? IslandView.tile(o.x + (-l + .1) * sd, o.y) : IslandView.tile(o.x, o.y + (-l + .1) * sd);
         c.drawRect(Rect.fromLTWH(fp.dx - .8, fp.dy - 14, 1.6, 4), Paint()..color = const Color(0xFFEF4444));
       case 'person':
         final p = IslandView.tile(o.x, o.y);

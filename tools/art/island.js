@@ -274,15 +274,20 @@ function mainland(side) {
   const cols = ["#f8fafc", "#fde68a", "#fecaca", "#bfdbfe", "#d9f99d", "#fed7aa", "#e9d5ff"], roofs = ["#b91c1c", "#9a3412", "#475569", "#7c2d12", "#1e3a8a"];
   if (tl) {
     // Strandleben und Palmen
-    for (let gy = -40; gy < -2; gy += 2.3) { const k = Math.round(gy * 7); const cg = coastG(side, gy) - .45; if (rnd(k) < .45) add(cg, gy, umbrella(...P(cg, gy), roofs[k % 5] === "#475569" ? "#f59e0b" : ["#ef4444", "#3b82f6", "#f59e0b"][k % 3]) + sunbather(...P(cg + .12, gy + .3), cols[(k + 2) % 7], "#1e3a8a", k % 2 ? 1 : -1)); else add(cg - .2, gy, palm(...P(cg - .2, gy), .8, k % 2 ? 1 : -1)) }
+    for (let gy = -40; gy < -2; gy += 2.3) { if (Math.abs(gy + 13) < 1.4) continue; const k = Math.round(gy * 7); const cg = coastG(side, gy) - .45; if (rnd(k) < .45) add(cg, gy, umbrella(...P(cg, gy), roofs[k % 5] === "#475569" ? "#f59e0b" : ["#ef4444", "#3b82f6", "#f59e0b"][k % 3]) + sunbather(...P(cg + .12, gy + .3), cols[(k + 2) % 7], "#1e3a8a", k % 2 ? 1 : -1)); else add(cg - .2, gy, palm(...P(cg - .2, gy), .8, k % 2 ? 1 : -1)) }
     // Häuserzeile hinter der Promenade, dazu eine Kirche
     for (let gy = -42; gy < -1; gy += 1.15) { const k = Math.round(gy * 3 + 200); if (rnd(k) < .18) { add(-19.2, gy, tree2(...P(-19.2, gy), .9, k)); continue } if (Math.abs(gy + 20) < .6) { add(-19.4, gy, church(-19.4, gy)); continue } add(-19.2, gy, house(-19.2, gy, cols[k % 7], roofs[k % 5], 8 + rnd(k + 1) * 6)) }
     for (let gy = -42; gy < -1; gy += 1.3) { const k = Math.round(gy * 5 + 400); if (rnd(k) < .5) add(-20.5, gy + .4, house(-20.5, gy + .4, cols[(k + 3) % 7], roofs[(k + 1) % 5], 7 + rnd(k) * 5)) }
     // Hafenmole mit Booten
     { const gy = -13, c0 = coastG(side, gy); const a = P(c0 - .2, gy - .12), b = P(c0 + 1.4, gy - .12), cc = P(c0 + 1.4, gy + .12), d = P(c0 - .2, gy + .12);
-      add(c0, gy, `<path d="M${f(a[0])} ${f(a[1])}L${f(b[0])} ${f(b[1])}L${f(cc[0])} ${f(cc[1])}L${f(d[0])} ${f(d[1])}Z" fill="#a3abb5" stroke="#5b6470" stroke-width=".6"/>` + boat(...P(c0 + 1, gy + .45), .6) + boat(...P(c0 + .5, gy - .5), .55)) }
+      add(c0, gy, `<path d="M${f(a[0])} ${f(a[1])}L${f(b[0])} ${f(b[1])}L${f(cc[0])} ${f(cc[1])}L${f(d[0])} ${f(d[1])}Z" fill="#a3abb5" stroke="#5b6470" stroke-width=".6"/>` + boat(...P(c0 + 1, gy - .55), .6) + boat(...P(c0 + .45, gy - .5), .55));
+      for (let i = 0; i < 3; i++) add(c0 - .4, gy + .3 + i * .3, isoBox(c0 - .5, gy + .2 + i * .3, c0 - .3, gy + .4 + i * .3, 0, 5, ["#16a34a", "#ef4444", "#0ea5e9"][i], ["#22c55e", "#f87171", "#38bdf8"][i], ["#15803d", "#b91c1c", "#0369a1"][i])) }
   } else {
-    for (let gy = 0; gy < 45; gy += 2.6) { const k = Math.round(gy * 7 + 50); const cg = coastG(side, gy) + .4; if (rnd(k) < .5) add(cg, gy, umbrella(...P(cg, gy), ["#ef4444", "#3b82f6", "#f59e0b"][k % 3]) + sunbather(...P(cg + .1, gy + .3), cols[(k + 1) % 7], "#dc2626", k % 2 ? 1 : -1)); else add(cg + .2, gy, palm(...P(cg + .2, gy), .8, k % 2 ? 1 : -1)) }
+    // Hafenmole mit Kai (hier legen die Containerschiffe an) und kleinen Booten
+    { const gy = 10, c0 = coastG(side, gy); const a = P(c0 + .2, gy - .12), b = P(c0 - 1.4, gy - .12), cc = P(c0 - 1.4, gy + .12), d = P(c0 + .2, gy + .12);
+      add(c0 - .8, gy, `<path d="M${f(a[0])} ${f(a[1])}L${f(b[0])} ${f(b[1])}L${f(cc[0])} ${f(cc[1])}L${f(d[0])} ${f(d[1])}Z" fill="#a3abb5" stroke="#5b6470" stroke-width=".6"/>` + boat(...P(c0 - 1, gy + .55), .6) + boat(...P(c0 - .4, gy + .5), .5));
+      for (let i = 0; i < 3; i++) add(c0 + .45, gy - .45 + i * .3, isoBox(c0 + .35, gy - .55 + i * .3, c0 + .55, gy - .35 + i * .3, 0, 5, ["#ef4444", "#2563eb", "#f59e0b"][i], ["#f87171", "#3b82f6", "#fbbf24"][i], ["#b91c1c", "#1e40af", "#b45309"][i])) }
+    for (let gy = 0; gy < 45; gy += 2.6) { if (Math.abs(gy - 10) < 1.4) continue; const k = Math.round(gy * 7 + 50); const cg = coastG(side, gy) + .4; if (rnd(k) < .5) add(cg, gy, umbrella(...P(cg, gy), ["#ef4444", "#3b82f6", "#f59e0b"][k % 3]) + sunbather(...P(cg + .1, gy + .3), cols[(k + 1) % 7], "#dc2626", k % 2 ? 1 : -1)); else add(cg + .2, gy, palm(...P(cg + .2, gy), .8, k % 2 ? 1 : -1)) }
     // Felder in Streifen, Bauernhöfe, Heuballen
     const fc = [["#d9c36a", "#b89a3c"], ["#8fcf6e", "#6aa84f"], ["#c9a86a", "#9c7a3e"], ["#a3d977", "#7cb85a"]];
     for (let gy = -2; gy < 45; gy += 2.2) for (let gx = 19; gx < 26; gx += 2.4) { const k = Math.round(gy * 11 + gx * 3); const [c, st] = fc[k % 4]; s += field(gx, gy, gx + 2.2, gy + 2, c, st) }

@@ -59,9 +59,9 @@ class IslandSky {
 
   // ---------- Delfin ----------
   static const dolphinSpots = [Offset(40, 40), Offset(398, 112), Offset(150, -42), Offset(410, 240), Offset(250, 22), Offset(40, 322), Offset(290, 330)];
-  static const dolphinWindow = 45.0, dolphinJump = 1.8;
+  static const dolphinWindow = 70.0, dolphinJump = 1.8;
 
-  /// Jeder zweite 45-s-Abschnitt hat einen Sprung. Liefert (Ort, Fortschritt 0..1, Richtung) oder null.
+  /// Jeder zweite 70-s-Abschnitt hat einen Sprung. Liefert (Ort, Fortschritt 0..1, Richtung) oder null.
   static (Offset, double, double)? dolphin(double t) {
     final n = (t / dolphinWindow).floor();
     if (hash(n, 3) % 2 != 0) return null;

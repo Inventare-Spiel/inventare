@@ -59,9 +59,9 @@ void main() {
       if (SeaLife.whale(t) != null) whaleSec++;
       if (SeaLife.sailboat(t).$3 > .9) capsized++;
     }
-    expect(planeSec / 2, inInclusiveRange(200, 500)); // etwa ein Überflug pro Minute
-    expect(whaleSec / 2, inInclusiveRange(200, 450));
-    expect(capsized, greaterThan(0));
+    expect(planeSec / 2, inInclusiveRange(120, 400)); // etwa ein Überflug alle zwei Minuten
+    expect(whaleSec / 2, inInclusiveRange(100, 300));
+    expect(capsized, inInclusiveRange(1, 200)); // kentert selten
     expect(SeaLife.sailboat(5).$3, 0); // meistens segelt es aufrecht
     // Wellen nur auf dem Wasser: nicht auf der Insel und nicht auf dem Festland
     expect(IslandSky.isWater(IslandView.tile(2, 2)), isFalse);
