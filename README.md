@@ -119,6 +119,8 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   zeigt die Match-Auswertung (lib/widgets/match_report_view.dart) jedes Match mit Renditen, Punkten, XP und Bausteinen,
   dazu Platz und LP vorher/nachher und am Wochenende das Saisonergebnis. Läuft ein Match bei offener App ab, wird es
   innerhalb von 20 Sekunden abgerechnet. Die Saison wird erst nach den Matches abgerechnet, damit alles bis Sonntag zählt.
+  Bots spielen echte Matches gegeneinander (Paare werden täglich gelost, Punkte nach scoreMatch für beide Seiten),
+  je nach Liga 1–2 (Bronze) bis 4–5 (Legendär) Matches am Tag (botMatchesPerDay in lib/logic/cohort.dart).
 
 Die Spielregeln stehen zentral in `lib/logic/match.dart` (Punkte) und `lib/logic/estate.dart` (Gebäude).
 

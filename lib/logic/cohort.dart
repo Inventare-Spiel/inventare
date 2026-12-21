@@ -51,46 +51,78 @@ class BotStanding {
 }
 
 /// Bots einer Gruppe zum Zeitpunkt [at]. Deterministisch: gleiche Gruppe, gleiche Zeit, gleicher Stand.
-/// Jeder Bot hat einen Fleiß (0 bis 5 Matches am Tag) und eine Stärke. Ein Match zählt, sobald es
-/// nach 24 Stunden beendet ist, also nie vor dem zweiten Tag.
+///
+/// Die Bots spielen echte Matches gegeneinander: Jeder Bot startet jeden Tag einige Matches
+/// (je nach Liga, siehe [botMatchesPerDay]), und je zwei Bots der Gruppe treten gegeneinander an.
+/// Beide Seiten bekommen ihr Ergebnis nach denselben Punkteregeln wie echte Spieler (scoreMatch):
+/// Sieg des einen ist Niederlage des anderen. Ein Match zählt erst, wenn es nach 24 Stunden beendet
+/// ist und vor Saisonende fertig wird, also nie vor dem zweiten Tag.
 List<BotStanding> groupBots(LeagueGroup g, int count, {DateTime? at}) {
   final t = at ?? DateTime.now();
+  // Bis zur Minute genau zwischengespeichert: Liga-Seite und Profil fragen oft nach
+  final key = '${g.id}|$count|${t.millisecondsSinceEpoch ~/ 60000}';
+  final hit = _botCache[key];
+  if (hit != null) return hit;
   final r = Random(g.seed);
   final taken = <String>{};
-  final out = <BotStanding>[];
+  final bots = <Player>[];
   for (var b = 0; b < count; b++) {
     final bot = makeBot(r, g.tier, 0, spread: 0, taken: taken);
     taken.add(bot.id);
-    final br = Random(g.seed ^ (b * 7919 + 13));
-    final perDay = [0, 1, 1, 2, 2, 3, 3, 4, 5][br.nextInt(9)];
-    final skill = 0.30 + br.nextDouble() * 0.40; // Siegchance
-    var lp = 0;
-    final rec = [0, 0, 0];
-    for (var d = 0; d < g.days; d++) {
-      for (var k = 0; k < perDay; k++) {
-        // Startzeit des Matches im Tag (7 bis 23 Uhr), Ende 24 Stunden später
-        final startH = 7 + br.nextInt(16);
-        final started = DateTime(g.startDay.year, g.startDay.month, g.startDay.day + d, startH, br.nextInt(60));
-        final ends = started.add(const Duration(hours: matchHours));
-        final x = br.nextDouble(), m = br.nextInt(6), bench = br.nextBool();
-        // zählt nur, wenn es vor Saisonende fertig ist (wie bei echten Spielern)
-        if (ends.isAfter(g.end) || ends.isAfter(t)) continue;
-        if (x < 0.06) {
-          rec[1]++;
-          lp += Lp.draw;
-        } else if (x < 0.06 + skill) {
-          rec[0]++;
-          lp += Lp.win + min<int>(Lp.winBonusMax, m * Lp.winPerStep) + (bench ? Lp.beatBenchmark : 0);
-        } else {
-          rec[2]++;
-          lp += Lp.loss + max<int>(Lp.lossMalusMax, m * Lp.lossPerStep) + (bench ? Lp.beatBenchmark ~/ 2 : 0);
-        }
-      }
-    }
-    out.add(BotStanding(bot, lp, rec));
+    bots.add(bot);
   }
+  // Stärke je Bot: wie gut seine Depots im Schnitt laufen (Rendite-Vorteil pro Match)
+  final skill = [for (var b = 0; b < count; b++) (Random(g.seed ^ (b * 7919 + 13)).nextDouble() - 0.5) * 0.006];
+  final lp = List<int>.filled(count, 0);
+  final rec = [for (var b = 0; b < count; b++) [0, 0, 0]];
+  void add(int b, MatchScore sc) {
+    lp[b] += sc.total;
+    rec[b][sc.outcome.index]++;
+  }
+
+  for (var d = 0; d < g.days; d++) {
+    final dr = Random(g.seed ^ (d * 104729 + 71));
+    // Jeder Bot bekommt seine Startplätze für den Tag, dann werden die Plätze zufällig zu Paaren gelost
+    final (lo, hi) = botMatchesPerDay(g.tier);
+    final slots = <int>[
+      for (var b = 0; b < count; b++)
+        for (var k = 0; k < lo + dr.nextInt(hi - lo + 1); k++) b,
+    ]..shuffle(dr);
+    while (slots.isNotEmpty) {
+      final a = slots.removeAt(0);
+      final j = slots.indexWhere((x) => x != a);
+      final b = j < 0 ? null : slots.removeAt(j); // null: Gegner außerhalb der Gruppe
+      final started = DateTime(g.startDay.year, g.startDay.month, g.startDay.day + d, 7 + dr.nextInt(16), dr.nextInt(60));
+      final ends = started.add(const Duration(hours: matchHours));
+      // Renditen: gemeinsamer Markt (Welt-ETF) plus Stärke und Zufall je Depot
+      final bench = (dr.nextDouble() - 0.45) * 0.02;
+      final ra = bench + skill[a] + (dr.nextDouble() - 0.5) * 0.016;
+      final rb = bench + (b == null ? 0 : skill[b]) + (dr.nextDouble() - 0.5) * 0.016;
+      // zählt nur, wenn es vor Saisonende fertig ist (wie bei echten Spielern)
+      if (ends.isAfter(g.end) || ends.isAfter(t)) continue;
+      add(a, scoreMatch(myReturn: ra, oppReturn: rb, benchReturn: bench));
+      if (b != null) add(b, scoreMatch(myReturn: rb, oppReturn: ra, benchReturn: bench));
+    }
+  }
+  final out = [for (var b = 0; b < count; b++) BotStanding(bots[b], lp[b], rec[b])];
+  if (_botCache.length > 64) _botCache.clear();
+  _botCache[key] = out;
   return out;
 }
+
+final Map<String, List<BotStanding>> _botCache = {};
+
+/// Wie viele Matches ein Bot am Tag startet (von, bis): in den unteren Ligen wenige,
+/// je höher die Liga, desto fleißiger. Nie mehr als echte Spieler dürfen (5).
+(int, int) botMatchesPerDay(Tier t) => switch (t) {
+  Tier.bronze => (1, 2),
+  Tier.silver => (1, 3),
+  Tier.gold => (2, 3),
+  Tier.platinum => (2, 4),
+  Tier.diamond => (3, 4),
+  Tier.epic => (3, 5),
+  Tier.legendary => (4, 5),
+};
 
 /// Ergebnis am Saisonende in einer 30er-Gruppe: Platz entscheidet, dazu mindestens
 /// [minMatchesForPromotion] beendete Matches für den Aufstieg und die Insel-Pflicht.
