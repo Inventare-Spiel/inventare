@@ -75,6 +75,9 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
 - **Insel-Wetter und Überraschungen** (lib/widgets/island_sky.dart): Wolken, Regen und Sturm mit höheren Wellen wechseln sich ab,
   der Leuchtturm leuchtet ab und zu (bei Regen durchgehend), selten springt ein Delfin. Ab und zu ploppt über dem Containerschiff
   im Hafen eine Münze auf; Antippen gibt 1 Münze (höchstens 5 pro Tag).
+- **Leben ums Meer** (lib/widgets/island_sea_life.dart): Der Leuchtturm steht auf einer eigenen Felsinsel, auf der Badeinsel
+  liegen Leute am Strand. Ein Flugzeug zieht mit Kondensstreifen vorbei, Möwen kreisen, ein Wal taucht auf und bläst eine Fontäne,
+  vom Steg springt ab und zu jemand ins Wasser, und ein Segelboot dreht seine Runden (und kentert manchmal kurz).
 - **Währung:** Bausteine werden als goldene Münze mit Säulen-Prägung gezeigt (lib/widgets/coin.dart).
 - **Profilkarte:** Tipp auf einen Gegner oder Ligaspieler zeigt Bild, Rahmen, Titel, aktuelle und beste Liga sowie einen Vergleich mit dir.
 - **XP:** Prestige (Rang mit 10 Titeln × 3 Sternen, Profilbilder, Rahmen, Saison-Pass).
