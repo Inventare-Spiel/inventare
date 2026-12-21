@@ -91,7 +91,12 @@ void main() {
     }
     expect(find.text('So bekommst du ihn'), findsOneWidget);
     expect(find.textContaining('Schließe alle Lektionen'), findsOneWidget);
-    expect(find.byKey(const ValueKey('unlock-go')), findsOneWidget);
+    expect(find.byKey(const ValueKey('unlock-go')), findsNothing);
+    expect(find.text('Schließen'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('unlock-ok')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('So bekommst du ihn'), findsNothing);
     expect(app.frameId, isNot('scholar'));
   });
 }

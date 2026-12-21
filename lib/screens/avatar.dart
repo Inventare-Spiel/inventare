@@ -5,7 +5,6 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/profile_avatar.dart';
-import 'help.dart';
 
 /// Profilbild und Prestige-Rahmen wählen.
 class AvatarScreen extends StatelessWidget {
@@ -263,7 +262,7 @@ String? portraitTopic(PortraitDef p) => switch (p.id) {
   _ => 'rank',
 };
 
-/// Popup für Gesperrtes: Vorschau, Seltenheit und wie man es bekommt, dazu "Hinführen".
+/// Popup für Gesperrtes: Vorschau, Seltenheit und wie man es bekommt, dazu nur "Verstanden".
 Future<void> showUnlockInfo(
   BuildContext context, {
   required Widget preview,
@@ -321,18 +320,8 @@ Future<void> showUnlockInfo(
           ),
         ],
       ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(app.tr('Schließen', 'Close'))),
-        if (topic != null)
-          FilledButton(
-            key: const ValueKey('unlock-go'),
-            onPressed: () {
-              Navigator.pop(ctx);
-              goToHelpTarget(context, helpTopic(topic).target);
-            },
-            child: Text(app.tr('Hinführen', 'Take me there')),
-          ),
-      ],
+      // Nur ein Knopf: Hinführen geht über die Hilfe.
+      actions: [FilledButton(key: const ValueKey('unlock-ok'), onPressed: () => Navigator.pop(ctx), child: Text(app.tr('Verstanden', 'Got it')))],
     ),
   );
 }
