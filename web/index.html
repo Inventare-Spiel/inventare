@@ -192,12 +192,17 @@
     // Ohne Cookies und ohne persönliche Daten, daher kein Cookie-Banner nötig.
     // Zählt nur auf der echten Spiel-Seite (GitHub Pages), nicht lokal und nicht auf Spiele-Portalen.
     // Zahlen ansehen: https://inventare-spiel.goatcounter.com
+    // Kostenschutz: Die Website-Action prüft alle 3 Stunden die Zahl dieses Monats und schaltet den Zähler
+    // ab (ZAEHLER wird beim Bauen auf false gesetzt), lange bevor das Gratis-Limit erreicht wird.
     (function () {
       var CODE = 'inventare-spiel';
-      var on = /\.github\.io$/.test(location.hostname);
-      var queue = [];
+      var on = /*ZAEHLER*/true && /\.github\.io$/.test(location.hostname);
+      var queue = [], sent = {};
       function send(name, title) {
         if (!on) return;
+        // Jedes Ereignis höchstens einmal pro Besuch, damit die Zahl der Aufrufe klein und planbar bleibt.
+        if (sent[name]) return;
+        sent[name] = true;
         var gc = window.goatcounter;
         if (gc && gc.count) gc.count({ path: name, title: title || name, event: true });
         else queue.push([name, title]);
@@ -210,8 +215,9 @@
       s.src = 'https://gc.zgo.at/count.js';
       s.setAttribute('data-goatcounter', 'https://' + CODE + '.goatcounter.com/count');
       s.onload = function () {
-        var q = queue; queue = [];
-        q.forEach(function (e) { send(e[0], e[1]); });
+        var q = queue, gc = window.goatcounter;
+        queue = [];
+        if (gc && gc.count) q.forEach(function (e) { gc.count({ path: e[0], title: e[1] || e[0], event: true }); });
       };
       document.head.appendChild(s);
 
