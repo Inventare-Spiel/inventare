@@ -3,7 +3,8 @@
 // Aufruf: node splash.js  (braucht Playwright und Python mit Pillow)
 const fs = require("fs"), { execFileSync } = require("child_process");
 const { building, anims } = require("./buildings.js"); const I = require("./island.js");
-const B = [["acad", 2, 0], ["trade", 1, 2], ["bull", 1, 3], ["corp", 2, 2], ["hq", 0, 1], ["port", 2, 3], ["bourse", 2, 1], ["parl", 4, 0], ["vault", 1, 1], ["cb", 4, 1], ["tower", 3, 0]];
+// Bauplätze wie in lib/logic/estate.dart
+const B = [["acad", 2, 0], ["trade", 1, 2], ["bull", 1, 3], ["tower", 0, 0], ["corp", 2, 2], ["hq", 0, 1], ["port", 2, 3], ["bourse", 2, 1], ["parl", 4, 0], ["vault", 1, 1], ["cb", 4, 1]];
 const SC = 40 / 48, tile = (x, y) => [170 + (x - y) * 40, 88 + (x + y) * 20];
 // Standbild der bewegten Teile (in der App live gezeichnet)
 function still(a) {
@@ -24,11 +25,11 @@ for (const [id, x, y] of I.DECO) parts.push([x + y, x, y, building(id, 2), id ==
 for (const o of I.lifeObjects(21).filter(o => o.k !== "ship" || o.big)) parts.push([o.d ?? o.x + o.y + .001, null, null, I.lifeSvg(o), []]);
 parts.sort((a, b) => a[0] - b[0]);
 const body = parts.map(([d, x, y, s, an]) => { if (x === null) return s; const [ox, oy] = tile(x, y); return `<g transform="translate(${ox - 50 * SC} ${oy - 90 * SC}) scale(${SC})">${s}${an.map(still).join("")}</g>` }).join("");
-const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1680" height="1200" viewBox="0 0 420 300">${I.islandBase({ clear: 1 })}${body}</svg>`;
+const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${I.BASE[2] * 4}" height="1360" viewBox="${I.BASE[0]} -40 ${I.BASE[2]} 340">${I.islandBase({ clear: 1 })}${I.lighthouseIslet(342, 72)}${body}</svg>`;
 fs.writeFileSync("/tmp/splash-insel.svg", svg);
 const { chromium } = require("playwright");
 (async () => {
-  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1680, height: 1200 } });
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: I.BASE[2] * 4, height: 1360 } });
   await p.setContent(`<body style="margin:0;background:transparent">${svg}</body>`);
   await p.screenshot({ path: "/tmp/splash-insel.png", omitBackground: true }); await b.close();
   execFileSync("python3", ["-c", "from PIL import Image;im=Image.open('/tmp/splash-insel.png');im=im.crop(im.getbbox());im.thumbnail((1200,1200));from PIL import ImageChops;w,h=im.size;m=Image.new('L',(w,1),255);[m.putpixel((q,0),x*255//30) for x in range(30) for q in (x,w-1-x)];im.putalpha(ImageChops.multiply(im.getchannel('A'),m.resize((w,h))));im.save('" + __dirname + "/../../web/splash/insel.webp','WEBP',quality=84,method=5);print(im.size)"], { stdio: "inherit" });

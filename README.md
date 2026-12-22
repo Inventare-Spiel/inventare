@@ -18,7 +18,7 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   Echte Spieler kommen immer zuerst (gleiche Liga, möglichst ähnliche LP), nur der Rest wird mit Bots aufgefüllt.
   Bots sind überall mit „BOT“ gekennzeichnet und halten feste Strategie-Depots (z. B. Welt-ETF-Fan, Tech-Jäger),
   die sich mit echten Kursen bewegen. Logik: `lib/logic/matchmaking.dart`. Der Server muss dieselben Regeln umsetzen.
-- **Insel:** Isometrische Insel mit Strand, Kliff, Riff und Nachbarinsel, randlos und ganz sichtbar (zoomen zum Erkunden).
+- **Insel:** Isometrische Insel mit breitem Badestrand, Flachwasser und Nachbarinsel, randlos und ganz sichtbar (zoomen zum Erkunden).
   Wahrzeichen im ruhigen, realistischen Look: Backstein-Akademie mit Uhrturm, gläserner Handelssaal mit Laufband
   und Video-Ecke, Bronze-Bulle, Konzernzentrale, Art-déco-Fondshaus, Spiegelglas-Bankturm, Containerterminal,
   Börsen-Tempel mit Glocke, Parlament mit Glaskuppel, Granit-Tresorbank und Zentralbank mit Kupferdach.
