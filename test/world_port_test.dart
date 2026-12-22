@@ -6,6 +6,7 @@ import 'package:inventare/models.dart';
 import 'package:inventare/screens/estate.dart';
 import 'package:inventare/state/app_state.dart';
 import 'package:inventare/theme.dart';
+import 'package:inventare/widgets/island.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -102,6 +103,34 @@ void main() {
         expect(tester.widget<FilledButton>(find.byKey(const Key('worldPortTrade'))).onPressed, isNull);
       }
       expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final (w, h) in [(390.0, 664.0), (360.0, 560.0), (430.0, 932.0), (560.0, 900.0)]) {
+    testWidgets('Ganz herausgezoomt liegt der Hafen frei im Bild (${w.round()} x ${h.round()})', (tester) async {
+      tester.view.physicalSize = Size(w, h);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final app = (await tester.runAsync(() => setup(Tier.silver)))!;
+      await tester.pumpWidget(
+        AppScope(
+          state: app,
+          child: MaterialApp(
+            theme: buildTheme(app.accent, app.dark),
+            home: const Scaffold(body: EstateScreen()),
+          ),
+        ),
+      );
+      for (var i = 0; i < 4; i++) {
+        await tester.tap(find.byTooltip('Herauszoomen'));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      final port = tester.getRect(find.byKey(const Key('worldPortTap')));
+      final sea = tester.getRect(find.byType(InteractiveViewer));
+      expect(sea.contains(port.topLeft) && sea.contains(port.bottomRight), isTrue, reason: '$port in $sea');
+      expect(port.overlaps(tester.getRect(find.byTooltip('Herauszoomen'))), isFalse);
+      final island = tester.getRect(find.byType(IslandView));
+      expect(island.top, greaterThan(170), reason: 'Insel bleibt unter der Kopfzeile');
     });
   }
 }
