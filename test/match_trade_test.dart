@@ -61,4 +61,39 @@ void main() {
     expect(m2.legs.length, 1);
     expect(Match.fromJson(m2.toJson()).legs.length, 1);
   });
+
+  test('Gegner gefunden: Match steht sofort, Depot zählt erst ab der Wahl und nur einmal', () async {
+    SharedPreferences.setMockInitialValues({'disclaimer': true, 'lang': 'de', 'name': 'Schaf', 'introDone': true});
+    final app = AppState();
+    await app.init();
+    app.matches.clear();
+    final res = await app.findMatchOpponent();
+    expect(res.error, isNull);
+    final m = app.matches.single;
+    expect(m.id, res.matchId);
+    expect(m.noDepot, isTrue);
+    expect(app.matchesToday, 1, reason: 'zählt sofort fürs Tageslimit');
+    // Depot erst 5 Stunden später gewählt: kein rückwirkender Gewinn, keine Kosten
+    app.matches[0] = Match(
+      id: m.id,
+      opponent: 'X',
+      start: DateTime.now().subtract(const Duration(hours: 5)),
+      mine: const [],
+      theirs: const [Holding('IWDA', 1)],
+    );
+    expect(await app.setMatchDepot(m.id, const [Holding('BTC', .6), Holding('IWDA', .3)]), isNull);
+    final set = app.matches.single;
+    expect((await app.matchReturns(set)).$1, closeTo(0, 1e-9));
+    expect(app.matchHeld(set, 'BTC'), closeTo(6000, 1));
+    expect(app.matchCash(set), closeTo(1000, 1));
+    expect(set.feesPaid, 0);
+    expect(Match.fromJson(set.toJson()).noDepot, isFalse);
+    expect(await app.setMatchDepot(m.id, const [Holding('BTC', 1)]), isNotNull);
+    // Fünftes Match des Tages: Die Depot-Wahl klappt, eine sechste Suche nicht
+    while (app.canStartMatch) {
+      await app.findMatchOpponent();
+    }
+    expect(await app.setMatchDepot(app.matches.first.id, const [Holding('IWDA', 1)]), isNull);
+    expect((await app.findMatchOpponent()).error, isNotNull);
+  });
 }

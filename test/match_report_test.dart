@@ -59,7 +59,8 @@ void main() {
     final r = app.matchReport!;
     expect(r.matches.length, 3);
     expect(r.matches.fold<int>(0, (a, e) => a + e.lp), app.myLp - app.perks.seasonStartBonus);
-    expect(r.rankAfter, st.myRank);
+    // Die Auswertung zählt nur Beendetes, die Tabelle auch laufende Bot-Matches (live)
+    expect(r.rankAfter, app.statusNow(live: false)!.myRank);
     expect(r.finished, 3);
     for (final e in r.matches) {
       expect(e.xpLines.fold<int>(0, (a, l) => a + l.points), e.xp, reason: 'XP-Zeilen ergeben die XP');

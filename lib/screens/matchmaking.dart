@@ -19,10 +19,11 @@ import 'builder.dart';
 import 'match.dart';
 
 /// Gegnersuche: Radar-Animation, dann wird der zugeteilte Gegner enthüllt.
-/// [start] teilt einen Gegner zu (AppState.pendingOpponent) und gibt einen Fehlertext oder null zurück.
-/// Danach geht es automatisch zur Depot-Wahl, von dort ins Match.
+/// [start] teilt einen Gegner zu und legt das Match sofort an (AppState.findMatchOpponent): Ab dann steht es,
+/// egal ob man weitermacht oder rausgeht. Abbrechen geht nur, solange noch gesucht wird.
+/// Danach geht es automatisch zur Depot-Wahl, von dort in die Match-Ansicht.
 class MatchmakingScreen extends StatefulWidget {
-  final Future<String?> Function() start;
+  final Future<({Player? opponent, String? matchId, String? error})> Function() start;
   const MatchmakingScreen({super.key, required this.start});
   @override
   State<MatchmakingScreen> createState() => _MatchmakingScreenState();
@@ -32,7 +33,9 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with TickerProvid
   late final AnimationController _radar = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))..repeat();
   late final AnimationController _reveal = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
   String? _error;
-  bool _found = false;
+  Player? _opponent;
+  String? _matchId;
+  bool get _found => _matchId != null;
   bool _handedOver = false; // Musik läuft in der Depot-Wahl weiter
   static const revealSeconds = 10; // Zeit zum Anschauen und Taktik überlegen
   int _countdown = revealSeconds;
@@ -46,16 +49,18 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with TickerProvid
   }
 
   Future<void> _run() async {
-    final err = await widget.start();
-    // Hinweise wechseln, solange gesucht wird (etwa 3 Sekunden)
+    // Hinweise wechseln, solange gesucht wird (etwa 3 Sekunden). Wer hier abbricht, hat noch kein Match.
     for (var i = 0; i < 4 && mounted; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 800));
       if (mounted) setState(() => _hint++);
     }
     if (!mounted) return;
+    final res = await widget.start();
+    if (!mounted) return;
     setState(() {
-      _error = err;
-      _found = err == null;
+      _error = res.error;
+      _opponent = res.opponent;
+      _matchId = res.matchId;
     });
     if (_found) {
       _reveal.forward();
@@ -73,7 +78,7 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with TickerProvid
   void _toDepot() {
     if (_handedOver) return;
     _handedOver = true;
-    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const MatchDepotScreen()));
+    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => MatchDepotScreen(matchId: _matchId!)));
   }
 
   @override
@@ -169,7 +174,7 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with TickerProvid
   Widget _revealView(BuildContext context, Color c1, Color c2) {
     final app = context.app;
     final p = context.pal;
-    final o = app.pendingOpponent!;
+    final o = _opponent!;
     final opp = opponentInfo(o, app);
     final me = PlayerInfo.me(app);
     return AnimatedBuilder(
@@ -177,9 +182,10 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with TickerProvid
       builder: (context, _) {
         final t = Curves.easeOutBack.transform(_reveal.value.clamp(0, 1));
         final fade = _reveal.value.clamp(0.0, 1.0);
-        return Column(
+        // Oben das Duell (auf kleinen Handys scrollbar), unten fest Countdown und Knöpfe
+        final duel = Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const Spacer(),
             Opacity(
               opacity: fade,
               child: Text(
@@ -188,25 +194,28 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with TickerProvid
               ),
             ),
             const SizedBox(height: 28),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Transform.translate(offset: Offset(-60 * (1 - t), 0), child: _side(context, me)),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Transform.scale(
-                    scale: .5 + .5 * t,
-                    child: Text(
-                      'VS',
-                      style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: c1, letterSpacing: -1),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Transform.translate(offset: Offset(-60 * (1 - t), 0), child: _side(context, me)),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Transform.scale(
+                      scale: .5 + .5 * t,
+                      child: Text(
+                        'VS',
+                        style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: c1, letterSpacing: -1),
+                      ),
                     ),
                   ),
-                ),
-                Transform.translate(
-                  offset: Offset(60 * (1 - t), 0),
-                  child: Opacity(opacity: fade, child: _side(context, opp)),
-                ),
-              ],
+                  Transform.translate(
+                    offset: Offset(60 * (1 - t), 0),
+                    child: Opacity(opacity: fade, child: _side(context, opp)),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 18),
             if (opp.isBot) ...[
@@ -224,7 +233,22 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with TickerProvid
             ],
             const SizedBox(height: 14),
             Opacity(opacity: fade, child: _tactic(context, o, c1)),
-            const Spacer(),
+          ],
+        );
+        return Column(
+          children: [
+            Expanded(
+              child: Center(child: SingleChildScrollView(child: duel)),
+            ),
+            const SizedBox(height: 10),
+            Label(
+              app.tr(
+                'Das Match steht. Ohne Depot bleibt dein Startkapital Bargeld (0 % Rendite).',
+                'The match is on. Without a portfolio your starting capital stays cash (0% return).',
+              ),
+              align: TextAlign.center,
+            ),
+            const SizedBox(height: 10),
             ClipRRect(
               borderRadius: BorderRadius.circular(99),
               child: TweenAnimationBuilder<double>(
@@ -244,11 +268,10 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with TickerProvid
             TextButton(
               onPressed: () {
                 _handedOver = true; // Countdown stoppen
-                app.pendingOpponent = null;
                 Music.instance.pop();
                 Navigator.pop(context);
               },
-              child: Text(app.tr('Zurück zur Übersicht', 'Back to overview')),
+              child: Text(app.tr('Ohne Depot zur Übersicht', 'Continue without a portfolio')),
             ),
           ],
         );
@@ -403,10 +426,11 @@ class RadarPainter extends CustomPainter {
   bool shouldRepaint(RadarPainter old) => old.t != t;
 }
 
-/// Nach der Gegnersuche: Depot wählen und anpassen, dann startet das Match.
+/// Nach der Gegnersuche: Depot für das schon laufende Match wählen und anpassen.
 /// Die dramatische Musik der Gegnersuche läuft hier weiter und blendet beim Verlassen aus.
 class MatchDepotScreen extends StatefulWidget {
-  const MatchDepotScreen({super.key});
+  final String matchId;
+  const MatchDepotScreen({super.key, required this.matchId});
   @override
   State<MatchDepotScreen> createState() => _MatchDepotScreenState();
 }
@@ -422,7 +446,8 @@ class _MatchDepotScreenState extends State<MatchDepotScreen> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(),
     body: BuilderScreen(
-      onMatchStarted: (id) => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => MatchScreen(matchId: id))),
+      matchId: widget.matchId,
+      onDepotSet: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => MatchScreen(matchId: widget.matchId))),
     ),
   );
 }

@@ -74,7 +74,9 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
 - **Saisonhistorie und Punkte-Analyse:** alle beendeten Matches mit Punkten (Tipp öffnet die Analyse); im Profil die Aufteilung der Punkte, absolut oder relativ.
 - **Insel-Hinweise:** Bezahlbare, freigeschaltete Gebäude leuchten beim Öffnen der Insel und nach einem Ausbau kräftig auf, danach sanfter Schimmer. Zoom per Fingern oder Knöpfen.
 - **Gegnersuche:** "Gegner suchen" öffnet einen Ladeschirm mit Radar-Animation, danach die Zuteilung im VS-Stil
-  (lib/screens/matchmaking.dart). Gesucht wird zuerst in der eigenen Liga mit möglichst ähnlichen LP.
+  (lib/screens/matchmaking.dart). Sobald ein Gegner gefunden ist, steht das Match und zählt fürs Tageslimit, auch wenn man
+  rausgeht: Ohne Depot-Wahl bleibt das Startkapital Bargeld (0 %), handeln geht im Match weiter. Abbrechen geht nur während der Suche.
+  Das gewählte Depot zählt ab dem Moment der Wahl (AppState.setMatchDepot). Gesucht wird zuerst in der eigenen Liga mit möglichst ähnlichen LP.
   Erfahrene Gegner bringen extra XP: ab 100 gespielten Matches +15 XP, ab 300 Matches +30 XP.
 - **Insel-Wetter und Überraschungen** (lib/widgets/island_sky.dart): Wolken, Regen und Sturm mit höheren Wellen wechseln sich ab,
   der Leuchtturm leuchtet ab und zu (bei Regen durchgehend), selten springt ein Delfin. Ab und zu ploppt über dem Containerschiff

@@ -18,12 +18,13 @@ import 'trade_sheet.dart';
 const labColors = Pal.vivid;
 
 class BuilderScreen extends StatefulWidget {
-  /// Nach der Gegnersuche: Depot wählen und anpassen, dann startet das Match.
-  /// [onMatchStarted] bekommt die ID des neuen Matches.
-  final void Function(String matchId)? onMatchStarted;
-  const BuilderScreen({super.key, this.onMatchStarted});
+  /// Nach der Gegnersuche: Depot für das schon laufende Match [matchId] wählen und anpassen.
+  /// [onDepotSet] wird aufgerufen, sobald das Depot im Match steht.
+  final String? matchId;
+  final VoidCallback? onDepotSet;
+  const BuilderScreen({super.key, this.matchId, this.onDepotSet});
 
-  bool get forMatch => onMatchStarted != null;
+  bool get forMatch => matchId != null;
   @override
   State<BuilderScreen> createState() => _BuilderScreenState();
 }
@@ -183,14 +184,14 @@ class _BuilderScreenState extends State<BuilderScreen> {
   Future<void> _toMatch() async {
     final app = context.app;
     await app.saveIndex(_idx);
-    final err = await startMatchWithChecks(app, _idx.holdings);
+    final err = await startMatchWithChecks(app, _idx.holdings, matchId: widget.matchId);
     if (!mounted) return;
     if (err != null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
       return;
     }
     if (widget.forMatch) {
-      widget.onMatchStarted!(app.matches.first.id);
+      widget.onDepotSet?.call();
       return;
     }
     shellTab.value = 0;
@@ -201,6 +202,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
     final app = context.app;
     final p = context.pal;
     final total = _idx.totalWeight;
+    final match = app.matches.where((m) => m.id == widget.matchId).firstOrNull;
     // Rest bleibt als Bargeld im Depot, also reicht ein gekaufter Wert.
     final ok = _idx.holdings.isNotEmpty && total <= 1.005;
     return SafeArea(
@@ -209,7 +211,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
         children: [
           ScreenTitle(
             widget.forMatch ? app.tr('Dein Depot', 'Your portfolio') : app.tr('Testlabor', 'Test lab'),
-            over: widget.forMatch && app.pendingOpponent != null ? '${app.tr('Match gegen', 'Match vs')} ${app.pendingOpponent!.name}' : null,
+            over: match != null ? '${app.tr('Match gegen', 'Match vs')} ${match.opponent}' : null,
             trailing: Label('${_idx.holdings.length} / $_maxAssets ${app.tr('Werte', 'assets')}'),
           ),
           _saved(context),
@@ -353,7 +355,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
           FilledButton(
             key: const Key('builderToMatch'),
             onPressed: ok ? _toMatch : null,
-            child: Text(widget.forMatch ? app.tr('Match starten', 'Start match') : app.tr('Im Match nutzen', 'Use in a match')),
+            child: Text(widget.forMatch ? app.tr('Depot setzen', 'Set portfolio') : app.tr('Im Match nutzen', 'Use in a match')),
           ),
           const SizedBox(height: 8),
           Row(
