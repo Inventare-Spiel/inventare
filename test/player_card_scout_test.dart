@@ -33,14 +33,14 @@ void main() {
     return app;
   }
 
-  Future<void> open(WidgetTester tester, AppState app, PlayerInfo pl) async {
+  Future<void> open(WidgetTester tester, AppState app, PlayerInfo pl, {Match? match}) async {
     await tester.pumpWidget(
       AppScope(
         state: app,
         child: MaterialApp(
           theme: buildTheme(app.accent, app.dark),
           home: Builder(
-            builder: (c) => Scaffold(body: Center(child: TextButton(onPressed: () => showPlayerCard(c, pl), child: const Text('go')))),
+            builder: (c) => Scaffold(body: Center(child: TextButton(onPressed: () => showPlayerCard(c, pl, match: match), child: const Text('go')))),
           ),
         ),
       ),
@@ -51,25 +51,60 @@ void main() {
     }
   }
 
-  PlayerInfo other() => PlayerInfo.other(name: 'Mara', isBot: true, tier: Tier.silver, lp: 400, record: const [2, 0, 1], holdings: depot);
+  // Strategie des Bots (NVDA 40 %) und sein Depot im Match gegen mich unterscheiden sich absichtlich
+  PlayerInfo other() => PlayerInfo.other(name: 'Mara', isBot: true, tier: Tier.silver, lp: 400, record: const [2, 0, 1], strategy: depot);
+  Match duel(String id, {String opponent = 'Mara', List<Holding>? theirs, int? settledLp}) => Match(
+    id: id,
+    opponent: opponent,
+    opponentIsBot: true,
+    start: DateTime.now().subtract(const Duration(hours: 2)),
+    mine: const [Holding('IWDA', 1)],
+    theirs: theirs ?? const [Holding('ETH', 0.15), Holding('MSFT', 0.55), Holding('EIMI', 0.3)],
+    settledLp: settledLp,
+  );
 
-  testWidgets('Fremdes Profil ohne Scouting: nur ewige Top-Position und Titel, kein Depot', (tester) async {
-    final app = await setup(tester, {'trade': 1});
+  testWidgets('Kein laufendes Match gegen den Spieler: kein Depot, auch mit vollem Bankturm', (tester) async {
+    final app = await setup(tester, {'trade': 1, 'tower': 3});
+    app.matches = [duel('a', opponent: 'Orion'), duel('b', settledLp: 100)];
     await open(tester, app, other());
     expect(find.byKey(const Key('topPosition')), findsOneWidget);
     expect(find.text('Aktienliebhaber'), findsOneWidget); // größte Strategie-Position NVDA
-    expect(find.byKey(const Key('holdingsLocked')), findsOneWidget);
-    expect(find.text('40 %'), findsNothing);
-    expect(find.text('30 %'), findsNothing);
+    expect(find.byKey(const Key('currentHoldings')), findsNothing);
+    expect(find.byKey(const Key('holdingsLocked')), findsNothing);
   });
 
-  testWidgets('Bankturm Stufe 2 zeigt genau die zwei größten Positionen', (tester) async {
-    final app = await setup(tester, {'trade': 1, 'tower': 2});
+  testWidgets('Gegner ohne Bankturm: Depot gesperrt', (tester) async {
+    final app = await setup(tester, {'trade': 1});
+    app.matches = [duel('a')];
     await open(tester, app, other());
-    expect(find.text('40 %'), findsOneWidget);
-    expect(find.text('30 %'), findsOneWidget);
-    expect(find.text('20 %'), findsNothing);
-    expect(find.textContaining('2 weitere Positionen verborgen'), findsOneWidget);
+    expect(find.byKey(const Key('holdingsLocked')), findsOneWidget);
+    expect(find.text('55 %'), findsNothing);
+  });
+
+  for (final level in [1, 2, 3]) {
+    testWidgets('Gegner mit Bankturm Stufe $level: die $level größten Positionen aus dem Match', (tester) async {
+      final app = await setup(tester, {'trade': 1, 'tower': level});
+      app.matches = [duel('a')];
+      await open(tester, app, other());
+      expect(find.text('55 %'), findsOneWidget);
+      expect(find.text('30 %'), level >= 2 ? findsOneWidget : findsNothing);
+      expect(find.text('15 %'), level >= 3 ? findsOneWidget : findsNothing);
+      expect(find.text('40 %'), findsNothing); // nie die allgemeine Strategie
+    });
+  }
+
+  testWidgets('Zwei Matches gegen denselben Gegner: Profil zeigt beide, aus dem Match geöffnet nur dessen Depot', (tester) async {
+    final app = await setup(tester, {'trade': 1, 'tower': 1});
+    final a = duel('a');
+    final b = duel('b', theirs: const [Holding('BTC', 0.7), Holding('IWDA', 0.3)]);
+    app.matches = [a, b];
+    await open(tester, app, other());
+    expect(find.text('55 %'), findsOneWidget);
+    expect(find.text('70 %'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, app, other(), match: b);
+    expect(find.text('55 %'), findsNothing);
+    expect(find.text('70 %'), findsOneWidget);
   });
 
   testWidgets('Eigenes Profil zeigt das ganze Depot', (tester) async {

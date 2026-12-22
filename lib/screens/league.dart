@@ -302,7 +302,7 @@ class _LeagueScreenState extends State<LeagueScreen> {
               tier: app.tier,
               lp: m.points,
               record: m.record,
-              holdings: m.holdings,
+              strategy: m.holdings,
               styleDe: m.botStyleDe,
               styleEn: m.botStyleEn,
             ),
