@@ -44,6 +44,48 @@
   <title>Inventare</title>
   <meta name="theme-color" content="#080b11">
   <link rel="manifest" href="manifest.json">
+  <script>
+    // „Als App aufs Handy“ (Karte im Profil, lib/widgets/install_card.dart): erkennt, wo das Spiel läuft.
+    // Steht im Kopf, weil Chrome das Angebot zum Installieren schon vor dem Start der App melden kann.
+    (function () {
+      var KEY = 'inventare.installed', offer = null, ua = navigator.userAgent;
+      function remember(on) { try { on ? localStorage.setItem(KEY, '1') : localStorage.removeItem(KEY); } catch (e) {} }
+      function installed() { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } }
+      window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault(); // kein eigener Hinweis von Chrome, die Karte im Profil übernimmt das
+        offer = e;
+        remember(false); // Chrome bietet es nur an, wenn die App nicht (mehr) installiert ist
+      });
+      window.addEventListener('appinstalled', function () { offer = null; remember(true); });
+      function isApp() {
+        return navigator.standalone === true || ['standalone', 'fullscreen', 'minimal-ui'].some(function (m) {
+          return window.matchMedia('(display-mode: ' + m + ')').matches;
+        });
+      }
+      window.inventareInstall = {
+        place: function () {
+          var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+          var android = /Android/.test(ua);
+          if (isApp() || window.self !== window.top || !(ios || android)) return 'none';
+          // Fenster in anderen Apps: bekannte Namen, dazu „wv“ (Android) und fehlendes „Safari“ (iPhone)
+          if (/TikTok|musical_ly|trill|Bytedance|Instagram|FBAN|FBAV|FB_IAB|Snapchat|Pinterest|LinkedInApp/i.test(ua) ||
+              (android && /; wv\)/.test(ua)) || (ios && !/Safari\//.test(ua))) return 'inapp';
+          if (android) return installed() ? 'none' : 'android';
+          return /CriOS|FxiOS|EdgiOS|OPiOS|OPT\//.test(ua) ? 'iphone' : 'safari';
+        },
+        // Das Angebot von Chrome lässt sich nur einmal benutzen, danach meldet Chrome ein neues.
+        prompt: async function () {
+          if (!offer) return 'unavailable';
+          var o = offer;
+          offer = null;
+          await o.prompt();
+          var r = (await o.userChoice).outcome;
+          if (r === 'accepted') remember(true);
+          return r;
+        }
+      };
+    })();
+  </script>
   <link rel="preload" href="splash/insel.webp" as="image">
   <style>
     @font-face{font-family:"Lilita One";src:url(splash/LilitaOne.ttf) format("truetype");font-display:swap}
