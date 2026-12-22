@@ -133,7 +133,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
                   ],
                 ),
                 _leagueLine(context, app, c1, c2),
-                if (app.canStartMatch) _newMatch(context, app, c1, c2),
+                if (app.canStartMatch) _newMatch(context, app, c1, c2) else _full(context, app),
                 _section(context, app.tr('Deine Duelle', 'Your duels'), app.tr('${active.length} laufen', '${active.length} running')),
                 if (active.isEmpty) AppCard(child: Label(app.tr('Noch keine Matches', 'No matches yet'))),
                 for (final m in active) _MatchCard(m: m, r: r[m.id]!, score: scores[m.id]!),
@@ -220,9 +220,36 @@ class _MatchesScreenState extends State<MatchesScreen> {
     ),
   );
 
+  /// Alle Plätze belegt: statt „Neues Match“ steht hier, wann der nächste frei wird.
+  Widget _full(BuildContext context, AppState app) {
+    final next = app.activeMatches.where((m) => !m.isOver()).reduce((a, b) => a.end.isBefore(b.end) ? a : b);
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            app.tr('${app.runningMatches} Matches laufen', '${app.runningMatches} matches running'),
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+          ),
+          const SizedBox(height: 4),
+          Label(
+            app.tr(
+              'Mehr als $maxActiveMatches gleichzeitig gehen nicht. Der nächste Platz wird in ${next.timeLeftLabel('de')} frei.',
+              'You can run $maxActiveMatches at once. The next slot opens in ${next.timeLeftLabel('en')}.',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _newMatch(BuildContext context, AppState app, Color c1, Color c2) {
     final p = context.pal;
-    final free = (maxActiveMatches - app.matchesToday).clamp(0, maxActiveMatches);
+    // Kurz vor Liga-Ende ist ein Match kürzer als ein Tag
+    final now = DateTime.now();
+    final left = matchEnd(now).difference(now);
+    final leftDe = left.inHours > 0 ? '${left.inHours} Std. ${left.inMinutes % 60} Min.' : '${left.inMinutes} Min.';
+    final leftEn = left.inHours > 0 ? '${left.inHours} h ${left.inMinutes % 60} min' : '${left.inMinutes} min';
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -236,7 +263,11 @@ class _MatchesScreenState extends State<MatchesScreen> {
         children: [
           Text(app.tr('Neues Match', 'New match'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 24, letterSpacing: -.4)),
           const SizedBox(height: 4),
-          Label(app.tr('1 Tag · ${eur(matchCapital)} Start', '1 day · ${eur(matchCapital)} start')),
+          Label(
+            left < const Duration(hours: matchHours)
+                ? app.tr('Bis Liga-Ende, noch $leftDe · ${eur(matchCapital)} Start', 'Until the league ends, $leftEn left · ${eur(matchCapital)} start')
+                : app.tr('1 Tag · ${eur(matchCapital)} Start', '1 day · ${eur(matchCapital)} start'),
+          ),
           const SizedBox(height: 12),
           Label(app.tr('Sobald ein Gegner gefunden ist, steht das Match. Dann wählst du dein Depot.', 'Once an opponent is found, the match is on. Then you pick your portfolio.')),
           const SizedBox(height: 10),
@@ -258,7 +289,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          Label(app.tr('heute noch $free von $maxActiveMatches Matches', '$free of $maxActiveMatches matches left today'), align: TextAlign.center),
+          Label(app.tr('${app.runningMatches} von $maxActiveMatches Matches laufen', '${app.runningMatches} of $maxActiveMatches matches running'), align: TextAlign.center),
         ],
       ),
     );
