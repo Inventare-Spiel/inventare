@@ -177,7 +177,10 @@ void main() {
       ];
       expect(ohne, isEmpty);
       expect(repo.approximatedBy('IWDA'), isNull); // Welt-ETF: echte Kurse des Produkts
-      expect(repo.approximatedBy('TSL3'), 'TSLA ×3'); // echtes Produkt, aus Tageskursen nachgerechnet
+      expect(repo.approximatedBy('3PLT'), 'PLTR ×3'); // zu neu bei Yahoo, aus Tageskursen nachgerechnet
+      for (final s in ['SQQQ', '3DEL', '3EUS', '3UKL', 'TSL3', '3FB', '3CON', '3MST', '3AMD', '3STS', '3SNV']) {
+        expect(repo.approximatedBy(s), isNull, reason: s); // echte Fondskurse, Splits bereinigt
+      }
       expect(repo.approximatedBy('BITI'), isNull);
     });
 
