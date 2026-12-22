@@ -31,5 +31,5 @@ const { chromium } = require("playwright");
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1680, height: 1200 } });
   await p.setContent(`<body style="margin:0;background:transparent">${svg}</body>`);
   await p.screenshot({ path: "/tmp/splash-insel.png", omitBackground: true }); await b.close();
-  execFileSync("python3", ["-c", "from PIL import Image;im=Image.open('/tmp/splash-insel.png');im=im.crop(im.getbbox());im.thumbnail((1200,1200));im.save('" + __dirname + "/../../web/splash/insel.webp','WEBP',quality=84,method=5);print(im.size)"], { stdio: "inherit" });
+  execFileSync("python3", ["-c", "from PIL import Image;im=Image.open('/tmp/splash-insel.png');im=im.crop(im.getbbox());im.thumbnail((1200,1200));from PIL import ImageChops;w,h=im.size;m=Image.new('L',(w,1),255);[m.putpixel((q,0),x*255//30) for x in range(30) for q in (x,w-1-x)];im.putalpha(ImageChops.multiply(im.getchannel('A'),m.resize((w,h))));im.save('" + __dirname + "/../../web/splash/insel.webp','WEBP',quality=84,method=5);print(im.size)"], { stdio: "inherit" });
 })();
