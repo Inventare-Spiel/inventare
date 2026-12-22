@@ -29,7 +29,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final idx = app.current;
     final syms = {...idx.holdings.map((h) => h.symbol), benchmarkSymbol};
     final p = await app.prices.monthly(syms, 12);
-    final mine = runBacktest(prices: p, holdings: idx.holdings, startCapital: idx.startCapital, rebalancing: Rebalancing.none);
+    final mine = runBacktest(prices: p, holdings: idx.holdings, startCapital: idx.startCapital);
     final bench = runBacktest(prices: p, holdings: const [Holding(benchmarkSymbol, 1)], startCapital: idx.startCapital);
     return _HomeData(mine, bench, p);
   }

@@ -2,6 +2,7 @@
 (Kürzel + Börsenendung) nicht trifft. Wird von fetch_monthly.py gelesen.
 
 SAME:  derselbe Wert unter anderem Kürzel/Börsenplatz (echte Kurse des Produkts).
+SPLITS: echte Kurse des Produkts, Splits selbst bereinigt.
 PROXY: echte Produkte ohne brauchbare Kursreihe, aus dem Basiswert nachgerechnet.
        Die App kennzeichnet sie als "nachgerechnet aus ...".
 Im Katalog stehen nur Werte, die es wirklich gibt (frühere Spiel-ETFs wurden ersetzt,
@@ -34,10 +35,18 @@ SAME = {
     'IEUS': 'IEUS', 'URNM': 'URNM', 'JEPQ': 'JEPQ',
 }
 
-# Echte Hebel-/Short-Produkte, deren Kursreihe bei Yahoo fehlerhaft ist (Splits nicht bereinigt):
-# aus Tageskursen des Basiswerts nachgerechnet (Kürzel, Hebel), täglich neu gewichtet, ohne Kosten.
+# Echte Hebel-/Short-Produkte, bei denen Yahoo Zusammenlegungen/Splits nicht bereinigt:
+# (Yahoo-Kürzel des Produkts, Basiswert, Hebel). Es zählen die echten Tageskurse, also genau so, wie der
+# Anbieter umgeschichtet hat (inkl. Kosten). Der Basiswert dient nur dazu, Splits zu erkennen.
+SPLITS = {
+    'SQQQ': ('QQQS.MI', 'QQQ', -3), '3DEL': ('3DEL.L', '^GDAXI', 3), '3EUS': ('3EUL.L', '^STOXX50E', 3),
+    '3UKL': ('3UKL.L', '^FTSE', 3), 'TSL3': ('TSL3.L', 'TSLA', 3), '3FB': ('3FB.L', 'META', 3),
+    '3CON': ('3CON.L', 'COIN', 3), '3MST': ('3MST.L', 'MSTR', 3), '3AMD': ('3AMD.L', 'AMD', 3),
+    '3STS': ('3STS.MI', 'TSLA', -3), '3SNV': ('3SNV.MI', 'NVDA', -3),
+}
+
+# Bei Yahoo gibt es erst seit Kurzem Kurse: aus Tageskursen des Basiswerts nachgerechnet
+# (Kürzel, Hebel), täglich neu gewichtet, ohne Kosten.
 PROXY = {
-    'TSL3': ('TSLA', 3), '3PLT': ('PLTR', 3), '3MST': ('MSTR', 3), '3AMD': ('AMD', 3), '3FB': ('META', 3),
-    '3CON': ('COIN', 3), '3SNV': ('NVDA', -3), '3STS': ('TSLA', -3), '3DEL': ('^GDAXI', 3), '3UKL': ('^FTSE', 3),
-    'SQQQ': ('QQQ', -3), '3EUS': ('^STOXX50E', 3),
+    '3PLT': ('PLTR', 3),
 }
