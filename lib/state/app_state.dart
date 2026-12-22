@@ -228,8 +228,12 @@ class AppState extends ChangeNotifier {
   double lifeReturnSum = 0;
   int lifeMatches = 0;
 
-  /// Durchschnittliche Rendite pro Match über die ganze Spielzeit (null ohne Matches).
-  double? get eternalReturn => lifeMatches == 0 ? null : lifeReturnSum / lifeMatches;
+  /// Ewige Siegesquote: Siege geteilt durch alle beendeten Matches aller Saisons, Unentschieden zählen mit
+  /// (null ohne Matches). Aus den Saison-Bilanzen, weil [matches] nur die letzten 20 beendeten behält.
+  double? get lifeWinRate {
+    final n = seasonRecord.values.fold(0, (a, r) => a + r[0] + r[1] + r[2]);
+    return n == 0 ? null : seasonRecord.values.fold(0, (a, r) => a + r[0]) / n;
+  }
 
   // ---------------- Liga-Gruppe ----------------
 
