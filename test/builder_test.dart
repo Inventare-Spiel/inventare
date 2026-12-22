@@ -37,6 +37,7 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(Slider), findsNothing);
+    expect(find.text('Rebalancing', skipOffstage: false), findsNothing);
     final first = app.current.holdings.first.symbol;
     final name = assetBySymbol(first).name;
     // Bestehenden Wert antippen und komplett verkaufen

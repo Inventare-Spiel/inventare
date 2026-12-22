@@ -89,35 +89,30 @@ class Holding {
   }
 }
 
-enum Rebalancing { none, yearly, quarterly }
-
 class UserIndex {
   final String id;
   final String name;
   final List<Holding> holdings;
   final double startCapital;
-  final Rebalancing rebalancing;
 
-  const UserIndex({required this.id, required this.name, required this.holdings, this.startCapital = 10000, this.rebalancing = Rebalancing.yearly});
+  const UserIndex({required this.id, required this.name, required this.holdings, this.startCapital = 10000});
 
   double get totalWeight => holdings.fold(0, (a, h) => a + h.weight);
 
-  UserIndex copyWith({String? name, List<Holding>? holdings, double? startCapital, Rebalancing? rebalancing}) => UserIndex(
+  UserIndex copyWith({String? name, List<Holding>? holdings, double? startCapital}) => UserIndex(
     id: id,
     name: name ?? this.name,
     holdings: holdings ?? this.holdings,
     startCapital: startCapital ?? this.startCapital,
-    rebalancing: rebalancing ?? this.rebalancing,
   );
 
-  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'h': holdings.map((e) => e.toJson()).toList(), 'c': startCapital, 'r': rebalancing.name};
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'h': holdings.map((e) => e.toJson()).toList(), 'c': startCapital};
 
   factory UserIndex.fromJson(Map<String, dynamic> j) => UserIndex(
     id: j['id'] as String,
     name: j['name'] as String,
     holdings: replaceRetired(Holding.listFromJson(j['h'])),
     startCapital: (j['c'] as num).toDouble(),
-    rebalancing: Rebalancing.values.byName(j['r'] as String),
   );
 }
 

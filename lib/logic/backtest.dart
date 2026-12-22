@@ -33,12 +33,11 @@ class BacktestResult {
 /// [prices] enthält pro Symbol Monatsschlusskurse (in EUR, aufsteigend sortiert).
 /// Gerechnet wird nur über Monate, für die ALLE Werte einen Kurs haben: Wird ein Wert
 /// erst später gehandelt (z. B. ETF-Auflage), beginnt der Backtest mit diesem Monat.
-/// Gewichte werden auf 1 normiert.
+/// Gewichte werden auf 1 normiert. Gekauft wird einmal am Anfang, danach wird nicht umgeschichtet.
 BacktestResult runBacktest({
   required Map<String, List<PricePoint>> prices,
   required List<Holding> holdings,
   required double startCapital,
-  Rebalancing rebalancing = Rebalancing.yearly,
   double riskFree = 0.02,
 }) {
   // Werte mit weniger als zwei Monatskursen (gerade erst gestartet) bleiben außen vor.
@@ -58,20 +57,12 @@ BacktestResult runBacktest({
 
   double px(String s, int i) => byMonth[s]![dates[i]]!;
 
-  final step = switch (rebalancing) {
-    Rebalancing.none => 0,
-    Rebalancing.yearly => 12,
-    Rebalancing.quarterly => 3,
-  };
   // Stückzahlen je Wert
-  var units = {for (final h in active) h.symbol: startCapital * h.weight / totalW / px(h.symbol, 0)};
+  final units = {for (final h in active) h.symbol: startCapital * h.weight / totalW / px(h.symbol, 0)};
   final out = <PricePoint>[];
   for (var i = 0; i < n; i++) {
     final value = active.fold<double>(0, (a, h) => a + units[h.symbol]! * px(h.symbol, i));
     out.add(PricePoint(dates[i], value));
-    if (step > 0 && i > 0 && i % step == 0) {
-      units = {for (final h in active) h.symbol: value * h.weight / totalW / px(h.symbol, i)};
-    }
   }
   final r = summarize(out, riskFree: riskFree);
   final excluded = [

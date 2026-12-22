@@ -28,7 +28,6 @@ void main() {
         },
         holdings: const [Holding('A', 1)],
         startCapital: 1000,
-        rebalancing: Rebalancing.none,
       );
       expect(r.endValue, closeTo(2000, 1e-6));
       expect(r.totalReturn, closeTo(1.0, 1e-9));
@@ -43,9 +42,20 @@ void main() {
         },
         holdings: const [Holding('A', 1), Holding('B', 1)],
         startCapital: 1000,
-        rebalancing: Rebalancing.none,
       );
       expect(r.endValue, closeTo(1500, 1e-6));
+    });
+
+    test('auch über mehrere Jahre wird nie umgeschichtet', () {
+      final r = runBacktest(
+        prices: {
+          'A': series([for (var i = 0; i <= 36; i++) 100.0 + i * 10]),
+          'B': series([for (var i = 0; i <= 36; i++) 100.0]),
+        },
+        holdings: const [Holding('A', 1), Holding('B', 1)],
+        startCapital: 1000,
+      );
+      expect(r.endValue, closeTo(500 * 4.6 + 500, 1e-6));
     });
 
     test('Drawdown wird erkannt', () {
@@ -81,7 +91,6 @@ void main() {
         },
         holdings: const [Holding('A', 1), Holding('B', 1)],
         startCapital: 1000,
-        rebalancing: Rebalancing.none,
       );
       expect(r.values.length, 2);
       expect(r.startDate, DateTime(2020, 3));
