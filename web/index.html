@@ -50,17 +50,22 @@
     html,body{margin:0;height:100%;background:#0b2a55;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
     #splash{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:space-between;
       padding:max(28px,env(safe-area-inset-top)) 22px max(26px,env(safe-area-inset-bottom));box-sizing:border-box;
-      background:radial-gradient(ellipse at 50% 45%,#2a8fd8 0%,#1565b0 38%,#0b2a55 100%);
+      background:radial-gradient(ellipse at 50% 50%,#6fdcf5 0%,#3cb4ea 42%,#1f86d2 100%);
       font-family:"Lilita One",system-ui,sans-serif;color:#fff;transition:opacity .45s ease;user-select:none}
+    /* Wellen und Glitzer als Kachel (gebaut mit tools/art/sea.js), unten ausgeblendet, damit die Schrift lesbar bleibt */
+    .sp-sea{position:absolute;inset:0;pointer-events:none;background:url(splash/meer.svg) center top/390px 420px;
+      -webkit-mask-image:linear-gradient(#000 calc(100% - 210px),transparent calc(100% - 120px));mask-image:linear-gradient(#000 calc(100% - 210px),transparent calc(100% - 120px))}
+    .sp-title,.sp-stage,.sp-bottom{position:relative}
     #splash.done{opacity:0;pointer-events:none}
     .sp-title{text-align:center;margin-top:2vh}
     .sp-logo{font-size:clamp(46px,13vw,92px);line-height:1;letter-spacing:1px;
       background:linear-gradient(#fff6c8,#ffd23f 55%,#f0a400);-webkit-background-clip:text;background-clip:text;color:transparent;
       -webkit-text-stroke:2px #5a3300;filter:drop-shadow(0 5px 0 #5a3300) drop-shadow(0 10px 14px rgba(0,0,0,.35));
       animation:sp-pop .7s cubic-bezier(.2,1.6,.4,1) both}
-    .sp-tag{margin-top:12px;font-size:clamp(17px,4.6vw,24px);text-shadow:0 3px 0 rgba(0,0,0,.3)}
+    .sp-tag,.sp-pct{text-shadow:2px 0 #0d5596,-2px 0 #0d5596,0 2px #0d5596,0 -2px #0d5596,1.4px 1.4px #0d5596,-1.4px 1.4px #0d5596,1.4px -1.4px #0d5596,-1.4px -1.4px #0d5596,0 4px #0d5596}
+    .sp-tag{margin-top:12px;font-size:clamp(17px,4.6vw,24px)}
     .sp-stage{position:relative;width:min(96vw,720px);flex:1;display:flex;align-items:center;justify-content:center}
-    .sp-island{width:100%;max-height:52vh;object-fit:contain;filter:drop-shadow(0 18px 22px rgba(4,24,58,.45));
+    .sp-island{width:100%;max-height:52vh;object-fit:contain;filter:drop-shadow(0 14px 16px rgba(6,60,100,.28));
       animation:sp-bob 5s ease-in-out infinite}
     .sp-birds{position:absolute;inset:0;pointer-events:none;overflow:hidden}
     .sp-bird{position:absolute;left:0;width:20px;opacity:.9;animation:sp-fly linear infinite}
@@ -74,19 +79,34 @@
     .sp-bottom{width:min(88vw,460px);text-align:center}
     .sp-bar{height:26px;border-radius:14px;background:#08203f;border:3px solid #fff;box-shadow:0 4px 0 rgba(0,0,0,.35);overflow:hidden}
     .sp-fill{height:100%;width:0;border-radius:10px;background:linear-gradient(#9cf27a,#3fbf2a);box-shadow:inset 0 -5px 0 rgba(0,0,0,.18);transition:width .35s ease}
-    .sp-pct{margin-top:10px;font-size:20px;text-shadow:0 2px 0 rgba(0,0,0,.35)}
-    .sp-tip{margin-top:12px;min-height:44px;font-family:system-ui,sans-serif;font-weight:600;font-size:14px;line-height:1.4;opacity:.92}
-    .sp-note{margin-top:6px;font-family:system-ui,sans-serif;font-size:11px;opacity:.6}
+    .sp-pct{margin-top:10px;font-size:20px;line-height:24px}
+    /* Balken und Knopf „Tippen zum Starten“ teilen sich denselben Platz, damit nichts springt */
+    .sp-action{height:66px;display:flex;flex-direction:column;justify-content:center}
+    .sp-start{display:none;width:100%;height:58px;padding:0 12px;border:3px solid #fff;border-radius:29px;cursor:pointer;
+      align-items:center;justify-content:center;gap:8px;color:#fff;font:25px "Lilita One",system-ui,sans-serif;
+      background:linear-gradient(#9cf27a,#3fbf2a);-webkit-tap-highlight-color:transparent;
+      text-shadow:2px 0 #1d6b14,-2px 0 #1d6b14,0 2px #1d6b14,0 -2px #1d6b14,1.4px 1.4px #1d6b14,-1.4px 1.4px #1d6b14,1.4px -1.4px #1d6b14,-1.4px -1.4px #1d6b14;
+      box-shadow:0 5px 0 #1d6b14,0 0 0 7px rgba(255,255,255,.35)}
+    .sp-start:focus-visible{outline:3px solid #0d5596;outline-offset:3px}
+    #splash.ready{cursor:pointer}
+    #splash.ready .sp-bar,#splash.ready .sp-pct{display:none}
+    #splash.ready .sp-start{display:flex;animation:sp-pop .45s cubic-bezier(.2,1.6,.4,1) both,sp-pulse 1.8s ease-in-out .5s infinite}
+    #splash.go .sp-start{animation:none;transform:translateY(3px);box-shadow:0 2px 0 #1d6b14,0 0 0 7px rgba(255,255,255,.35)}
+    #splash.go .sp-start svg{display:none}
+    .sp-tip{margin-top:12px;min-height:44px;font-family:system-ui,sans-serif;font-weight:600;font-size:14px;line-height:1.4;text-shadow:0 1px 2px #0b4a86}
+    .sp-note{margin-top:6px;font-family:system-ui,sans-serif;font-size:11px;text-shadow:0 1px 2px #0b4a86;opacity:.95}
     @keyframes sp-fly{0%{left:-6%;transform:translateY(0)}25%{transform:translateY(-8px)}50%{transform:translateY(6px)}75%{transform:translateY(-6px)}100%{left:104%;transform:translateY(0)}}
     @keyframes sp-flap{0%,100%{transform:scaleY(1)}50%{transform:scaleY(-.55)}}
     @keyframes sp-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
     @keyframes sp-pop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+    @keyframes sp-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
     @keyframes sp-coin{0%{transform:translateY(0) scale(.6);opacity:0}15%{opacity:1}100%{transform:translateY(-38vh) scale(1) rotateY(720deg);opacity:0}}
-    @media (prefers-reduced-motion:reduce){.sp-island,.sp-coin,.sp-logo,.sp-bird,.sp-bird .w{animation:none}.sp-coin,.sp-birds{display:none}}
+    @media (prefers-reduced-motion:reduce){.sp-island,.sp-coin,.sp-logo,.sp-bird,.sp-bird .w,#splash.ready .sp-start{animation:none}.sp-coin,.sp-birds{display:none}}
   </style>
 </head>
 <body>
   <div id="splash" role="progressbar" aria-label="Inventare lädt">
+    <div class="sp-sea" aria-hidden="true"></div>
     <div class="sp-title">
       <div class="sp-logo">INVENTARE</div>
       <div class="sp-tag" id="sp-tag">Bau deine Börsen-Insel. Schlag den Markt!</div>
@@ -102,8 +122,14 @@
       <div class="sp-coin" style="left:78%;animation-delay:1.6s">€</div>
     </div>
     <div class="sp-bottom">
-      <div class="sp-bar"><div class="sp-fill" id="sp-fill"></div></div>
-      <div class="sp-pct" id="sp-pct">0 %</div>
+      <div class="sp-action">
+        <div class="sp-bar"><div class="sp-fill" id="sp-fill"></div></div>
+        <div class="sp-pct" id="sp-pct">0 %</div>
+        <button class="sp-start" id="sp-start" type="button">
+          <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M9 11.2V4.6a1.7 1.7 0 0 1 3.4 0v5l5 .9c1.3.2 2.1 1.3 1.9 2.6l-.8 5c-.3 1.7-1.6 2.9-3.3 2.9h-3.4c-1 0-1.9-.4-2.5-1.1L4.5 14.7c-.9-1 .5-2.5 1.7-1.8z" fill="#fff" stroke="#14532d" stroke-width="1.3" stroke-linejoin="round"/><path d="M6.5 5a4.3 4.3 0 0 1 8.4 0" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <span id="sp-start-text">Tippen zum Starten</span>
+        </button>
+      </div>
       <div class="sp-tip" id="sp-tip"></div>
       <div class="sp-note" id="sp-note">Simulation · kein echtes Geld · keine Anlageberatung</div>
     </div>
@@ -126,6 +152,7 @@
       ];
       if (!de) {
         document.getElementById('sp-tag').textContent = 'Build your stock market island. Beat the market!';
+        document.getElementById('sp-start-text').textContent = 'Tap to start';
         document.getElementById('sp-note').textContent = 'Simulation · no real money · not investment advice';
       }
       var tip = document.getElementById('sp-tip'), i = Math.floor(Math.random() * tips.length);
@@ -140,6 +167,35 @@
       }, 60);
       window.inventareSplash = {
         step: function (t) { target = Math.max(target, t); },
+        // Alles geladen: Balken wird zum Knopf „Tippen zum Starten“. Das Versprechen löst sich beim Tippen.
+        // Erst danach startet die App, denn Browser erlauben Ton erst nach einer Berührung und die
+        // Match-Auswertung kann gleich im ersten Bild mit Geräuschen beginnen.
+        ready: function () {
+          return new Promise(function (resolve) {
+            target = 1;
+            fill.style.width = '100%';
+            setTimeout(function () {
+              clearInterval(tick);
+              pct.textContent = '100 %';
+              var el = document.getElementById('splash'), los = false;
+              el.removeAttribute('role'); el.removeAttribute('aria-label');
+              el.classList.add('ready');
+              window.dispatchEvent(new Event('inventare-ready'));
+              function go() {
+                if (los) return;
+                los = true;
+                startMusic();
+                el.classList.add('go');
+                document.getElementById('sp-start-text').textContent = de ? 'Los geht’s!' : 'Let’s go!';
+                // Den gedrückten Knopf erst zeichnen lassen, dann startet die App
+                setTimeout(resolve, 60);
+              }
+              // Der ganze Bildschirm zählt als Knopf, am Computer auch Enter und Leertaste.
+              el.addEventListener('click', go);
+              window.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') go(); });
+            }, 400);
+          });
+        },
         done: function () {
           clearInterval(tick); clearInterval(tipTimer);
           fill.style.width = '100%'; pct.textContent = '100 %';
@@ -180,6 +236,8 @@
       };
       startMusic();
       window.addEventListener('pointerdown', startMusic, true);
+      // Auf dem Handy erlaubt erst das Loslassen Ton, nicht schon das Aufsetzen des Fingers.
+      window.addEventListener('pointerup', startMusic, true);
       window.addEventListener('keydown', startMusic, true);
       // Ist die App geladen und lief noch keine Lademusik, übernimmt die App direkt (kein späterer Start mehr).
       window.addEventListener('flutter-first-frame', function () {
@@ -232,7 +290,7 @@
           send('spielzeit-' + m + '-min', 'Mindestens ' + m + ' Min. gespielt');
         }
       }, 5000);
-      window.addEventListener('flutter-first-frame', function () { send('spiel-geladen', 'Spiel fertig geladen'); });
+      window.addEventListener('inventare-ready', function () { send('spiel-geladen', 'Spiel fertig geladen'); });
     })();
   </script>
   <script src="flutter_bootstrap.js" async></script>
