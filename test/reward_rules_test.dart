@@ -27,7 +27,7 @@ Future<AppState> _start(Map<String, Object> more) async {
 }
 
 void main() {
-  test('Pass verschenkt keine Rahmen mit eigener Bedingung', () {
+  test('Pass gibt nur den Event-Rahmen, sonst Münzen und Gratis-Orders', () {
     final inPass = [
       for (final r in passRewards)
         if (r.kind == PassKind.frame) r.id,

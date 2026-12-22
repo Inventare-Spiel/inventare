@@ -25,7 +25,7 @@ import 'package:inventare/state/app_state.dart';
     xp += gain;
     coins += weekly * (winRate * MatchRewards.bricksWin + .5 * MatchRewards.bricksBench);
     final passTier = passTierForXp(passGain.round());
-    coins += passRewards.where((r) => r.tier <= passTier).fold(0, (a, r) => a + r.bricks);
+    coins += passRewards.where((r) => r.tier <= passTier && r.kind == PassKind.bricks).fold(0, (a, r) => a + r.amount);
     coins += .75 * tier.seasonCoins(20) + .25 * tier.seasonCoins(3);
     if (weeks > 0 && weeks % 4 == 0 && weeks ~/ 4 <= topTier.index) coins += tier.promotionCoins;
     coins += 7 * .3 * AppState.islandCoinsPerDay;

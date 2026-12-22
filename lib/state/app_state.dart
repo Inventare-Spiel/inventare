@@ -122,7 +122,7 @@ class AppState extends ChangeNotifier {
   Map<String, int> seasonXp = {}; // XP je Saison für den Saison-Pass
   Map<String, int> passGot = {}; // je Saison die höchste Stufe, deren Belohnung schon gutgeschrieben ist
   Set<String> keptFrames = {}; // nach den alten, leichteren Bedingungen verdiente Rahmen
-  Set<String> passItems = {}; // dauerhaft freigeschaltet über den Pass (p:quant, f:winter)
+  Set<String> passItems = {}; // dauerhaft freigeschaltet über den Pass (f:winter; p:quant usw. aus dem alten Pass)
   int seasonTitles = 0; // Saisons auf Platz 1 beendet (wird vom Server gesetzt)
   Set<String> seasonTitleTiers = {}; // Ligen, in denen man eine Saison auf Platz 1 beendet hat (Server)
   Set<String> seasonsDone = {}; // Ligen, in denen man schon eine Saison abgeschlossen hat (Saison-Rahmen)
@@ -1447,12 +1447,16 @@ class AppState extends ChangeNotifier {
     final got = passReceived;
     seasonXp[seasonId] = passXp + amount;
     for (final r in passRewards.where((r) => r.tier > got && r.tier <= passTier)) {
-      if (r.kind == PassKind.bricks) {
-        bricks += r.bricks;
-      } else {
-        passItems.add(r.key);
+      switch (r.kind) {
+        case PassKind.bricks:
+          bricks += r.amount;
+        case PassKind.orders:
+          bonusOrders += r.amount;
+        case PassKind.frame:
+          passItems.add(r.key);
       }
     }
+    _prefs?.setInt('bonusOrders', bonusOrders);
     passGot[seasonId] = passReceived;
     _prefs?.setString('passGot', jsonEncode(passGot));
     _prefs?.setString('seasonXp', jsonEncode(seasonXp));

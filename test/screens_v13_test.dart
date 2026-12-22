@@ -71,9 +71,9 @@ void main() {
   testWidgets('Saison-Pass zeigt alle Stufen und gibt Belohnungen', (tester) async {
     final app = await setup(tester);
     final bricks = app.bricks;
-    await tester.runAsync(() => app.addXp(250)); // Stufe 2: 1 Münze + Quant
+    await tester.runAsync(() => app.addXp(250)); // Stufe 2: 1 Münze + 2 Gratis-Orders
     expect(app.passTier, greaterThanOrEqualTo(2));
-    expect(app.passItems.contains('p:quant'), isTrue);
+    expect(app.bonusOrders, greaterThanOrEqualTo(2));
     expect(app.bricks, greaterThan(bricks));
     await tester.pumpWidget(
       AppScope(
@@ -83,7 +83,8 @@ void main() {
     );
     await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 300)));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.textContaining('Profilbild: Quant'), findsOneWidget);
+    expect(find.textContaining('Profilbild'), findsNothing);
+    expect(find.textContaining('2 Gratis-Orders'), findsWidgets);
     await tester.scrollUntilVisible(find.textContaining('Rahmen: Winter'), 300, scrollable: find.byType(Scrollable).first);
     expect(find.textContaining('Rahmen: Winter'), findsOneWidget);
   });

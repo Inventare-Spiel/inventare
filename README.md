@@ -73,8 +73,8 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   Saisonende in den zwei besten Ligen: "Amethyst-Thron" (Episch) und "Sonnenthron" (Legendär), freigeschaltet über
   seasonTitleTiers (vom Server gesetzt). "Champion", "Titan-Krone" und "Gegen den Strom" (im Plus, Gegner und Welt-ETF im Minus) sind Legendär.
 - **Saison-Pass:** 20 Stufen pro Wochensaison, 45 Saison-XP je Stufe (900 XP), kostenlos. XP aus Erfolgen zählen nicht mit.
-  Belohnungen: Münzen, Profilbilder und auf Stufe 20 der Winter-Rahmen (bleiben für immer). Rang- und Serien-Rahmen gibt es
-  nur über ihre eigene Bedingung. Wer Rahmen nach den leichteren Regeln vor dem 22.12.2026 selbst verdient hat, behält sie (keptFrames).
+  Belohnungen: Münzen, Gratis-Orders fürs nächste Match und auf Stufe 20 der Event-Rahmen (Winter 2026, bleibt für immer).
+  Profilbilder sowie Rang- und Serien-Rahmen gibt es nur über ihre eigene Bedingung. Wer Rahmen nach den leichteren Regeln vor dem 22.12.2026 selbst verdient hat, behält sie (keptFrames).
   Karte in der Liga, Tipp zeigt alle Stufen mit Vorschau (lib/logic/season_pass.dart).
 - **Top-Ligen:** Aufstieg nach Episch braucht 6 Gebäude, davon 2 auf Stufe 3; nach Legendär 9 Gebäude, 4 auf Stufe 3 und die Börse.
 - **Saisonhistorie und Punkte-Analyse:** alle beendeten Matches mit Punkten (Tipp öffnet die Analyse); im Profil die Aufteilung der Punkte, absolut oder relativ.
@@ -108,7 +108,7 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   einigen, bei Sturm aus allen. Trocken sind sie hell, höchstens ein paar etwas grauer.
 - **Währung:** goldene Münzen mit Säulen-Prägung (lib/widgets/coin.dart, im Code `bricks`). Alle Gebäude auf Stufe 3 kosten
   zusammen 2.190 Münzen. Die Quellen sind so bemessen, dass das erst um Level 30 herum reicht, mit etwas Überschuss:
-  30 zum Start, 1 je Sieg, Level, Saison-Pass (28 pro Saison), Saisonende, 1 Schiffsmünze pro Tag, Lektionen,
+  30 zum Start, 1 je Sieg, Level, Saison-Pass (20 pro Saison), Saisonende, 1 Schiffsmünze pro Tag, Lektionen,
   einmalig 20 (Gold) und 40 (Episch) beim ersten Aufstieg. Wer eine Quelle ändert, prüft sie mit `test/coin_economy_test.dart`.
 - **Profilkarte:** Tipp auf einen Gegner oder Ligaspieler zeigt Bild, Rahmen, Titel, aktuelle und beste Liga sowie einen Vergleich mit dir.
 - **XP:** Prestige (Rang mit 10 Titeln × 3 Sternen, Profilbilder, Rahmen, Saison-Pass).
