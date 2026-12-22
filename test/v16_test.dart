@@ -65,6 +65,17 @@ void main() {
     }
   });
 
+  test('Parlament: LP für jedes Match, egal wie es ausgeht', () {
+    for (final (lv, lp) in [(0, 0), (1, 4), (2, 8), (3, 12)]) {
+      final p = Perks({'parl': lv});
+      int total(double me, Perks x) => scoreMatch(myReturn: me, oppReturn: .01, benchReturn: .05, perks: x).total;
+      for (final me in [.02, .01, 0.0]) {
+        expect(total(me, p) - total(me, const Perks({})), lp);
+      }
+    }
+    expect(buildingEffect('parl', 3, 'de'), '+12 LP pro Match · +6 Münzen zum Saisonende');
+  });
+
   test('Laufendes Match behält sein früheres Startkapital', () {
     final m = Match(id: 'x', opponent: 'Jonas', start: DateTime(2026, 12, 1), mine: const [], theirs: const [], capital: 10015);
     expect(Match.fromJson(m.toJson()).capital, 10015);
