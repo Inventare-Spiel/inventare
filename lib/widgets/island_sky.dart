@@ -206,16 +206,23 @@ class IslandSky {
 
   static void drawMoonGlints(Canvas c, double t) => _drawGlints(c, t, light.moon, 150, const Color(0xFFDCE8FF), .5 * _moonlight(t));
 
+  static Color get _nightTint => Color.lerp(Colors.white, Color.lerp(const Color(0xFF2E3F7A), const Color(0xFF8A5C9C), light.glow * .7)!, night * .85)!;
+
+  /// Farbe [c] im Licht der Tageszeit, für alles, was über der Abdunklung gezeichnet wird (Flugzeug, Möwen).
+  static Color lit(Color c) {
+    final n = _nightTint, w = Color.lerp(Colors.white, const Color(0xFFFFC9A0), light.glow)!;
+    return Color.from(alpha: c.a, red: c.r * n.r * w.r, green: c.g * n.g * w.g, blue: c.b * n.b * w.b);
+  }
+
   /// Nachtfarbe über allem; bei Morgen- und Abendrot ist die Seite zum Licht warm, die abgewandte kühl.
   static void drawDaylight(Canvas c) {
     final g = light.glow;
     if (night > .005) {
-      final tint = Color.lerp(const Color(0xFF2E3F7A), const Color(0xFF8A5C9C), g * .7)!;
       c.drawRect(
         area,
         Paint()
           ..blendMode = BlendMode.multiply
-          ..color = Color.lerp(Colors.white, tint, night * .85)!,
+          ..color = _nightTint,
       );
     }
     if (g > .005) {
@@ -585,11 +592,11 @@ class IslandSky {
     // Abdunkeln: bei Regen nur leicht, denn es regnet nur stellenweise
     c.drawRect(area, Paint()..color = Color.lerp(const Color(0xFF1E293B), const Color(0xFF0F172A), s)!.withValues(alpha: .08 * cl + .03 * r + .2 * s));
     // Wolken nehmen das Licht der Tageszeit an
-    Color lit(Color col) => Color.lerp(Color.lerp(col, const Color(0xFFFFC2A0), .45 * light.glow)!, const Color(0xFF33436E), .72 * night)!;
-    final white = lit(Colors.white);
-    final grey = lit(Color.lerp(const Color(0xFF8793A5), const Color(0xFF566377), s)!);
+    Color cloudLit(Color col) => Color.lerp(Color.lerp(col, const Color(0xFFFFC2A0), .45 * light.glow)!, const Color(0xFF33436E), .72 * night)!;
+    final white = cloudLit(Colors.white);
+    final grey = cloudLit(Color.lerp(const Color(0xFF8793A5), const Color(0xFF566377), s)!);
     final drops = Paint()
-      ..strokeWidth = 1.1
+      ..strokeWidth = .95 + .15 * s
       ..strokeCap = StrokeCap.round;
     // Wolken und ihre Schatten ziehen langsam von links nach rechts
     final nClouds = (6 * area.width * area.height / (defaultArea.width * defaultArea.height)).round().clamp(6, 20);
@@ -609,20 +616,20 @@ class IslandSky {
       );
       // Regen fällt vom Wolkenrand bis auf den Schatten darunter
       if (wet > 0) {
-        final slant = 5 + 9 * s, n = (44 + 22 * s).round();
+        final slant = 5 + 9 * s, n = (28 + 38 * s).round(); // nur einzelne Wolken: leichter Schauer, im Sturm kräftig
         for (var j = 0; j < n; j++) {
           final u = (j * .618 + t * (2.4 + (j % 4) * .12)) % 1;
           final bx = x + (((j * 37) % 100) / 100 * 58 - 27) * sz;
           final gy = y + 62 + ((j * 53) % 17);
           final yy = y + 6 + (gy - y - 6) * u, xx = bx + 14 * u - slant * u;
-          c.drawLine(Offset(xx, yy), Offset(xx + (14 - slant) * .1, yy + 6), drops..color = const Color(0xFFDBEAFE).withValues(alpha: (.6 - .2 * u) * wet));
+          c.drawLine(Offset(xx, yy), Offset(xx + (14 - slant) * .1, yy + 4.5 + 1.5 * s), drops..color = const Color(0xFFDBEAFE).withValues(alpha: (.52 + .08 * s - .2 * u) * wet));
           if (u > .9) {
             c.drawOval(
               Rect.fromCenter(center: Offset(xx, gy + 6), width: 5, height: 2),
               Paint()
                 ..style = PaintingStyle.stroke
                 ..strokeWidth = .5
-                ..color = const Color(0xFFDBEAFE).withValues(alpha: .45 * wet),
+                ..color = const Color(0xFFDBEAFE).withValues(alpha: (.32 + .13 * s) * wet),
             );
           }
         }
