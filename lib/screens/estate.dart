@@ -645,7 +645,7 @@ class _EstateScreenState extends State<EstateScreen> {
                 clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(14),
-                  gradient: const RadialGradient(center: Alignment(0, .4), colors: [Color(0x557CC46C), Color(0xFF1B2A3A)], radius: .9),
+                  gradient: buildingTile,
                   border: Border.all(color: _sel == x.id ? p.acc : p.line, width: _sel == x.id ? 2 : 1),
                 ),
                 padding: const EdgeInsets.all(2),
@@ -654,9 +654,7 @@ class _EstateScreenState extends State<EstateScreen> {
                     width: 100,
                     height: 110,
                     child: ColorFiltered(
-                      colorFilter: lv == 0
-                          ? const ColorFilter.matrix([.3, .5, .1, 0, 0, .3, .5, .1, 0, 0, .3, .5, .1, 0, 0, 0, 0, 0, .7, 0])
-                          : const ColorFilter.mode(Colors.transparent, BlendMode.dst),
+                      colorFilter: lv == 0 ? lockedGrey : const ColorFilter.mode(Colors.transparent, BlendMode.dst),
                       child: SvgPicture.asset('assets/buildings/${x.id}_${lv.clamp(1, maxBuildingLevel)}.svg'),
                     ),
                   ),

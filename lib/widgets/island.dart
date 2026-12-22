@@ -10,6 +10,12 @@ import 'building_anims.dart';
 import 'island_sea_life.dart';
 import 'island_sky.dart';
 
+/// Graustufen für noch nicht freigeschaltete Gebäude (Gebäudeliste, Welthafen).
+const lockedGrey = ColorFilter.matrix([.3, .5, .1, 0, 0, .3, .5, .1, 0, 0, .3, .5, .1, 0, 0, 0, 0, 0, .7, 0]);
+
+/// Hintergrund der Gebäudebilder in der Liste.
+const buildingTile = RadialGradient(center: Alignment(0, .4), colors: [Color(0x557CC46C), Color(0xFF1B2A3A)], radius: .9);
+
 /// Isometrische Insel-Stadt. Grundfläche, Gebäude und Stadt-Deko sind SVG-Grafiken
 /// (assets/island, assets/buildings, erzeugt aus tools/art). Schiffe, Autos und Leute
 /// werden live gezeichnet und mit den Gebäuden nach Tiefe sortiert, damit niemand

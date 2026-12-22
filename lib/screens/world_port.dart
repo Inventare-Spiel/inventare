@@ -8,6 +8,12 @@ import '../widgets/coin.dart';
 import '../widgets/common.dart';
 import '../widgets/island.dart';
 
+/// Bild des Hafens, vor Legendär grau wie die anderen gesperrten Gebäude in der Liste.
+Widget _portPicture(bool open) {
+  final pic = SvgPicture.asset(IslandView.worldPortAsset(true));
+  return open ? pic : ColorFiltered(colorFilter: lockedGrey, child: pic);
+}
+
 /// Eintrag des Welthafens unter der Gebäudeliste. So kommt man auch hin, wenn das Festland nicht im Bild ist.
 class WorldPortRow extends StatelessWidget {
   const WorldPortRow({super.key});
@@ -24,16 +30,20 @@ class WorldPortRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 10),
         child: Row(
           children: [
-            Container(
-              width: 56,
-              height: 56,
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(14),
-                color: const Color(0xFF1F7FC7),
-                border: Border.all(color: p.line),
+            Opacity(
+              opacity: open ? 1 : .45,
+              child: Container(
+                width: 56,
+                height: 56,
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  color: open ? const Color(0xFF1F7FC7) : null,
+                  gradient: open ? null : buildingTile,
+                  border: Border.all(color: p.line),
+                ),
+                child: _portPicture(open),
               ),
-              child: SvgPicture.asset(IslandView.worldPortAsset(open)),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -102,8 +112,8 @@ class _WorldPortSheet extends StatelessWidget {
             Container(
               height: 170,
               padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(color: const Color(0xFF1F7FC7), borderRadius: BorderRadius.circular(18)),
-              child: SvgPicture.asset(IslandView.worldPortAsset(open)),
+              decoration: BoxDecoration(color: open ? const Color(0xFF1F7FC7) : p.card2, borderRadius: BorderRadius.circular(18)),
+              child: _portPicture(open),
             ),
             const SizedBox(height: 14),
             Row(
