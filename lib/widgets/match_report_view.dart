@@ -162,8 +162,8 @@ class _MatchPage extends StatefulWidget {
 }
 
 class _MatchPageState extends State<_MatchPage> with SingleTickerProviderStateMixin {
-  // Zeitplan in Sekunden
-  static const _banner = 0.0, _returns = 0.55, _lpStart = 1.5, _lpStep = 0.5, _xpStep = 0.8, _pop = 0.45, _fill = 0.65;
+  // Zeitplan in Sekunden. Vor dem Banner blendet die Musik aus.
+  static const _banner = 0.35, _returns = 0.9, _lpStart = 1.85, _lpStep = 0.5, _xpStep = 0.8, _pop = 0.45, _fill = 0.65;
   late final double _xpStart = _lpStart + widget.entry.lines.length * _lpStep + 0.5;
   late final double _bricksAt = _xpStart + _xpLines.length * _xpStep + 0.15;
   late final double _total = _bricksAt + 0.8;
@@ -175,6 +175,12 @@ class _MatchPageState extends State<_MatchPage> with SingleTickerProviderStateMi
         ..addListener(_tick)
         ..forward();
   bool _leveled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Music.instance.hush(const Duration(milliseconds: 900)); // bis zum ersten Geräusch, das die Pause verlängert
+  }
 
   List<ScoreLine> get _xpLines {
     final e = widget.entry;
@@ -194,7 +200,7 @@ class _MatchPageState extends State<_MatchPage> with SingleTickerProviderStateMi
     if (!_c.isAnimating || was < 0 && t > 0.3) return;
     bool hit(double at) => was < at && t >= at;
     final e = widget.entry;
-    if (hit(0.05)) {
+    if (hit(_banner + 0.05)) {
       switch (e.outcome) {
         case MatchOutcome.win:
           Music.instance.victory();
