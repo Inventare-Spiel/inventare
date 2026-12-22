@@ -121,6 +121,9 @@ MatchScore scoreMatch({
   }
   if (myReturn > benchReturn) {
     lines.add(const ScoreLine('Welt-ETF geschlagen', 'Beat the world ETF', Lp.beatBenchmark));
+    if (perks.benchBonus > 0) {
+      lines.add(ScoreLine('Handelshafen: Welt-ETF geschlagen', 'Trading harbor: beat the world ETF', perks.benchBonus, fromBuilding: true));
+    }
     xp += MatchRewards.xpBench;
     bricks += MatchRewards.bricksBench;
   }
