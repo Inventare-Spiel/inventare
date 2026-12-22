@@ -54,11 +54,37 @@ void main() {
   });
 
   test('Tag und Nacht nach Uhrzeit, Sonnenzeiten je nach Jahreszeit', () {
-    expect(IslandSky.daylight(DateTime(2026, 6, 21, 13)).$1, 0);
-    expect(IslandSky.daylight(DateTime(2026, 12, 21, 23)).$1, 1);
-    expect(IslandSky.daylight(DateTime(2026, 12, 21, 17, 30)).$1, greaterThan(.9)); // im Winter früh dunkel
-    expect(IslandSky.daylight(DateTime(2026, 6, 21, 17, 30)).$1, 0); // im Sommer noch hell
-    expect(IslandSky.daylight(DateTime(2026, 12, 21, 16, 5)).$2, greaterThan(.8)); // Abendrot
+    expect(IslandSky.daylight(DateTime(2026, 6, 21, 13)).night, 0);
+    expect(IslandSky.daylight(DateTime(2026, 12, 21, 23)).night, 1);
+    expect(IslandSky.daylight(DateTime(2026, 12, 21, 17, 30)).night, greaterThan(.8)); // im Winter früh dunkel
+    expect(IslandSky.daylight(DateTime(2026, 6, 21, 17, 30)).night, 0); // im Sommer noch hell
+    expect(IslandSky.daylight(DateTime(2026, 12, 21, 16, 5)).evening, greaterThan(.9)); // Abendrot
+    expect(IslandSky.daylight(DateTime(2026, 12, 21, 8, 25)).morning, greaterThan(.9)); // Morgenrot
+  });
+
+  for (final day in [DateTime(2026, 6, 21), DateTime(2026, 12, 21), DateTime(2026, 12, 31)]) {
+    test('Licht wechselt allmählich, auch über Mitternacht (${day.day}.${day.month}.)', () {
+      final l = [for (var m = 0; m < 48 * 60; m++) IslandSky.daylight(day.add(Duration(minutes: m)))];
+      double strength(double night) => ((night - .4) / .6).clamp(0, 1);
+      for (var i = 1; i < l.length; i++) {
+        final a = l[i - 1], b = l[i];
+        expect((b.night - a.night).abs(), lessThan(.02), reason: 'Minute $i');
+        expect((b.glow - a.glow).abs(), lessThan(.04), reason: 'Minute $i');
+        // Richtungen springen nie, solange ihr Licht zu sehen ist
+        if (a.glow > 0 && b.glow > 0) expect((b.sun - a.sun).abs(), lessThan(.02), reason: 'Sonne, Minute $i');
+        if (strength(a.night) > 0 && strength(b.night) > 0) expect((b.moon - a.moon).abs(), lessThan(.02), reason: 'Mond, Minute $i');
+      }
+      final today = l.take(24 * 60);
+      expect(today.where((x) => x.evening > .3).length, inInclusiveRange(100, 140)); // rund zwei Stunden Abendrot
+      expect(today.where((x) => x.night > .02 && x.night < .98).length, inInclusiveRange(180, 240)); // je bis zu zwei Stunden
+    });
+  }
+
+  test('Regen fällt nur aus einem Teil der Wolken', () {
+    final wet = [for (var i = 0; i < 26; i++) IslandSky.cloudRain(i, 1, 0)].where((x) => x > 0).length;
+    final stormy = [for (var i = 0; i < 26; i++) IslandSky.cloudRain(i, 1, 1)].where((x) => x > 0).length;
+    expect(wet, inInclusiveRange(5, 10));
+    expect(stormy, inInclusiveRange(wet + 1, 20));
   });
 
   test('Flugzeug, Wal und kenterndes Segelboot kommen regelmäßig vor', () {
