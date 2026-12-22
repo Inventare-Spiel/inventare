@@ -7,6 +7,7 @@ import 'avatar.dart';
 import 'backtest.dart';
 import 'estate.dart';
 import 'friends.dart';
+import 'world_port.dart';
 import 'league.dart';
 import 'leagues_overview.dart';
 import 'learn.dart';
@@ -154,6 +155,16 @@ final helpTopics = <HelpTopic>[
       'upgrade',
     ],
     const HelpTarget(2),
+  ),
+  HelpTopic(
+    'world_port',
+    Icons.anchor,
+    'Welthafen',
+    'World port',
+    'Tab „Insel“, unter den Gebäuden oder weit herausgezoomt auf dem Festland. Tauscht Münzen gegen LP, offen ab Liga Legendär.',
+    '“Island” tab, below the buildings or on the mainland when zoomed out. Trades coins for league points, opens in the Legendary league.',
+    ['welthafen', 'hafen', 'tauschen', 'umtauschen', 'muenzen', 'lp', 'liga punkte', 'festland', 'harbor', 'trade', 'exchange', 'league points'],
+    HelpTarget(2, sheet: (c) => showWorldPort(c)),
   ),
   HelpTopic(
     'bricks',

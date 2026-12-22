@@ -1,7 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inventare/data/cloud.dart';
 import 'package:inventare/data/duels.dart';
+import 'package:inventare/logic/cohort.dart';
+import 'package:inventare/logic/league.dart';
 import 'package:inventare/logic/match.dart';
 import 'package:inventare/models.dart';
 import 'package:inventare/screens/matchmaking.dart';
@@ -22,6 +26,7 @@ class FakeServer {
 class _M {
   final List<String> players;
   DateTime start;
+  late DateTime end = matchEnd(start);
   final depots = <List<Map<String, dynamic>>>[[], []];
   final capital = [0.0, 0.0];
   final done = [false, false];
@@ -69,7 +74,8 @@ class FakeDuels implements DuelService {
           ServerMatch(
             id: e.key,
             start: e.value.start,
-            isOver: !DateTime.now().isBefore(e.value.start.add(const Duration(hours: 24))),
+            end: e.value.end,
+            isOver: !DateTime.now().isBefore(e.value.end),
             myCapital: e.value.capital[i],
             theirCapital: e.value.capital[1 - i],
             mine: depotFromServer(e.value.depots[i]),
@@ -126,6 +132,7 @@ Future<AppState> player(FakeServer s, String id) async {
 void rewind(FakeServer s, Duration d, List<AppState> apps) {
   for (final m in s.matches.values) {
     m.start = m.start.subtract(d);
+    m.end = m.end.subtract(d);
     for (final depot in m.depots) {
       for (final x in depot) {
         x['at'] = DateTime.parse(x['at'] as String).subtract(d).toIso8601String();
@@ -135,7 +142,7 @@ void rewind(FakeServer s, Duration d, List<AppState> apps) {
   for (final app in apps) {
     for (var i = 0; i < app.matches.length; i++) {
       final m = app.matches[i];
-      app.matches[i] = Match.fromJson({...m.toJson(), 's': m.start.subtract(d).toIso8601String()});
+      app.matches[i] = Match.fromJson({...m.toJson(), 's': m.start.subtract(d).toIso8601String(), 'e': m.end.subtract(d).toIso8601String()});
     }
   }
 }
@@ -218,6 +225,47 @@ void main() {
     s.offline = true;
     final r = await a.findMatchOpponent();
     expect(r.opponent!.isBot, isTrue);
+  });
+
+  test('Liga-Ende: Die alte Woche wartet mit der Abrechnung auf das letzte Duell', () async {
+    final s = FakeServer();
+    final prev = currentSeason(DateTime.now().subtract(const Duration(days: 7)));
+    // Duell der alten Woche, das gerade mit der Liga geendet hat, ohne Verbindung zum Server
+    final duel = Match(
+      id: 'srv0',
+      opponent: 'Spieler B',
+      opponentId: 'B',
+      rival: const {'id': 'B'},
+      start: prev.end.subtract(const Duration(hours: 3)),
+      endsAt: DateTime.now().subtract(const Duration(minutes: 1)),
+      mine: const [],
+      theirs: const [],
+    );
+    final g = LeagueGroup(id: 'test-old', season: prev.id, tier: Tier.bronze, startDay: prev.start, end: prev.end);
+    SharedPreferences.setMockInitialValues({
+      'disclaimer': true,
+      'lang': 'de',
+      'name': 'A',
+      'introDone': true,
+      'seasonSeen': prev.id,
+      'leagueGroup': jsonEncode(g.toJson()),
+      'matches': jsonEncode([duel.toJson()]),
+    });
+    final app = AppState();
+    await app.init();
+    expect(app.lastSeason, isNull);
+    expect((await app.ensureGroup()).id, g.id, reason: 'bleibt so lange in der alten Gruppe');
+    // Verbindung ist wieder da
+    s.matches['srv0'] = _M(['A', 'B'], duel.start)
+      ..end = duel.end
+      ..capital.setAll(0, [matchCapital, matchCapital]);
+    app.duelService = FakeDuels(s, 'A');
+    await app.syncDuels(force: true);
+    await app.settleMatches();
+    expect(app.matches.single.settled, isTrue);
+    expect(app.seasonRecord[prev.id]!.fold<int>(0, (a, b) => a + b), 1);
+    expect(app.lastSeason!.season, prev.id);
+    expect((await app.ensureGroup()).season, currentSeason().id);
   });
 
   testWidgets('Niemand da: nach 15 Sekunden ein Bot, Abbrechen nimmt aus der Warteschlange', (tester) async {

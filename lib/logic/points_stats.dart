@@ -42,7 +42,7 @@ PointsStats pointsStats(List<Match> matches, Perks perks) {
   var w = 0, l = 0, d = 0, n = 0;
   for (final m in matches.where((m) => m.settled && m.finalMine != null)) {
     n++;
-    final sc = scoreMatch(myReturn: m.finalMine!, oppReturn: m.finalTheirs!, benchReturn: m.finalBench ?? 0, perks: perks);
+    final sc = scoreMatch(myReturn: m.finalMine!, oppReturn: m.finalTheirs!, benchReturn: m.finalBench ?? 0, perks: perks, portBonus: m.portBonus);
     switch (sc.outcome) {
       case MatchOutcome.win:
         w++;

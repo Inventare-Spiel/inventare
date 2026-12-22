@@ -87,7 +87,20 @@ const buildings = [
     0xFF5B64C9,
     6,
   ),
-  Building('port', 'Handelshafen', 'Trading harbor', 'Welthandel: +5 LP je Stufe, wenn du den Welt-ETF schlägst', 'World trade: +5 LP per level when you beat the world ETF', 35, 2, 3, 1, 0xFFBFE6FF, 0xFF3F7CFF, 8),
+  Building(
+    'port',
+    'Handelshafen',
+    'Trading harbor',
+    'Welthandel: +5 LP je Stufe, wenn du den Welt-ETF schlägst',
+    'World trade: +5 LP per level when you beat the world ETF',
+    35,
+    2,
+    3,
+    1,
+    0xFFBFE6FF,
+    0xFF3F7CFF,
+    8,
+  ),
   Building(
     'bourse',
     'Börse',
@@ -106,8 +119,8 @@ const buildings = [
     'parl',
     'Parlament',
     'Parliament',
-    'Fördermittel: +2 Münzen je Stufe zum Saisonende, wenn du mitgespielt hast',
-    'Subsidies: +2 coins per level at season end if you played',
+    'Fördermittel: +4 LP je Stufe für jedes beendete Match, dazu +2 Münzen je Stufe zum Saisonende',
+    'Subsidies: +4 LP per level for every finished match, plus +2 coins per level at season end',
     45,
     4,
     0,
@@ -159,6 +172,17 @@ class Bricks {
   static const starter = 30; // Startguthaben, damit man sofort bauen kann
 }
 
+/// Welthafen auf dem Festland, offen ab Liga Legendär: Münzen gegen LP bei einem Sieg im nächsten Match.
+class WorldPort {
+  static const cost = 20; // Münzen
+  static const bonus = 20; // LP bei Sieg
+
+  // Alle Texte zur Belohnung stehen nur hier. Wirkung: Match.portBonus in scoreMatch.
+  static String reward(String lang) => '+$bonus LP';
+  static String rewardWhen(String lang) => lang == 'en' ? 'if you win your next match' : 'bei Sieg im nächsten Match';
+  static String offer(String lang) => lang == 'en' ? 'Trade coins for league points' : 'Münzen gegen LP tauschen';
+}
+
 /// Fähigkeiten, die sich aus den Gebäudestufen ergeben.
 class Perks {
   final Map<String, int> levels;
@@ -194,6 +218,9 @@ class Perks {
 
   /// Zusätzliche Münzen am Saisonende (mindestens ein beendetes Match).
   int get seasonEndBonusCoins => 2 * _l('parl');
+
+  /// Feste LP für jedes beendete Match, egal wie es ausgeht (Parlament).
+  int get matchPoints => 4 * _l('parl');
   int get estateValue => buildings.fold(0, (a, b) => a + _l(b.id) * b.baseCost * 10);
 }
 
@@ -234,13 +261,10 @@ String buildingEffect(String id, int lv, String lang) {
           ? const ['Scouting: größte Position des Gegners', 'Scouting: zwei größte Positionen', 'Scouting: drei größte Positionen']
           : const ["Scouting: opponent's largest position", 'Scouting: two largest positions', 'Scouting: three largest positions'])[(lv - 1).clamp(0, 2)],
     'port' => de ? '+${5 * lv} LP, wenn du den Welt-ETF schlägst' : '+${5 * lv} LP when you beat the world ETF',
-    'cb' =>
-      de
-          ? '$lv ${pl('Niederlage', 'Niederlagen')} pro Saison ohne Minuspunkte'
-          : '$lv ${pl('loss', 'losses')} per season without minus points',
+    'cb' => de ? '$lv ${pl('Niederlage', 'Niederlagen')} pro Saison ohne Minuspunkte' : '$lv ${pl('loss', 'losses')} per season without minus points',
     'bourse' => de ? '+${5 * lv} % auf alle Siegpunkte' : '+${5 * lv} % on all win points',
     'corp' => de ? '+${3 * lv} LP je Sieg' : '+${3 * lv} LP per win',
-    'parl' => de ? '+${2 * lv} Münzen zum Saisonende' : '+${2 * lv} coins at season end',
+    'parl' => de ? '+${4 * lv} LP pro Match · +${2 * lv} Münzen zum Saisonende' : '+${4 * lv} LP per match · +${2 * lv} coins at season end',
     _ => '',
   };
 }

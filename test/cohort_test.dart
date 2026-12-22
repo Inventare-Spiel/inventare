@@ -110,6 +110,13 @@ void main() {
     expect(total(b6), greaterThan(total(b0) * 2));
   });
 
+  test('Mit der Liga enden auch alle Bot-Matches vom Sonntag', () {
+    final mon = LeagueGroup.forNow(Tier.gold, now: DateTime(2026, 12, 14, 8));
+    int played(DateTime at) => groupBots(mon, groupSize - 1, at: at).fold(0, (a, b) => a + b.record.fold<int>(0, (x, y) => x + y));
+    expect(played(mon.end), greaterThan(played(mon.end.subtract(const Duration(minutes: 1)))));
+    expect(groupBots(mon, groupSize - 1, at: mon.end).every((b) => b.live == 0), isTrue);
+  });
+
   test('Schon am ersten Tag: laufende Bot-Matches stehen als Live-Prognose in der Tabelle', () {
     final mon = LeagueGroup.forNow(Tier.bronze, now: DateTime(2026, 12, 21, 8));
     final bots = groupBots(mon, groupSize - 1, at: DateTime(2026, 12, 21, 15, 30));
