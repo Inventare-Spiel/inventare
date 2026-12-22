@@ -260,14 +260,14 @@ class Music {
   Future<void> levelUp({bool duck = false}) => _solo('audio/levelup.mp3', 0.7, 1830, duck: duck);
 
   /// Liga-Aufstieg: Pauken und Fanfare.
-  Future<void> promotion() => _solo('audio/aufstieg.mp3', 0.8, 3450);
+  Future<void> promotion({bool duck = false}) => _solo('audio/aufstieg.mp3', 0.8, 3450, duck: duck);
 
   /// Match-Auswertung: weicher Blubb je LP-Zeile, Glitzer je XP-Zeile, Aufsteigen der XP-Leiste,
   /// Münzklang für Bausteine, zwei tiefe Töne bei einer Niederlage.
-  Future<void> lpPop() => _solo('audio/lp-pop.mp3', 0.45, 1650);
+  Future<void> lpPop({bool duck = false}) => _solo('audio/lp-pop.mp3', 0.45, 1650, duck: duck);
   Future<void> xpGain({bool duck = false}) => _solo('audio/xp.mp3', 0.45, 3240, duck: duck);
   Future<void> xpFill({bool duck = false}) => _solo('audio/fuellen.mp3', 0.35, 1340, duck: duck);
-  Future<void> bricksGain() => _solo('audio/bausteine.mp3', 0.45, 2430);
+  Future<void> bricksGain({bool duck = false}) => _solo('audio/bausteine.mp3', 0.45, 2430, duck: duck);
   Future<void> defeat() => _solo('audio/niederlage.mp3', 0.5, 3840);
 
   /// Sieg in der Match-Auswertung: Pauke, Bläser-Akkord und Becken.

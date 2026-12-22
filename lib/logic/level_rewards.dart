@@ -37,7 +37,7 @@ class LevelUnlock {
   final RewardKind kind;
   final String de, en;
   final bool big; // besonders wichtig (Titel, Gebäude, Extras)
-  final String? id; // Profilbild- oder Rahmen-ID für die Bild-Vorschau
+  final String? id; // Profilbild-, Rahmen-, Titel- oder Gebäude-ID für die Bild-Vorschau
   const LevelUnlock(this.kind, this.de, this.en, {this.big = false, this.id});
   String text(String lang) => lang == 'en' ? en : de;
 }
@@ -47,10 +47,10 @@ List<LevelUnlock> levelUnlocks(int level) {
   final u = <LevelUnlock>[];
   if (level == maxLevel) u.add(const LevelUnlock(RewardKind.crown, 'Höchster Rang: Orakel mit 3 Sternen', 'Top rank: Oracle with 3 stars', big: true));
   for (final t in titles.where((t) => t.level == level && level > 1)) {
-    u.add(LevelUnlock(RewardKind.title, 'Neuer Titel: ${t.de}', 'New title: ${t.en}', big: true));
+    u.add(LevelUnlock(RewardKind.title, 'Neuer Titel: ${t.de}', 'New title: ${t.en}', big: true, id: t.id));
   }
   for (final b in buildings.where((b) => b.levelReq == level && level > 1)) {
-    u.add(LevelUnlock(RewardKind.building, 'Neues Gebäude: ${b.de}', 'New building: ${b.en}', big: true));
+    u.add(LevelUnlock(RewardKind.building, 'Neues Gebäude: ${b.de}', 'New building: ${b.en}', big: true, id: b.id));
   }
   for (final p in portraits.where((p) => p.rank > 1 && levelOfRank(p.rank) == level)) {
     u.add(LevelUnlock(RewardKind.portrait, 'Profilbild: ${p.de}', 'Avatar: ${p.en}', big: p.rank >= 5, id: p.id));
@@ -76,4 +76,14 @@ List<LevelUnlock> levelUnlocks(int level) {
     u.add(const LevelUnlock(RewardKind.start, 'Start: 4 Gebäude, 2 Profilbilder', 'Start: 4 buildings, 2 avatars'));
   }
   return u;
+}
+
+/// Alles, was der Sprung von [from] auf [to] bringt (meist ein Level, bei viel XP auch mehrere), Münzen zusammengezählt.
+List<LevelUnlock> unlocksBetween(int from, int to) {
+  if (to - from <= 1) return levelUnlocks(to);
+  final coins = [for (var l = from + 1; l <= to; l++) levelBricks(l)].fold(0, (a, b) => a + b);
+  return [
+    for (var l = to; l > from; l--) ...levelUnlocks(l).where((u) => u.kind != RewardKind.coins),
+    if (coins > 0) LevelUnlock(RewardKind.coins, '+$coins Münzen', '+$coins coins', big: coins >= 15),
+  ];
 }

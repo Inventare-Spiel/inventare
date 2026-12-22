@@ -113,7 +113,8 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('achReward')), findsNothing);
     expect(find.byKey(const Key('celebration')), findsOneWidget);
-    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(seconds: 4)); // Feier läuft ganz ab
     await tester.tapAt(const Offset(200, 500));
     await tester.pump();
     expect(app.achReady, {'fire'});

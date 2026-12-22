@@ -56,13 +56,14 @@ final Map<String, CloudProfile> cloudProfiles = {};
 /// Etwas zum Feiern: neues Level oder Liga-Aufstieg (Animation mit Geräusch).
 class Celebration {
   final int? level; // neues Level
+  final int fromLevel; // Level davor
   final Tier? tier; // neue Liga
   final int bricks; // Belohnung, die dabei gutgeschrieben wurde
   final SeasonResult? season; // Liga-Belohnung zum Saisonende
   final String? frameId; // dabei neu freigeschalteter Rahmen
-  const Celebration.level(int this.level, {this.bricks = 0}) : tier = null, season = null, frameId = null;
-  const Celebration.promotion(Tier this.tier, {this.bricks = 0}) : level = null, season = null, frameId = null;
-  const Celebration.season(SeasonResult this.season, {this.bricks = 0, this.frameId}) : level = null, tier = null;
+  const Celebration.level(int this.level, {int? from}) : fromLevel = from ?? level - 1, bricks = 0, tier = null, season = null, frameId = null;
+  const Celebration.promotion(Tier this.tier, {this.bricks = 0}) : level = null, fromLevel = 0, season = null, frameId = null;
+  const Celebration.season(SeasonResult this.season, {this.bricks = 0, this.frameId}) : level = null, fromLevel = 0, tier = null;
 }
 
 /// Ein Kauf oder die Depot-Wahl gegen einen echten Spieler kam nicht beim Server an und gilt darum nicht.
@@ -1388,7 +1389,7 @@ class AppState extends ChangeNotifier {
   void _gainXp(int amount) {
     final before = level, passBefore = passTier;
     xp += amount;
-    if (level > before && _prefs != null && !_loading) celebrations.add(Celebration.level(level, bricks: levelBricks(level)));
+    if (level > before && _prefs != null && !_loading) celebrations.add(Celebration.level(level, from: before));
     for (var l = before + 1; l <= level; l++) {
       bricks += levelBricks(l);
       switch (levelPerk(l)) {
