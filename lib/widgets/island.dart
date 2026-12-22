@@ -55,7 +55,15 @@ class IslandView extends StatefulWidget {
     this.tabIndex = 2,
     this.onCoin,
     this.clockOffset,
+    this.worldPortOpen = false,
   });
+
+  /// Welthafen auf dem Festland: freigeschaltet oder noch mit Schloss.
+  final bool worldPortOpen;
+
+  /// Lage des Welthafens (viewBox in tools/art/world_port.js).
+  static const worldPortRect = Rect.fromLTWH(145, 545, 280, 202);
+  static String worldPortAsset(bool open) => 'assets/island/welthafen${open ? '' : '_zu'}.svg';
 
   static const vw = 420.0, vh = 300.0;
   static const ox = 170.0, oy = 88.0, tw = 40.0, th = 20.0;
@@ -140,7 +148,7 @@ class _IslandViewState extends State<IslandView> with TickerProviderStateMixin {
 
   List<String> get _paths => [
     'assets/island/base.svg',
-    if (widget.seaArea != null) ...IslandSky.mainland.keys,
+    if (widget.seaArea != null) ...[...IslandSky.mainland.keys, IslandView.worldPortAsset(widget.worldPortOpen)],
     for (final b in buildings) IslandView.spriteFor(b, widget.levels[b.id] ?? 0, widget.playerLevel),
     for (final d in IslandView.decor) 'assets/buildings/${d.$1}.svg',
   ];
@@ -230,6 +238,7 @@ class _IslandViewState extends State<IslandView> with TickerProviderStateMixin {
                 painter: IslandPainter(
                   sea: widget.sea,
                   seaArea: widget.seaArea,
+                  worldPortOpen: widget.worldPortOpen,
                   daylight: IslandSky.daylight(widget.daytime ?? DateTime.now()),
                   sprites: sprites,
                   sel: sel,
@@ -273,10 +282,12 @@ class IslandPainter extends CustomPainter {
   final double dpr; // Bildschirm-Pixeldichte, für scharfe Bitmaps
   final bool sea;
   final Rect? seaArea;
+  final bool worldPortOpen;
   final (double, double) daylight; // Dunkelheit, Abendrot
   IslandPainter({
     this.sea = true,
     this.seaArea,
+    this.worldPortOpen = false,
     this.daylight = (0, 0),
     this.dpr = 2,
     required this.sprites,
@@ -324,6 +335,10 @@ class IslandPainter extends CustomPainter {
         final pic = _pics[e.key];
         if (pic == null || !seaArea!.overlaps(e.value)) continue;
         _drawSvg(canvas, e.key, pic, math.min(k * dpr, 1.4), origin: e.value.topLeft);
+      }
+      final port = IslandView.worldPortAsset(worldPortOpen), pic = _pics[port];
+      if (pic != null && seaArea!.overlaps(IslandView.worldPortRect)) {
+        _drawSvg(canvas, port, pic, k * dpr, origin: IslandView.worldPortRect.topLeft);
       }
       SeaLife.drawMainland(canvas, t);
     }

@@ -59,6 +59,7 @@ String _ppEn(double x) => '${x >= 0 ? '+' : '−'}${(x.abs() * 100).toStringAsFi
 
 /// Punkte für ein Match. Renditen als Anteil (0.031 = +3,1 %).
 /// [streakBefore]: Siege in Folge vor diesem Match. [bailout]: Rettungsschirm verfügbar.
+/// [portBonus]: im Welthafen für dieses Match getauschte LP, gibt es nur bei einem Sieg.
 MatchScore scoreMatch({
   required double myReturn,
   required double oppReturn,
@@ -66,6 +67,7 @@ MatchScore scoreMatch({
   Perks perks = const Perks({}),
   int streakBefore = 0,
   bool bailout = false,
+  int portBonus = 0,
 }) {
   final margin = myReturn - oppReturn;
   final steps = (margin.abs() / Lp.step + 1e-9).floor();
@@ -99,6 +101,7 @@ MatchScore scoreMatch({
       final s = min(Lp.maxStreak, streakBefore + 1);
       lines.add(ScoreLine('Bullen-Platz: ${s}er-Serie', 'Bull plaza: $s-win streak', perks.streakBonus * s, fromBuilding: true));
     }
+    if (portBonus > 0) lines.add(ScoreLine('Welthafen: Sieg-Bonus', 'World port: win bonus', portBonus, fromBuilding: true));
     xp = MatchRewards.xpWin;
     bricks = MatchRewards.bricksWin;
   } else {
@@ -185,6 +188,7 @@ class Match {
   final List<MatchLeg> legs;
   final int freeOrdersLeft;
   final double feesPaid; // EUR, mindern die eigene Rendite
+  final int portBonus; // LP bei Sieg, vor dem Match im Welthafen getauscht
   final int? settledLp; // gesetzt, sobald das Match abgerechnet ist
   final double? finalMine, finalTheirs, finalBench;
 
@@ -207,6 +211,7 @@ class Match {
     this.legs = const [],
     this.freeOrdersLeft = freeOrdersPerMatch,
     this.feesPaid = 0,
+    this.portBonus = 0,
     this.settledLp,
     this.finalMine,
     this.finalTheirs,
@@ -276,6 +281,7 @@ class Match {
     legs: legs ?? this.legs,
     freeOrdersLeft: freeOrdersLeft ?? this.freeOrdersLeft,
     feesPaid: feesPaid ?? this.feesPaid,
+    portBonus: portBonus,
     settledLp: settledLp ?? this.settledLp,
     finalMine: finalMine ?? this.finalMine,
     finalTheirs: finalTheirs ?? this.finalTheirs,
@@ -298,6 +304,7 @@ class Match {
     if (legs.isNotEmpty) 'lg': legs.map((l) => l.toJson()).toList(),
     'f': freeOrdersLeft,
     'fee': feesPaid,
+    if (portBonus > 0) 'pb': portBonus,
     if (settledLp != null) 'lp': settledLp,
     if (finalMine != null) 'fm': finalMine,
     if (finalTheirs != null) 'ft': finalTheirs,
@@ -325,6 +332,7 @@ class Match {
     legs: [for (final e in (j['lg'] as List? ?? const [])) MatchLeg.fromJson(Map<String, dynamic>.from(e as Map))],
     freeOrdersLeft: (j['f'] as num).toInt(),
     feesPaid: (j['fee'] as num?)?.toDouble() ?? 0,
+    portBonus: (j['pb'] as num?)?.toInt() ?? 0,
     settledLp: (j['lp'] as num?)?.toInt(),
     finalMine: (j['fm'] as num?)?.toDouble(),
     finalTheirs: (j['ft'] as num?)?.toDouble(),

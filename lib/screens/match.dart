@@ -18,7 +18,7 @@ import '../widgets/player_card.dart';
 String lpText(int v) => '${v > 0 ? '+' : ''}${dec(v.toDouble(), 0)} LP';
 
 /// Hochrechnung bzw. Ergebnis eines Matches mit den aktuellen Gebäude-Boni.
-MatchScore projectScore(AppState app, Match m, (double, double, double) r) => app.projectMatch(r.$1, r.$2, r.$3);
+MatchScore projectScore(AppState app, Match m, (double, double, double) r) => app.projectMatch(m, r.$1, r.$2, r.$3);
 
 /// Balken: grüner Anteil = eigener Vorsprung.
 class VsBar extends StatelessWidget {
@@ -93,7 +93,10 @@ class MatchScreen extends StatelessWidget {
                           ],
                         ),
                         Expanded(
-                          child: GestureDetector(onTap: () => showPlayerCard(context, opp, match: m), child: _side(context, opp, r.$2)),
+                          child: GestureDetector(
+                            onTap: () => showPlayerCard(context, opp, match: m),
+                            child: _side(context, opp, r.$2),
+                          ),
                         ),
                       ],
                     ),
@@ -145,7 +148,7 @@ class MatchScreen extends StatelessWidget {
                         child: Divider(height: 2, thickness: 2, color: p.text.withValues(alpha: .5)),
                       ),
                       _pointRow(context, app.tr('Gesamt', 'Total'), sc.total, bold: true),
-                      if (!m.settled) _whatIf(context, r, sc),
+                      if (!m.settled) _whatIf(context, m, r, sc),
                       const SizedBox(height: 10),
                       Wrap(
                         spacing: 8,
@@ -189,10 +192,7 @@ class MatchScreen extends StatelessWidget {
                       // Nur welche Werte es sind, ohne Anteil
                       if (app.perks.scouting)
                         for (final h in ([...m.theirs]..sort((a, b) => b.weight.compareTo(a.weight))).take(app.perks.scoutPositions))
-                          Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: Text(assetBySymbol(h.symbol).name),
-                          ),
+                          Padding(padding: const EdgeInsets.only(top: 6), child: Text(assetBySymbol(h.symbol).name)),
                       if (!app.perks.scouting)
                         Label(app.tr('Bau den Bankturm, um Positionen deines Gegners zu sehen.', "Build the bank tower to see your opponent's positions.")),
                     ],
@@ -230,14 +230,14 @@ class MatchScreen extends StatelessWidget {
   }
 
   /// „Das holst du noch raus“: wie viele Punkte ein bisschen mehr Vorsprung bringt.
-  Widget _whatIf(BuildContext context, (double, double, double) r, MatchScore sc) {
+  Widget _whatIf(BuildContext context, Match m, (double, double, double) r, MatchScore sc) {
     final app = context.app;
     final p = context.pal;
     final lead = r.$1 >= r.$2;
     final rows = <(String, int)>[
       if (lead) (app.tr('+0,1 %-P. Vorsprung', '+0.1 pp lead'), Lp.winPerStep),
       if (!lead) (app.tr('0,1 %-P. aufholen', 'Catch up 0.1 pp'), -Lp.lossPerStep),
-      if (!lead) (app.tr('Sieg', 'Win'), Lp.win + app.perks.winPoints + (r.$1 > r.$3 ? Lp.beatBenchmark + app.perks.benchBonus : 0) - sc.total),
+      if (!lead) (app.tr('Sieg', 'Win'), Lp.win + m.portBonus + app.perks.winPoints + (r.$1 > r.$3 ? Lp.beatBenchmark + app.perks.benchBonus : 0) - sc.total),
       if (r.$1 <= r.$3) (app.tr('Welt-ETF schlagen', 'Beat the world ETF'), Lp.beatBenchmark + app.perks.benchBonus),
     ];
     return Container(

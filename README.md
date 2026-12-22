@@ -48,6 +48,8 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   ergibt (z. B. Welt-ETF-Fan, Aktienliebhaber, Krypto-Fan, Goldgräber, Hebel-Held).
   - Konzernzentrale: +3 LP je Stufe für jeden Sieg. Alle starten mit 10.000 €, es zählt nur die Rendite.
   - Parlament: +2 Münzen je Stufe zum Saisonende.
+  - Welthafen (Festland gegenüber der Insel, lib/screens/world_port.dart, Grafik tools/art/world_port.js): offen, sobald einmal Liga
+    Legendär erreicht ist. Tauscht 20 Münzen gegen +20 LP, wenn man das nächste Match gewinnt, höchstens einmal pro Match.
   - Jedes Gebäude hat 3 Stufen mit eigenem Design (klein, ausgebaut, prachtvoll).
   - Freischaltung nach Spieler-Level: zum Start 4 Gebäude (Handelssaal, Bullen-Platz, Tresorbank, Akademie),
     dann Fondshaus (Lv 3), Konzernzentrale (5), Bankturm (6), Handelshafen (8), Parlament (10), Zentralbank (12), Börse (15).

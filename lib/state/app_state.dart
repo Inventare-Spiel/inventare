@@ -328,7 +328,7 @@ class AppState extends ChangeNotifier {
       if (m.settled || m.isOver() || currentSeason(m.end).id != g.season) continue;
       final (a, b, c) = matchPaths(m);
       final me = a.length == 1 ? 0 - m.feesPaid / m.capital : a.last;
-      final sc = projectMatch(me, b.last, c.last);
+      final sc = projectMatch(m, me, b.last, c.last);
       mine += sc.total;
       if (m.opponentIsBot) {
         final id = m.opponentId ?? 'bot_${m.opponent}';
@@ -342,9 +342,9 @@ class AppState extends ChangeNotifier {
   static int _botLive(BotStanding b, Map<String, int> vsMe, bool live) => live ? (vsMe[b.bot.id] ?? 0) + b.live : 0;
 
   /// Hochrechnung eines Matches mit den aktuellen Gebäude-Boni.
-  MatchScore projectMatch(double me, double opp, double bench) {
+  MatchScore projectMatch(Match m, double me, double opp, double bench) {
     final bailout = (bailoutsUsed[seasonId] ?? 0) < perks.bailoutsPerSeason && me < opp - Lp.drawBand;
-    return scoreMatch(myReturn: me, oppReturn: opp, benchReturn: bench, perks: perks, streakBefore: winStreak, bailout: bailout);
+    return scoreMatch(myReturn: me, oppReturn: opp, benchReturn: bench, perks: perks, streakBefore: winStreak, bailout: bailout, portBonus: m.portBonus);
   }
 
   LeagueStatus _buildStatus(LeagueGroup g, List<GroupMember> humans, {DateTime? at, String? season, bool live = true}) {
@@ -450,6 +450,7 @@ class AppState extends ChangeNotifier {
     streak = _prefs!.getInt('streak') ?? 0;
     lastActiveDay = _prefs!.getString('lastDay');
     bricks = _prefs!.getInt('bricks') ?? Bricks.starter;
+    worldPortBooked = _prefs!.getBool('worldPortBooked') ?? false;
     final es = _prefs!.getString('estate');
     estate = es != null ? Map<String, int>.from(jsonDecode(es) as Map) : {'trade': 1};
     doneMissions = (_prefs!.getStringList('missions') ?? []).toSet();
@@ -972,7 +973,11 @@ class AppState extends ChangeNotifier {
       }
       if (r.isOver) _duelsOver.add(r.id);
       if (i < 0) {
-        await _createMatch(Player(id: r.opponent.id, name: r.opponent.name, lp: r.opponent.lp, tier: tier), const [], server: r);
+        await _createMatch(
+          Player(id: r.opponent.id, name: r.opponent.name, lp: r.opponent.lp, tier: tier),
+          const [],
+          server: r,
+        );
         changed = true;
         continue;
       }
@@ -1011,6 +1016,23 @@ class AppState extends ChangeNotifier {
     final pick = near[Random().nextInt(min(5, near.length))];
     final b = pick.bot;
     return Player(id: b.id, name: b.name, lp: pick.lp, tier: tier, isBot: true, strategy: b.strategy, matchesPlayed: b.matchesPlayed);
+  }
+
+  /// Welthafen: offen, sobald einmal Liga Legendär erreicht wurde (auch nach einem Abstieg).
+  bool get worldPortOpen => tier == Tier.legendary || seasonHistory.any((s) => s.tier == Tier.legendary);
+
+  /// Getauschter LP-Bonus wartet auf das nächste Match.
+  bool worldPortBooked = false;
+
+  /// Tauscht Münzen gegen LP bei einem Sieg im nächsten Match. false, wenn zu, schon gebucht oder zu wenig Münzen.
+  Future<bool> tradeAtWorldPort() async {
+    if (!worldPortOpen || worldPortBooked || bricks < WorldPort.cost) return false;
+    worldPortBooked = true;
+    bricks -= WorldPort.cost;
+    await _prefs?.setBool('worldPortBooked', true);
+    await _prefs?.setInt('bricks', bricks);
+    notifyListeners();
+    return true;
   }
 
   /// Startet direkt ein Match mit fertigem Depot (Testlabor, „Im Match nutzen“).
@@ -1091,10 +1113,13 @@ class AppState extends ChangeNotifier {
       theirFee: server?.theirs.fee ?? 0,
       theirLegs: server?.theirs.legs ?? const [],
       rival: server?.opponent.toRow(),
+      portBonus: worldPortBooked ? WorldPort.bonus : 0,
       freeOrdersLeft: freeOrdersPerMatch + perks.extraFreeOrders + bonusOrders,
     );
     bonusOrders = 0;
     await _prefs?.setInt('bonusOrders', 0);
+    worldPortBooked = false;
+    await _prefs?.setBool('worldPortBooked', false);
     matches.insert(0, m);
     await _saveMatches();
     track('match-gestartet', 'Match gestartet');
@@ -1196,7 +1221,7 @@ class AppState extends ChangeNotifier {
       final i = matches.indexWhere((x) => x.id == m.id); // ein Abgleich kann inzwischen ein Match eingefügt haben
       final sid = currentSeason(m.end).id;
       final bailout = (bailoutsUsed[sid] ?? 0) < perks.bailoutsPerSeason && me < opp - Lp.drawBand;
-      final sc = scoreMatch(myReturn: me, oppReturn: opp, benchReturn: bench, perks: perks, streakBefore: winStreak, bailout: bailout);
+      final sc = scoreMatch(myReturn: me, oppReturn: opp, benchReturn: bench, perks: perks, streakBefore: winStreak, bailout: bailout, portBonus: m.portBonus);
       if (bailout) bailoutsUsed[sid] = (bailoutsUsed[sid] ?? 0) + 1;
       seasonLp[sid] = (seasonLp[sid] ?? 0) + sc.total;
       final rec = seasonRecord[sid] ?? [0, 0, 0];
