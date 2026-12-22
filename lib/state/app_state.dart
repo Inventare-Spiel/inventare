@@ -1083,7 +1083,7 @@ class AppState extends ChangeNotifier {
       legs: server?.mine.legs ?? const [],
       feesPaid: (server?.mine.fee ?? 0) * capital,
       theirs: server?.theirs.holdings ?? _botPortfolio(opp),
-      theirCapital: server?.theirCapital ?? matchCapital,
+      oppCapital: server?.theirCapital ?? matchCapital,
       theirCash: server?.theirs.cash ?? 0,
       theirFee: server?.theirs.fee ?? 0,
       theirLegs: server?.theirs.legs ?? const [],
