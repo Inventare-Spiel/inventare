@@ -139,7 +139,9 @@ class BundledPriceRepository implements PriceRepository {
 
   /// Liest die JSON-Daten (Format siehe tools/prices/fetch_monthly.py).
   factory BundledPriceRepository.fromJson(Map<String, dynamic> j) {
-    final months = [for (final m in (j['months'] as List).cast<String>()) DateTime(int.parse(m.substring(0, 4)), int.parse(m.substring(5, 7)), 1)];
+    final months = [
+      for (final m in (j['months'] as List).cast<String>()) DateTime(int.parse(m.substring(0, 4)), int.parse(m.substring(5, 7)), 1),
+    ];
     final prices = <String, List<double?>>{
       for (final e in (j['prices'] as Map<String, dynamic>).entries) e.key: [for (final v in e.value as List) (v as num?)?.toDouble()],
     };

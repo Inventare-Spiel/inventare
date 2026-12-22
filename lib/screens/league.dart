@@ -151,7 +151,12 @@ class _LeagueScreenState extends State<LeagueScreen> {
                           Label(app.tr('Siegquote · LP', 'Win rate · LP')),
                         ],
                       ),
-                      Label(app.tr('Noch ${_left(st.season.end)}', '${_left(st.season.end, en: true)} left')),
+                      Label(
+                        app.tr(
+                          'Noch ${_left(st.season.end)}',
+                          '${_left(st.season.end, en: true)} left',
+                        ),
+                      ),
                       const SizedBox(height: 6),
                       for (var i = 0; i < st.members.length; i++) ...[
                         if (i == 0 && tier.promote > 0) _zone(context, true),
@@ -323,12 +328,7 @@ class _LeagueScreenState extends State<LeagueScreen> {
           ),
           const SizedBox(height: 6),
           if (h.isEmpty)
-            Label(
-              app.tr(
-                'Noch keine Saison beendet. Am Sonntag um Mitternacht steht hier deine erste.',
-                'No season finished yet. Your first one appears here after Sunday midnight.',
-              ),
-            ),
+            Label(app.tr('Noch keine Saison beendet. Am Sonntag um Mitternacht steht hier deine erste.', 'No season finished yet. Your first one appears here after Sunday midnight.')),
           for (final r in h)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 5),

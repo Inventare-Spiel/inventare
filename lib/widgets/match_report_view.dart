@@ -39,9 +39,7 @@ class MatchReportLayer extends StatelessWidget {
                 constraints: const BoxConstraints(maxWidth: 460),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
-                  child: RepaintBoundary(
-                    child: MatchReportFlow(key: ObjectKey(r), report: r),
-                  ),
+                  child: RepaintBoundary(child: MatchReportFlow(key: ObjectKey(r), report: r)),
                 ),
               ),
             ),

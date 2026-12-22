@@ -74,9 +74,7 @@ List<BotStanding> groupBots(LeagueGroup g, int count, {DateTime? at}) {
   // Stärke je Bot: wie gut seine Depots im Schnitt laufen (Rendite-Vorteil pro Match)
   final skill = [for (var b = 0; b < count; b++) (Random(g.seed ^ (b * 7919 + 13)).nextDouble() - 0.5) * 0.006];
   final lp = List<int>.filled(count, 0);
-  final rec = [
-    for (var b = 0; b < count; b++) [0, 0, 0],
-  ];
+  final rec = [for (var b = 0; b < count; b++) [0, 0, 0]];
   void add(int b, MatchScore sc) {
     lp[b] += sc.total;
     rec[b][sc.outcome.index]++;

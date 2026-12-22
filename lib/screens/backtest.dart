@@ -49,9 +49,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
         if (h.weight > 0 && app.prices.approximatedBy(h.symbol) != null) '${h.symbol} (${app.prices.approximatedBy(h.symbol)})',
     ];
     if (approx.isNotEmpty) {
-      parts.add(
-        app.tr('Angenähert über vergleichbaren echten ETF/Index: ${approx.join(', ')}', 'Approximated by a comparable real ETF/index: ${approx.join(', ')}'),
-      );
+      parts.add(app.tr('Angenähert über vergleichbaren echten ETF/Index: ${approx.join(', ')}', 'Approximated by a comparable real ETF/index: ${approx.join(', ')}'));
     }
     if (simulated.isNotEmpty) {
       parts.add(app.tr('Ohne echte Kurse (Beispielverlauf): ${simulated.join(', ')}', 'No real prices (sample path): ${simulated.join(', ')}'));

@@ -53,7 +53,10 @@ class ReportEntry {
     opp: (j['t'] as num).toDouble(),
     bench: (j['b'] as num).toDouble(),
     outcome: MatchOutcome.values.byName(j['r'] as String),
-    lines: [for (final e in j['l'] as List) ScoreLine(e[0] as String, e[1] as String, (e[2] as num).toInt(), fromBuilding: (e as List).length > 3)],
+    lines: [
+      for (final e in j['l'] as List)
+        ScoreLine(e[0] as String, e[1] as String, (e[2] as num).toInt(), fromBuilding: (e as List).length > 3),
+    ],
     xp: (j['xp'] as num).toInt(),
     bricks: (j['br'] as num).toInt(),
     xpLines: [for (final e in (j['xl'] as List? ?? const [])) ScoreLine(e[0] as String, e[1] as String, (e[2] as num).toInt())],
@@ -140,5 +143,6 @@ List<int> botDuelResult({required double myReturn, required double botReturn, re
 }
 
 /// Duell-Ergebnisse gegen echte Spieler zum simulierten Stand eines Bots addieren.
-BotStanding withDuels(BotStanding b, List<int>? d) =>
-    d == null ? b : BotStanding(b.bot, b.lp + d[0], [b.record[0] + d[1], b.record[1] + d[2], b.record[2] + d[3]]);
+BotStanding withDuels(BotStanding b, List<int>? d) => d == null
+    ? b
+    : BotStanding(b.bot, b.lp + d[0], [b.record[0] + d[1], b.record[1] + d[2], b.record[2] + d[3]]);
