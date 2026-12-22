@@ -46,7 +46,7 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   mehrere Matches mit verschiedenen Depots spielen). Alle anderen Profile zeigen kein Depot. Sichtbar ist für alle nur die
   **ewige Top-Position** (der Wert mit dem meisten investierten Kapital über alle Matches) und der Anlegertyp, der sich daraus
   ergibt (z. B. Welt-ETF-Fan, Aktienliebhaber, Krypto-Fan, Goldgräber, Hebel-Held).
-  - Konzernzentrale: +5 € Startkapital pro Stufe in neuen Matches (ändert nur das Gebühren-Gewicht, nicht die Rendite-Wertung).
+  - Konzernzentrale: +3 LP je Stufe für jeden Sieg. Alle starten mit 10.000 €, es zählt nur die Rendite.
   - Parlament: +2 Münzen je Stufe zum Saisonende.
   - Jedes Gebäude hat 3 Stufen mit eigenem Design (klein, ausgebaut, prachtvoll).
   - Freischaltung nach Spieler-Level: zum Start 4 Gebäude (Handelssaal, Bullen-Platz, Tresorbank, Akademie),

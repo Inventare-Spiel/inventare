@@ -150,7 +150,8 @@ void main() {
     expect(r[0].matchId, r[1].matchId);
     expect(r[0].opponent!.name, 'Spieler B');
     expect(r[0].opponent!.isBot, isFalse);
-    expect(b.matches.single.capital, greaterThan(a.matches.single.capital), reason: 'Bonus der Konzernzentrale');
+    expect(b.matches.single.capital, matchCapital, reason: 'Konzernzentrale ändert das Startkapital nicht mehr');
+    expect(a.matches.single.capital, matchCapital);
     expect(a.matches.single.oppCapital, b.matches.single.capital);
     expect(b.matches.single.oppCapital, a.matches.single.capital);
     final id = r[0].matchId!;
