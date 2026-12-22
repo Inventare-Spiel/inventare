@@ -47,6 +47,13 @@ class Achievement {
   bool done(AchStats s) => value(s) >= goal;
 }
 
+/// Eben abgeholter Erfolg mit dem XP-Stand davor, für die Animation der XP-Leiste.
+class AchReward {
+  final Achievement achievement;
+  final int xpBefore;
+  const AchReward(this.achievement, this.xpBefore);
+}
+
 int _b(bool v) => v ? 1 : 0;
 
 final achievements = <Achievement>[

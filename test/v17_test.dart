@@ -104,17 +104,24 @@ void main() {
     expect(find.text('Werte aus 3 Regionen in einem Match'), findsWidgets);
     await tester.tap(find.text('Schließen'));
     await tester.pump(const Duration(milliseconds: 400));
-    final xp0 = app.xp;
     final had = app.achClaimed.contains('scholar');
     for (var i = 0; i < 5; i++) {
       await tester.runAsync(() => app.markLesson('t$i'));
     }
     final scholarXp = achievements.firstWhere((a) => a.id == 'scholar').xp;
-    if (!had) expect(app.achClaimed, contains('scholar'));
-    final after = app.xp;
-    expect(after - xp0, greaterThanOrEqualTo(had ? 0 : scholarXp));
+    expect(had, isFalse);
+    expect(app.achReady, contains('scholar'), reason: 'leuchtet, bis man ihn antippt');
+    expect(app.achClaimed, isNot(contains('scholar')));
+    final xp0 = app.xp;
     app.notifyListeners();
-    expect(app.xp, after, reason: 'nicht doppelt');
+    expect(app.xp, xp0, reason: 'XP erst beim Antippen');
+    final scholar = achievements.firstWhere((a) => a.id == 'scholar');
+    app.collectAchievement(scholar);
+    expect(app.xp, xp0 + scholarXp);
+    app.dismissAchReward();
+    app.collectAchievement(scholar);
+    app.notifyListeners();
+    expect(app.xp, xp0 + scholarXp, reason: 'nicht doppelt');
     expect(tester.takeException(), isNull);
   });
 

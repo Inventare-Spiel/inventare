@@ -8,6 +8,7 @@ import 'points_analysis.dart';
 import '../models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/ach_reward.dart';
 import '../widgets/common.dart';
 import '../widgets/install_card.dart';
 import '../widgets/tier_badge.dart';
@@ -413,10 +414,11 @@ class AchievementsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.app;
     final p = context.pal;
-    final st = app.achStats;
-    final done = achievements.where((a) => a.done(st)).toList();
-    final xpSum = done.fold(0, (s, a) => s + a.xp);
-    final show = [...done.reversed, ...achievements.where((a) => !a.done(st))].take(5).toList();
+    final done = achievements.where(app.achDone).toList();
+    final ready = done.where((a) => app.achReady.contains(a.id)).toList();
+    final xpSum = done.where((a) => app.achClaimed.contains(a.id)).fold(0, (s, a) => s + a.xp);
+    // Leuchtende zuerst, damit man sie nicht suchen muss
+    final show = [...ready.reversed, ...done.reversed.where((a) => !ready.contains(a)), ...achievements.where((a) => !done.contains(a))].take(5).toList();
     return AppCard(
       key: const Key('achCard'),
       onTap: () => showAchievementsSheet(context),
@@ -444,54 +446,30 @@ class AchievementsCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 2),
-          Label(app.tr('$xpSum XP verdient · antippen für alle', '$xpSum XP earned · tap to see all')),
+          Label(
+            ready.isEmpty
+                ? app.tr('$xpSum XP verdient · antippen für alle', '$xpSum XP earned · tap to see all')
+                : app.tr('Geschafft! Tippe auf das leuchtende Abzeichen.', 'Done! Tap the glowing badge.'),
+          ),
           const SizedBox(height: 10),
           Row(
             children: [
-              for (final a in show) ...[_AchMedal(a: a, done: a.done(st), size: 46), const SizedBox(width: 8)],
+              for (final a in show) ...[
+                if (ready.contains(a))
+                  GestureDetector(
+                    key: Key('medal_${a.id}'),
+                    onTap: () => app.collectAchievement(a),
+                    child: AchGlow(
+                      color: a.rank.colors.$1,
+                      child: AchMedal(a: a, done: true, size: 46),
+                    ),
+                  )
+                else
+                  AchMedal(a: a, done: done.contains(a), size: 46),
+                const SizedBox(width: 8),
+              ],
             ],
           ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Rundes Abzeichen eines Erfolgs in seiner Seltenheitsfarbe.
-class _AchMedal extends StatelessWidget {
-  final Achievement a;
-  final bool done;
-  final double size;
-  const _AchMedal({required this.a, required this.done, required this.size});
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.pal;
-    var (l, d) = a.rank.colors;
-    if (!done) {
-      l = Color.lerp(l, p.card2, .55)!;
-      d = Color.lerp(d, p.card2, .55)!;
-    }
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [l, d]),
-        border: Border.all(color: done ? Colors.white.withValues(alpha: .6) : p.line, width: done ? 2 : 1),
-        boxShadow: done ? [BoxShadow(color: a.rank.colors.$2.withValues(alpha: .45), blurRadius: 10, offset: const Offset(0, 3))] : null,
-      ),
-      child: Stack(
-        alignment: Alignment.center,
-        clipBehavior: Clip.none,
-        children: [
-          Icon(a.icon, size: size * .52, color: done ? Colors.white : p.sub),
-          if (!done)
-            Positioned(
-              right: -2,
-              bottom: -2,
-              child: Icon(Icons.lock_rounded, size: size * .3, color: p.faint),
-            ),
         ],
       ),
     );
@@ -502,7 +480,6 @@ class _AchMedal extends StatelessWidget {
 Future<void> showAchievementsSheet(BuildContext context) {
   final app = context.app;
   final p = context.pal;
-  final st = app.achStats;
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -542,7 +519,7 @@ Future<void> showAchievementsSheet(BuildContext context) {
               mainAxisSpacing: 8,
               crossAxisSpacing: 8,
               childAspectRatio: .74,
-              children: [for (final a in achievements.where((a) => a.rank == r)) _AchTile(a: a, st: st)],
+              children: [for (final a in achievements.where((a) => a.rank == r)) _AchTile(a: a)],
             ),
             const SizedBox(height: 6),
           ],
@@ -554,63 +531,70 @@ Future<void> showAchievementsSheet(BuildContext context) {
 
 class _AchTile extends StatelessWidget {
   final Achievement a;
-  final AchStats st;
-  const _AchTile({required this.a, required this.st});
+  const _AchTile({required this.a});
 
   @override
   Widget build(BuildContext context) {
     final app = context.app;
     final p = context.pal;
-    final done = a.done(st);
+    final done = app.achDone(a), ready = app.achReady.contains(a.id);
     var (l, d) = a.rank.colors;
     if (!done) {
       l = Color.lerp(l, p.card2, .55)!;
       d = Color.lerp(d, p.card2, .55)!;
     }
     final fg = done ? Colors.white : p.sub;
-    return GestureDetector(
-      key: Key('ach_${a.id}'),
-      onTap: () => showAchievementDetail(context, a, st),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(8, 10, 8, 8),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [l, d]),
-          border: Border.all(color: done ? Colors.white.withValues(alpha: .5) : p.line, width: done ? 1.5 : 1),
-          boxShadow: done ? [BoxShadow(color: a.rank.colors.$2.withValues(alpha: .45), blurRadius: 12, offset: const Offset(0, 4))] : null,
-        ),
-        child: Column(
-          children: [
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Icon(a.icon, size: 34, color: done ? Colors.white : p.sub),
-                if (!done) Positioned(right: -8, bottom: -4, child: Icon(Icons.lock_rounded, size: 14, color: p.faint)),
-              ],
+    final tile = Container(
+      padding: const EdgeInsets.fromLTRB(8, 10, 8, 8),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [l, d]),
+        border: Border.all(color: done ? Colors.white.withValues(alpha: .5) : p.line, width: done ? 1.5 : 1),
+        boxShadow: done ? [BoxShadow(color: a.rank.colors.$2.withValues(alpha: .45), blurRadius: 12, offset: const Offset(0, 4))] : null,
+      ),
+      child: Column(
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Icon(a.icon, size: 34, color: done ? Colors.white : p.sub),
+              if (!done) Positioned(right: -8, bottom: -4, child: Icon(Icons.lock_rounded, size: 14, color: p.faint)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            a.name(app.lang),
+            maxLines: 2,
+            textAlign: TextAlign.center,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: fg, height: 1.1),
+          ),
+          const Spacer(),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: done ? .25 : .15),
+              borderRadius: BorderRadius.circular(99),
             ),
-            const SizedBox(height: 6),
-            Text(
-              a.name(app.lang),
-              maxLines: 2,
-              textAlign: TextAlign.center,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: fg, height: 1.1),
-            ),
-            const Spacer(),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: done ? .25 : .15),
-                borderRadius: BorderRadius.circular(99),
-              ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
               child: Text(
-                done ? '✓ +${a.xp} XP' : '+${a.xp} XP',
+                ready
+                    ? app.tr('+${a.xp} XP abholen', 'Collect +${a.xp} XP')
+                    : done
+                    ? '✓ +${a.xp} XP'
+                    : '+${a.xp} XP',
                 style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: done ? Colors.white : a.rank.colors.$2),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
+    );
+    return GestureDetector(
+      key: Key('ach_${a.id}'),
+      onTap: ready ? () => app.collectAchievement(a) : () => showAchievementDetail(context, a, app.achStats),
+      child: ready ? AchGlow(color: a.rank.colors.$1, radius: 16, child: tile) : tile,
     );
   }
 }
@@ -619,7 +603,8 @@ class _AchTile extends StatelessWidget {
 Future<void> showAchievementDetail(BuildContext context, Achievement a, AchStats st) {
   final app = context.app;
   final p = context.pal;
-  final done = a.done(st);
+  final done = app.achDone(a);
+  final progress = done ? a.goal : a.progress(st);
   final (l, d) = a.rank.colors;
   return showDialog<void>(
     context: context,
@@ -631,7 +616,7 @@ Future<void> showAchievementDetail(BuildContext context, Achievement a, AchStats
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _AchMedal(a: a, done: done, size: 76),
+            AchMedal(a: a, done: done, size: 76),
             const SizedBox(height: 12),
             Text(a.name(app.lang), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 20)),
             const SizedBox(height: 4),
@@ -663,16 +648,11 @@ Future<void> showAchievementDetail(BuildContext context, Achievement a, AchStats
                 Expanded(
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(99),
-                    child: LinearProgressIndicator(
-                      value: a.progress(st) / a.goal,
-                      minHeight: 8,
-                      backgroundColor: p.card2,
-                      valueColor: AlwaysStoppedAnimation(d),
-                    ),
+                    child: LinearProgressIndicator(value: progress / a.goal, minHeight: 8, backgroundColor: p.card2, valueColor: AlwaysStoppedAnimation(d)),
                   ),
                 ),
                 const SizedBox(width: 10),
-                Text('${a.progress(st)} / ${a.goal}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                Text('$progress / ${a.goal}', style: const TextStyle(fontWeight: FontWeight.w800)),
               ],
             ),
             const SizedBox(height: 14),

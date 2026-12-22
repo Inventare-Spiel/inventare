@@ -228,16 +228,11 @@ class _MatchesScreenState extends State<MatchesScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            app.tr('${app.runningMatches} Matches laufen', '${app.runningMatches} matches running'),
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+            app.tr('Maximale Anzahl an Matches erreicht', 'Maximum number of matches reached'),
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
           ),
           const SizedBox(height: 4),
-          Label(
-            app.tr(
-              'Mehr als $maxActiveMatches gleichzeitig gehen nicht. Der nächste Platz wird in ${next.timeLeftLabel('de')} frei.',
-              'You can run $maxActiveMatches at once. The next slot opens in ${next.timeLeftLabel('en')}.',
-            ),
-          ),
+          Label(app.tr('Nächster Platz in ${next.timeLeftLabel('de')}', 'Next slot in ${next.timeLeftLabel('en')}')),
         ],
       ),
     );

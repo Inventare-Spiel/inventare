@@ -770,7 +770,7 @@ class _EstateScreenState extends State<EstateScreen> {
                       Expanded(
                         child: Text(buildingEffect(x.id, i, app.lang), style: TextStyle(fontWeight: i == lv ? FontWeight.w800 : FontWeight.w600)),
                       ),
-                      if (i == lv) Label(app.tr('Jetzt', 'Now')) else if (i > lv) CoinAmount('${upgradeCost(x, i - 1)}', size: 14),
+                      if (i > lv) CoinAmount('${upgradeCost(x, i - 1)}', size: 14),
                     ],
                   ),
                 ),
