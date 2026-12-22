@@ -48,7 +48,6 @@ class Xp {
   static const backtest = 15;
   static const duelWin = 25;
   static const lesson = 20;
-  static const promotion = 200;
   static const dailyLogin = 5;
 }
 

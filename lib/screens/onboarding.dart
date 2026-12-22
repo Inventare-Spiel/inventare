@@ -62,7 +62,7 @@ class OnboardingScreen extends StatelessWidget {
               point(
                 Icons.cottage_outlined,
                 app.tr('Deine Insel ausbauen', 'Build your island'),
-                app.tr('Mit XP und Bausteinen Gebäude und Fähigkeiten freischalten.', 'Unlock buildings and abilities with XP and bricks.'),
+                app.tr('Mit XP und Münzen Gebäude und Fähigkeiten freischalten.', 'Unlock buildings and abilities with XP and coins.'),
               ),
               const Spacer(),
               Container(

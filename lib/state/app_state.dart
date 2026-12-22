@@ -68,7 +68,7 @@ class AppState extends ChangeNotifier {
   static bool demoSeed = false;
 
   late final PriceRepository prices;
-  late final LeagueService league;
+  late LeagueService league;
   SharedPreferences? _prefs;
   Cloud? cloud; // nur mit Server
   String? cloudError; // letzte Fehlermeldung vom Server, für die Einstellungen
@@ -213,14 +213,24 @@ class AppState extends ChangeNotifier {
     // Liga-Belohnung: wer mitgespielt hat, bekommt Münzen nach Liga und Platz,
     // beim ersten Abschluss in dieser Liga dazu ihren Saison-Rahmen.
     if (finished > 0) {
-      final coins = before.seasonCoins(rank);
+      final coins = before.seasonCoins(rank) + perks.seasonEndBonusCoins;
       bricks += coins;
       await _prefs!.setInt('bricks', bricks);
       final first = seasonsDone.add(before.name);
       if (first) await _prefs!.setStringList('seasonsDone', seasonsDone.toList());
       celebrations.add(Celebration.season(lastSeason!, bricks: coins, frameId: first ? before.seasonFrameId : null));
     }
-    if (o != Outcome.stayed) await setTier(nextTier(tier, o));
+    if (o != Outcome.stayed) {
+      final next = nextTier(tier, o);
+      // Aufstiegs-Münzen nur einmal je Liga, sonst lohnt sich Auf- und Absteigen
+      final first = o == Outcome.promoted && !seasonHistory.any((s) => s.tier.index >= next.index);
+      final coins = first ? next.promotionCoins : 0;
+      if (coins > 0) {
+        bricks += coins;
+        await _prefs!.setInt('bricks', bricks);
+      }
+      await setTier(next, coins: coins);
+    }
     return lastSeason;
   }
 
@@ -248,6 +258,9 @@ class AppState extends ChangeNotifier {
 
   /// Tritt der Gruppe der laufenden Saison bei (oder behält die bisherige).
   Future<LeagueGroup> ensureGroup() async {
+    // Spiel über Sonntag Mitternacht offen gelassen: erst die alte Woche abrechnen, dann der neuen Gruppe beitreten.
+    final seen = _prefs?.getString('seasonSeen');
+    if (seen != null && seen != seasonId) await settleMatches();
     final g0 = group;
     LeagueGroup g;
     try {
@@ -259,6 +272,8 @@ class AppState extends ChangeNotifier {
       group = g;
       await _prefs?.setString('leagueGroup', jsonEncode(g.toJson()));
     }
+    // Der Server kann in eine höhere Liga einteilen (einmaliger Silber-Aufstieg, 0005_silber_start.sql).
+    if (g.tier.index > tier.index) await setTier(g.tier);
     return g;
   }
 
@@ -302,7 +317,7 @@ class AppState extends ChangeNotifier {
     for (final m in matches) {
       if (m.settled || m.isOver() || currentSeason(m.end).id != g.season) continue;
       final (a, b, c) = matchPaths(m);
-      final me = a.length == 1 ? -m.feesPaid / m.capital : a.last;
+      final me = a.length == 1 ? 0 - m.feesPaid / m.capital : a.last;
       final sc = projectMatch(me, b.last, c.last);
       mine += sc.total;
       if (m.opponentIsBot) {
@@ -338,10 +353,11 @@ class AppState extends ChangeNotifier {
       portraitId: portraitId,
       frameId: frameId,
     );
-    final others = humans.take(groupSize - 1).toList();
+    // Die gemeinsame Silber-Gruppe darf mehr als 20 echte Spieler haben: alle zeigen, Bots füllen nur auf 20 auf.
+    final others = humans;
     final unlockedHere = unlockedClasses(g.tier);
     final bots = [
-      for (final b in _groupBotsWithDuels(g, groupSize - 1 - others.length, at: at))
+      for (final b in _groupBotsWithDuels(g, max(0, groupSize - 1 - others.length), at: at))
         if (_botLive(b, liveBots, at == null && live) case final l)
           GroupMember(
             userId: b.bot.id,
@@ -811,7 +827,7 @@ class AppState extends ChangeNotifier {
   Future<(double, double, double)> matchReturns(Match m) async {
     if (m.settled) return (m.finalMine!, m.finalTheirs!, m.finalBench!);
     final (a, b, c) = matchPaths(m);
-    return (a.length == 1 ? -m.feesPaid / m.capital : a.last, b.last, c.last);
+    return (a.length == 1 ? 0 - m.feesPaid / m.capital : a.last, b.last, c.last);
   }
 
   /// Beitrag jeder eigenen Position zur Match-Rendite (nur die Zeit, in der sie gehalten wurde), absteigend sortiert.
@@ -841,16 +857,16 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Gegner, der bei der Gegnersuche zugeteilt wurde und auf die Depot-Wahl wartet.
-  Player? pendingOpponent;
-
-  /// Gegnersuche: teilt einen Gegner zu, das Match beginnt erst nach der Depot-Wahl.
-  Future<String?> findMatchOpponent() async {
-    if (!canStartMatch) return _dailyLimitText;
+  /// Gegnersuche: Sobald ein Gegner gefunden ist, steht das Match und die 24 Stunden laufen,
+  /// egal ob danach ein Depot gewählt wird. Bis dahin liegt alles als Bargeld im Depot (0 % Rendite).
+  /// Liefert den Gegner und die ID des neuen Matches oder einen Fehlertext.
+  Future<({Player? opponent, String? matchId, String? error})> findMatchOpponent() async {
+    if (!canStartMatch) return (opponent: null, matchId: null, error: _dailyLimitText);
     // Echte Spieler zuerst. Solange der Server fehlt, ist die Warteschlange leer,
     // also gibt es einen Bot mit ähnlicher Stärke.
-    pendingOpponent = _groupOpponent() ?? findOpponent(_meAsPlayer, const []);
-    return null;
+    final opp = _groupOpponent() ?? findOpponent(_meAsPlayer, const []);
+    final m = await _createMatch(opp, const []);
+    return (opponent: opp, matchId: m.id, error: null);
   }
 
   /// Gegner aus der eigenen Liga-Gruppe: ein Bot mit ähnlichen Punkten (zufällig unter den fünf nächsten).
@@ -866,10 +882,31 @@ class AppState extends ChangeNotifier {
     return Player(id: b.id, name: b.name, lp: pick.lp, tier: tier, isBot: true, strategy: b.strategy, matchesPlayed: b.matchesPlayed);
   }
 
+  /// Startet direkt ein Match mit fertigem Depot (Testlabor, „Im Match nutzen“).
   Future<String?> startMatch(List<Holding> holdings) async {
     if (!canStartMatch) return _dailyLimitText;
-    final opp = pendingOpponent ?? findOpponent(_meAsPlayer, const []);
-    pendingOpponent = null;
+    await _createMatch(findOpponent(_meAsPlayer, const []), holdings);
+    return null;
+  }
+
+  /// Depot-Wahl nach der Gegnersuche: kostenlos und nur einmal pro Match.
+  /// Die Werte zählen erst ab jetzt, nicht rückwirkend ab dem Match-Start.
+  Future<String?> setMatchDepot(String matchId, List<Holding> holdings) async {
+    final i = matches.indexWhere((x) => x.id == matchId);
+    if (i < 0 || matches[i].settled || matches[i].isOver()) return tr('Dieses Match ist schon beendet.', 'This match is already over.');
+    final m = matches[i];
+    if (!m.noDepot) return tr('Für dieses Match steht dein Depot schon.', 'Your portfolio for this match is already set.');
+    matches[i] = m.copyWith(
+      mine: [for (final h in holdings) Holding(h.symbol, h.weight / _relNow(m, h.symbol))],
+      cashShare: max(0.0, 1 - holdings.fold<double>(0, (a, h) => a + h.weight)),
+      legs: [MatchLeg(DateTime.now(), const [], 1)],
+    );
+    await _saveMatches();
+    notifyListeners();
+    return null;
+  }
+
+  Future<Match> _createMatch(Player opp, List<Holding> holdings) async {
     final m = Match(
       id: 'm${DateTime.now().microsecondsSinceEpoch}',
       opponent: opp.name,
@@ -889,7 +926,7 @@ class AppState extends ChangeNotifier {
     track('match-gestartet', 'Match gestartet');
     if (lifeMatches == 0 && matches.where((x) => !x.id.startsWith('seed') && !x.settled).length == 1) track('erstes-match', 'Erstes Match gestartet');
     notifyListeners();
-    return null;
+    return m;
   }
 
   /// Aktueller Kurs eines Werts relativ zum Match-Start.
@@ -1029,7 +1066,7 @@ class AppState extends ChangeNotifier {
       }
       final xpBefore = xp;
       _gainXp(gain);
-      final brickGain = sc.bricks + perks.extraBricksPerMatch;
+      final brickGain = sc.bricks;
       bricks += brickGain;
       matches[i] = m.copyWith(settledLp: sc.total, finalMine: me, finalTheirs: opp, finalBench: bench);
       lifeReturnSum += me;
@@ -1166,9 +1203,10 @@ class AppState extends ChangeNotifier {
   Future<void> completeMission(String id, int reward) async {
     final key = '$today:$id';
     if (doneMissions.contains(key)) return;
+    final firstTime = !doneMissions.any((k) => k.endsWith(':$id'));
     doneMissions.add(key);
     await _prefs?.setStringList('missions', doneMissions.toList());
-    bricks += Bricks.mission;
+    if (firstTime) bricks += Bricks.mission; // Münzen nur beim ersten Mal, XP täglich
     await _prefs?.setInt('bricks', bricks);
     await addXp(reward);
   }
@@ -1178,7 +1216,7 @@ class AppState extends ChangeNotifier {
   Perks get perks => Perks(estate);
 
   /// Höchstens so viele Bonus-Münzen vom Containerschiff pro Tag.
-  static const islandCoinsPerDay = 5;
+  static const islandCoinsPerDay = 1;
   int get islandCoinsToday => _prefs?.getString('islandCoinDay') == today ? (_prefs?.getInt('islandCoins') ?? 0) : _islandCoinsMem;
   int _islandCoinsMem = 0;
 
@@ -1327,8 +1365,8 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> setTier(Tier t) async {
-    if (t.index > tier.index) celebrations.add(Celebration.promotion(t));
+  Future<void> setTier(Tier t, {int coins = 0}) async {
+    if (t.index > tier.index) celebrations.add(Celebration.promotion(t, bricks: coins));
     tier = t;
     await _prefs?.setString('tier', t.name);
     notifyListeners();

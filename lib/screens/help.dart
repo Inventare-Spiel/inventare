@@ -158,11 +158,11 @@ final helpTopics = <HelpTopic>[
   HelpTopic(
     'bricks',
     Icons.view_in_ar,
-    'Bausteine und XP verdienen',
-    'Earning bricks and XP',
-    'Tab „Insel“, auf das i neben dem Inselwert tippen. Zeigt, was ein Match an XP und Bausteinen bringt.',
-    '“Island” tab, tap the i next to the island value. Shows how much XP and bricks a match earns.',
-    ['bausteine', 'xp', 'verdienen', 'erfahrung', 'bricks', 'earn', 'experience'],
+    'Münzen und XP verdienen',
+    'Earning coins and XP',
+    'Tab „Insel“, auf das i neben dem Inselwert tippen. Zeigt, was ein Match an XP und Münzen bringt.',
+    '“Island” tab, tap the i next to the island value. Shows how much XP and coins a match earns.',
+    ['bausteine', 'muenzen', 'xp', 'verdienen', 'erfahrung', 'bricks', 'earn', 'experience'],
     HelpTarget(2, sheet: (c) => showEarnInfo(c)),
   ),
   HelpTopic(

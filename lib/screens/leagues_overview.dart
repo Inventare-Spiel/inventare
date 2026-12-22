@@ -148,7 +148,7 @@ class _LeaguesOverviewScreenState extends State<LeaguesOverviewScreen> {
           Label(
             app.tr(
               'Jede Woche spielst du in einer 20er-Gruppe. Am Sonntag steigen die besten auf, die letzten ab. Match-Bonus und Saisonende-Münzen gelten nur in deiner aktuellen Liga.',
-              'Every week you play in a group of 20. On Sunday the best move up, the last move down. Match bonus and season-end bricks apply only in your current league.',
+              'Every week you play in a group of 20. On Sunday the best move up, the last move down. Match bonus and season-end coins apply only in your current league.',
             ),
           ),
         ],

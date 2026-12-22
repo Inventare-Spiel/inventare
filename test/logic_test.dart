@@ -292,7 +292,7 @@ void main() {
       expect(sc.outcome, MatchOutcome.win);
       expect(sc.total, 100 + 20 + 40);
       expect(sc.xp, 26);
-      expect(sc.bricks, 4);
+      expect(sc.bricks, 1);
     });
 
     test('Niederlage kostet weniger als ein Sieg bringt, gedeckelt', () {
