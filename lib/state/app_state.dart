@@ -781,10 +781,7 @@ class AppState extends ChangeNotifier {
   int get runningMatches => matches.where((m) => !m.settled && !m.isOver()).length;
 
   bool get canStartMatch => runningMatches < maxActiveMatches;
-  String get _limitText => tr(
-    'Du hast schon $maxActiveMatches laufende Matches. Sobald eins endet, kannst du ein neues starten.',
-    'You already have $maxActiveMatches running matches. Once one ends, you can start a new one.',
-  );
+  String get _limitText => tr('Maximale Anzahl an Matches erreicht', 'Maximum number of matches reached');
 
   /// Liga-Punkte der laufenden Saison inkl. Fondshaus-Startbonus.
   int get myLp => perks.seasonStartBonus + (seasonLp[seasonId] ?? 0);
