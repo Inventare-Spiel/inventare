@@ -85,7 +85,8 @@ class BuildingAnims {
   }
 
   /// Nur die Lichter (Fenster, Laternen, Blinklichter) noch einmal, über der nächtlichen Abdunklung.
-  static void drawLights(Canvas c, List<BAnim> list, double t) {
+  /// Sie gehen mit der Dunkelheit [night] nach und nach an.
+  static void drawLights(Canvas c, List<BAnim> list, double t, double night) {
     for (final a in list) {
       if (a.k != 'lights' && a.k != 'lamp' && a.k != 'blink') continue;
       if (a.m != null) {
@@ -94,11 +95,11 @@ class BuildingAnims {
       }
       switch (a.k) {
         case 'lights':
-          _lights(c, a, t, 1);
+          _lights(c, a, t, night, opacity: night);
         case 'lamp':
-          _lamp(c, a, 1);
+          _lamp(c, a, night);
         case 'blink':
-          _blink(c, a, t);
+          _blink(c, a, t, opacity: night);
       }
       if (a.m != null) c.restore();
     }
@@ -152,16 +153,16 @@ class BuildingAnims {
   }
 
   /// Flugwarnlicht: kurzes rotes Aufleuchten alle 2,4 Sekunden.
-  static void _blink(Canvas c, BAnim a, double t) {
+  static void _blink(Canvas c, BAnim a, double t, {double opacity = 1}) {
     final f = (t + a.ph) % 2.4;
     final on = f < .5 ? math.sin(f / .5 * math.pi) : 0.0;
     final p = Offset(a.x, a.y);
-    if (on > 0) c.drawCircle(p, 2.8, Paint()..color = Color(a.c).withValues(alpha: .28 * on));
-    c.drawCircle(p, .75, Paint()..color = Color.lerp(const Color(0xFF7F1D1D), Color(a.c), on)!);
+    if (on > 0) c.drawCircle(p, 2.8, Paint()..color = Color(a.c).withValues(alpha: .28 * on * opacity));
+    c.drawCircle(p, .75, Paint()..color = Color.lerp(const Color(0xFF7F1D1D), Color(a.c), on)!.withValues(alpha: opacity));
   }
 
   /// Einzelne Fenster gehen langsam an und aus.
-  static void _lights(Canvas c, BAnim a, double t, double dim) {
+  static void _lights(Canvas c, BAnim a, double t, double dim, {double opacity = 1}) {
     final rects = a.rects ?? const [];
     final col = Color(a.c);
     for (var i = 0; i < rects.length; i++) {
@@ -170,7 +171,7 @@ class BuildingAnims {
       final v = math.sin(t * 2 * math.pi / period + a.ph * 1.7 + i * 2.3);
       final on = ((v - .15 + .5 * dim) / .5).clamp(0.0, 1.0);
       if (on <= 0) continue;
-      c.drawRect(Rect.fromLTWH(q[0], q[1], q[2], q[3]), Paint()..color = col.withValues(alpha: .85 * on));
+      c.drawRect(Rect.fromLTWH(q[0], q[1], q[2], q[3]), Paint()..color = col.withValues(alpha: .85 * on * opacity));
     }
   }
 
