@@ -113,8 +113,12 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   Wird ein Wert erst später gehandelt, beginnt der Backtest später.
   Kennzahlen: Rendite p.a. (CAGR), Schwankung (Std. der Monatsrenditen × √12), Max. Rückgang (Monatsschluss),
   Sharpe Ratio (mittlere Überrendite über 2 % sicheren Zins, annualisiert, durch Schwankung).
-  1.138 Werte in lib/data/catalog.dart: 925 Aktien (S&P 500, DAX, MDAX und SDAX-Auswahl, Europa, Schweiz, Großbritannien,
-  Asien und beliebte US-Wachstumswerte), 93 ETFs, 93 Kryptos und weitere Klassen. Erzeugt mit tools/catalog/mkcat2.py.
+  2.051 Werte in lib/data/catalog.dart: 1.369 Aktien (S&P 500, deutsche und europäische Werte, Asien, Amerika, Australien,
+  Börsengänge 2026 wie SpaceX und Anthropic), 361 ETFs, 209 Kryptos und weitere Klassen.
+  Prüfen, ob es jeden Wert noch gibt: `python3 tools/catalog/check_live.py` (vergleicht Name, Kürzel und letzten Handelstag mit Yahoo).
+  `Asset.symbol` ist nur der interne Schlüssel und darf sich nie ändern, weil Depots und Match-Verläufe daran hängen; angezeigt wird
+  `Asset.ticker`, das Kürzel an der Börse. Nicht mehr gehandelte Werte wandern nach `retiredAssets`: nicht mehr wählbar, laufende
+  Matches behalten sie unverändert (nur noch verkaufen), gespeicherte Depots bekommen den Ersatz.
   Die Suche findet Name, Kürzel, ISIN, Region und Stichworte (z. B. "Google", "Ozempic", "nestle" ohne Akzent).
   Kategorien zeigen zuerst die beliebtesten Werte, dann alle von A bis Z.
   Kaufen und Verkaufen statt Gewichten: Tipp auf einen Wert öffnet "Kaufen/Verkaufen" mit Betrag in € und Schnellwahl;

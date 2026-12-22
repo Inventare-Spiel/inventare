@@ -356,11 +356,14 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with TickerProvid
     BotStrategy.tech => app.tr('Viel Tech: stark im Aufschwung, wackelt bei Rückschlägen.', 'Lots of tech: strong in rallies, shaky in dips.'),
     BotStrategy.dividend => app.tr('Ruhige Dividendenwerte: wenig Schwankung, wenig Tempo.', 'Calm dividend stocks: little swing, little speed.'),
     BotStrategy.allWeather => app.tr(
-      'Allwetter mit Anleihen und Gold: schwer zu schlagen, wenn es kracht.',
-      'All-weather with bonds and gold: hard to beat when markets crash.',
+      'Allwetter mit vielen ruhigen Werten: schwer zu schlagen, wenn es kracht.',
+      'All-weather with many calm assets: hard to beat when markets crash.',
     ),
     BotStrategy.crypto => app.tr('Mit Krypto: große Sprünge nach oben und unten.', 'With crypto: big jumps up and down.'),
-    BotStrategy.gold => app.tr('Viel Gold: sicherer Hafen, aber träge im Aufschwung.', 'Lots of gold: safe haven, but slow in rallies.'),
+    BotStrategy.gold => app.tr(
+      'Gold, Rohstoffe und Förderer: läuft oft anders als der Aktienmarkt.',
+      'Gold, commodities and miners: often moves differently from the stock market.',
+    ),
     BotStrategy.emerging => app.tr('Schwellenländer: viel Chance, viel Schwankung.', 'Emerging markets: much chance, much swing.'),
     BotStrategy.quality => app.tr('Qualitätsaktien: solide Firmen, wenig Streuung.', 'Quality stocks: solid firms, little spread.'),
   };

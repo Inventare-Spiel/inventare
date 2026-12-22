@@ -39,15 +39,16 @@ SUFFIX = {
     'XMIL': '.MI', 'XCSE': '.CO', 'XMAD': '.MC', 'XOSL': '.OL', 'XHEL': '.HE', 'XWBO': '.VI',
     'XBRU': '.BR', 'XLIS': '.LS', 'XDUB': '.IR',
 }
+ASIA_ETC = ('.HK', '.KS', '.T', '.AX', '.NS', '.TO', '.WA')
 # Yahoo-Wechselkurs "EURxxx=X" = xxx pro 1 EUR. Teiler für Unterwährungen (Pence, Agorot).
 FX = {'USD': ('EURUSD=X', 1), 'GBP': ('EURGBP=X', 1), 'GBp': ('EURGBP=X', 100), 'CHF': ('EURCHF=X', 1),
       'SEK': ('EURSEK=X', 1), 'DKK': ('EURDKK=X', 1), 'NOK': ('EURNOK=X', 1), 'JPY': ('EURJPY=X', 1),
       'CAD': ('EURCAD=X', 1), 'HKD': ('EURHKD=X', 1), 'AUD': ('EURAUD=X', 1), 'KRW': ('EURKRW=X', 1),
-      'INR': ('EURINR=X', 1), 'ILA': ('EURILS=X', 100), 'ZAc': ('EURZAR=X', 100)}
+      'INR': ('EURINR=X', 1), 'ILA': ('EURILS=X', 100), 'ZAc': ('EURZAR=X', 100), 'PLN': ('EURPLN=X', 1)}
 
 
 def catalog():
-    text = CATALOG.read_text(encoding='utf-8')
+    text = CATALOG.read_text(encoding='utf-8').split('const retiredAssets')[0]  # ohne nicht mehr gehandelte Werte
     out = []
     for body in text.split('Asset(')[1:]:
         sym = re.search(r"symbol: '([^']*)'", body)
@@ -75,6 +76,8 @@ def _rule_ticker(sym, cls, prov):
     if ':' in prov:
         t, ex = prov.split(':', 1)
         return t.replace('.', '-') + SUFFIX.get(ex, '')
+    if prov.endswith(ASIA_ETC):  # schon mit Yahoo-Endung, z. B. 9992.HK
+        return prov
     return prov.replace('.', '-')
 
 
@@ -200,7 +203,7 @@ def main():
         t, k, approx = yahoo_ticker(sym, cls, prov)
         return a, t, k, approx, series_for(t, k)
 
-    with concurrent.futures.ThreadPoolExecutor(4) as ex:
+    with concurrent.futures.ThreadPoolExecutor(8) as ex:
         results = list(ex.map(one, assets))
     for (sym, cls, prov), t, k, approx, (cur, series) in results:
         if not series:

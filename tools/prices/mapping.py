@@ -10,9 +10,8 @@ alte Kürzel leiten lib/data/symbol_aliases.dart um).
 
 SAME = {
     # Aktien (Börsenkürzel bei Yahoo anders)
-    'ROG': 'ROP.SW', 'SHA': 'SHA0.DE',
     'FER': 'FER.MC', 'BP': 'BP.L', 'RR': 'RR.L', 'BA.L': 'BA.L', 'NG': 'NG.L', 'AV': 'AV.L', 'JD': 'JD.L',
-    'TOELY': '8035.T', 'O2D': 'TELDY',
+    'TOELY': '8035.T',
     # Krypto (Yahoo hängt bei Namensgleichheit eine Nummer an)
     'SUI': 'SUI20947-USD', 'HYPE': 'HYPE32196-USD', 'UNI': 'UNI7083-USD',
     'APT': 'APT21794-USD', 'PEPE': 'PEPE24478-USD', 'TAO': 'TAO22974-USD', 'IMX': 'IMX10603-USD',
@@ -23,17 +22,16 @@ SAME = {
     'MORPHO': 'MORPHO34104-USD', 'HOLO': 'HOT2682-USD', 'CFON': 'CVX-USD', 'FXS': 'FRAX6953-USD',
     'MASK': 'MASK8536-USD', 'MAGIC': 'MAGIC14783-USD', 'GMT': 'GMT18069-USD', 'AXL': 'AXL17799-USD',
     'PRIME': 'PRIME23711-USD', 'RON': 'RON14101-USD', 'IO': 'IO29835-USD',
+    'ONE': 'ONE3945-USD', 'GOAT': 'GOAT33440-USD', 'ACT': 'ACT33566-USD', 'BEAM': 'BEAM28298-USD', 'SKY': 'SKY33038-USD',
     'ATH': 'ATH30083-USD', 'GRASS': 'GRASS32956-USD', 'DRIFT': 'DRIFT31278-USD', 'DOGS': 'DOGS32698-USD',
     'SPX': 'SPX28081-USD', 'GIGA': 'GIGA30063-USD', 'MOODENG': 'MOODENG33093-USD', 'ME': 'ME32197-USD',
     'MOVE': 'MOVE32452-USD', 'TON': 'TON11419-USD', 'APE': 'APE18876-USD', 'ARB': 'ARB11841-USD',
     'AERO': 'AERO29270-USD', 'STRK': 'STRK22691-USD', 'JUP': 'JUP29210-USD',
     # ETFs an anderem Börsenplatz
-    'CHIN': 'ICHN.AS', 'XDAX': 'DBXD.DE', 'WTAI': 'WTAI.MI', 'DFNS': 'DFEN.DE', 'HDRO': 'HDRO.L',
-    'XMKO': 'XKS2.L', 'XMLA': 'XMLA.L', 'ARKK': 'ARKK', 'VAGF': 'VAGF.MI',
-    'NUCL': 'NUCL.SW', 'REMX': 'REMX', 'GDXJ': 'GDXJ.L', 'DXS2': 'XSD2.L',
+    'WTAI': 'WTAI.MI', 'HDRO': 'HDRO.L',
+    'XMLA': 'XMLA.L', 'ARKK': 'ARKK', 'VAGF': 'VAGF.MI',
+    'NUCL': 'NUCL.SW', 'REMX': 'REMX', 'GDXJ': 'GDXJ.L',
     'IEUS': 'IEUS', 'URNM': 'URNM', 'JEPQ': 'JEPQ',
-    # Börsen außerhalb Europas
-    'HK2800': '2800.HK', 'HK3067': '3067.HK', 'KS069500': '069500.KS', 'XIU': 'XIU.TO',
 }
 
 # Echte Hebel-/Short-Produkte, deren Kursreihe bei Yahoo fehlerhaft ist (Splits nicht bereinigt):
@@ -41,5 +39,5 @@ SAME = {
 PROXY = {
     'TSL3': ('TSLA', 3), '3PLT': ('PLTR', 3), '3MST': ('MSTR', 3), '3AMD': ('AMD', 3), '3FB': ('META', 3),
     '3CON': ('COIN', 3), '3SNV': ('NVDA', -3), '3STS': ('TSLA', -3), '3DEL': ('^GDAXI', 3), '3UKL': ('^FTSE', 3),
-    'SQQQ': ('QQQ', -3),
+    'SQQQ': ('QQQ', -3), '3EUS': ('^STOXX50E', 3),
 }

@@ -8,6 +8,7 @@ import 'package:inventare/data/symbol_aliases.dart';
 import 'package:inventare/logic/matchmaking.dart';
 import 'package:inventare/data/catalog.dart';
 import 'package:inventare/logic/backtest.dart';
+import 'package:inventare/logic/bot_portfolio.dart';
 import 'package:inventare/logic/estate.dart';
 import 'package:inventare/logic/fees.dart';
 import 'package:inventare/logic/league.dart';
@@ -129,7 +130,7 @@ void main() {
     test('alte Kürzel ersetzter Spiel-ETFs zeigen auf echte Katalogwerte', () {
       for (final e in symbolAliases.entries) {
         expect(catalog.any((a) => a.symbol == e.key), isFalse, reason: e.key);
-        expect(catalog.any((a) => a.symbol == e.value), isTrue, reason: '${e.key} -> ${e.value}');
+        expect(catalog.any((a) => a.symbol == e.value) || isRetired(e.value), isTrue, reason: '${e.key} -> ${e.value}');
       }
       // gespeichertes Depot mit zwei alten Kürzeln, die auf denselben Ersatz zeigen
       final idx = UserIndex.fromJson({
@@ -161,7 +162,10 @@ void main() {
     });
 
     test('jeder Katalogwert hat Kurse, keiner fällt auf Zufallsdaten zurück', () {
-      final ohne = [for (final a in catalog) if (!repo.hasRealPrices(a.symbol)) a.symbol];
+      final ohne = [
+        for (final a in catalog)
+          if (!repo.hasRealPrices(a.symbol)) a.symbol,
+      ];
       expect(ohne, isEmpty);
       expect(repo.approximatedBy('IWDA'), isNull); // Welt-ETF: echte Kurse des Produkts
       expect(repo.approximatedBy('TSL3'), 'TSLA ×3'); // echtes Produkt, aus Tageskursen nachgerechnet
@@ -169,7 +173,10 @@ void main() {
     });
 
     test('keine Datenfehler: Aktien/ETFs springen nie um mehr als Faktor 20 in einem Monat', () async {
-      final syms = {for (final a in catalog) if (a.assetClass != AssetClass.crypto) a.symbol};
+      final syms = {
+        for (final a in catalog)
+          if (a.assetClass != AssetClass.crypto) a.symbol,
+      };
       final p = await repo.monthly(syms, 120);
       for (final e in p.entries) {
         for (var i = 1; i < e.value.length; i++) {
@@ -319,7 +326,12 @@ void main() {
       final saved = scoreMatch(myReturn: 0, oppReturn: .05, benchReturn: .02, perks: perks, bailout: true);
       expect(saved.total, 0);
       expect(const Perks({'hq': 2}).seasonStartBonus, 80);
-      expect([for (var l = 0; l <= 3; l++) Perks({'cb': l}).bailoutsPerSeason], [0, 1, 2, 3]);
+      expect(
+        [
+          for (var l = 0; l <= 3; l++) Perks({'cb': l}).bailoutsPerSeason,
+        ],
+        [0, 1, 2, 3],
+      );
     });
 
     test('Handelshafen: Extra-LP nur, wenn der Welt-ETF geschlagen ist', () {
@@ -364,11 +376,30 @@ void main() {
       expect(bot.isBot, isTrue);
       expect((bot.lp - me.lp).abs(), lessThanOrEqualTo(400));
     });
-    test('Bot-Depot: nur erlaubte Klassen, Summe 100 %', () {
+    test('Bot-Depot: nur erlaubte Klassen, gestreut, Summe 100 %, in jeder Liga', () {
+      for (final tier in Tier.values) {
+        final ok = unlockedClasses(tier);
+        for (final s in BotStrategy.values) {
+          for (var seed = 0; seed < 100; seed++) {
+            final h = botPortfolio(s, ok, seed: seed);
+            final why = '${tier.name} ${s.name} $seed';
+            expect(h.fold<double>(0, (a, x) => a + x.weight), closeTo(1, 1e-9), reason: why);
+            expect(h.length, inInclusiveRange(4, 12), reason: why);
+            expect({for (final x in h) x.symbol}.length, h.length, reason: why);
+            expect(h.every((x) => x.weight > 0 && x.weight <= botMaxWeight / 100 + 1e-9), isTrue, reason: why);
+            expect(h.every((x) => ok.contains(assetBySymbol(x.symbol).assetClass)), isTrue, reason: why);
+          }
+        }
+      }
+    });
+    test('Bot-Depot: gleicher Startwert gleich, sonst abwechslungsreich', () {
+      String key(List<Holding> h) => h.map((x) => '${x.symbol}:${x.weight}').join(',');
+      final ok = unlockedClasses(Tier.silver);
       for (final s in BotStrategy.values) {
-        final h = botPortfolio(s, (x) => assetBySymbol(x).assetClass, unlockedClasses(Tier.bronze));
-        expect(h.fold<double>(0, (a, x) => a + x.weight), closeTo(1, 1e-9));
-        expect(h.every((x) => unlockedClasses(Tier.bronze).contains(assetBySymbol(x.symbol).assetClass)), isTrue, reason: s.name);
+        expect(key(botPortfolio(s, ok, seed: 5)), key(botPortfolio(s, ok, seed: 5)));
+        final runs = [for (var seed = 0; seed < 50; seed++) botPortfolio(s, ok, seed: seed)];
+        expect(runs.map(key).toSet().length, greaterThan(45), reason: s.name);
+        expect({for (final h in runs) h.first.symbol}.length, greaterThan(4), reason: 'Top-Position wechselt: ${s.name}');
       }
     });
   });
