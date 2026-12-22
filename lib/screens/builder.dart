@@ -403,7 +403,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
-                  h.symbol.length > 5 ? h.symbol.substring(0, 5) : h.symbol,
+                  a.ticker.length > 5 ? a.ticker.substring(0, 5) : a.ticker,
                   style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11, color: ink),
                 ),
               ),
@@ -655,7 +655,7 @@ class _AssetPickerState extends State<AssetPicker> {
       ),
       subtitle: Label(
         [
-          a.symbol,
+          a.ticker,
           assetClassLabel(context, a.assetClass),
           if (a.region.isNotEmpty) a.region,
           if (a.ter > 0) 'TER ${dec(a.ter)} %',

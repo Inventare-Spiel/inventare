@@ -1,6 +1,7 @@
 /// Kern-Datenmodelle von Inventare.
 library;
 
+import 'data/catalog.dart' show replaceRetired;
 import 'data/symbol_aliases.dart';
 
 enum AssetClass { etf, stock, crypto, commodity, bond, moneyMarket, privateEquity, leveraged, short }
@@ -25,6 +26,7 @@ class Asset {
   final AssetClass assetClass;
   final String? isin;
   final String providerSymbol; // Symbol beim Datenanbieter
+  final String? listed; // echtes Kürzel, wenn es vom Schlüssel abweicht und nicht in providerSymbol steht
   final double ter; // laufende Kosten p.a. in Prozent (0 bei Aktien/Krypto)
 
   /// Beliebtheit in der eigenen Anlageklasse (1 = am beliebtesten, 0 = ohne Rang).
@@ -41,12 +43,18 @@ class Asset {
     required this.name,
     required this.assetClass,
     required this.providerSymbol,
+    this.listed,
     this.isin,
     this.ter = 0,
     this.popular = 0,
     this.tags = '',
     this.region = '',
   });
+
+  /// Kürzel, wie es an der Börse heißt (für Anzeige und Suche). [symbol] ist nur der interne
+  /// Schlüssel und bleibt stabil, weil gespeicherte Depots und Match-Verläufe daran hängen.
+  String get ticker =>
+      listed ?? (assetClass == AssetClass.crypto ? symbol.replaceFirst(RegExp(r'\.X$'), '') : providerSymbol.split(':').first.replaceFirst(RegExp(r'\.(HK|KS|T|AX|NS|TO|WA)$'), ''));
 }
 
 /// Ein Kurspunkt (Monatsende oder Tagesschluss), Preise in EUR.
@@ -106,7 +114,7 @@ class UserIndex {
   factory UserIndex.fromJson(Map<String, dynamic> j) => UserIndex(
     id: j['id'] as String,
     name: j['name'] as String,
-    holdings: Holding.listFromJson(j['h']),
+    holdings: replaceRetired(Holding.listFromJson(j['h'])),
     startCapital: (j['c'] as num).toDouble(),
     rebalancing: Rebalancing.values.byName(j['r'] as String),
   );

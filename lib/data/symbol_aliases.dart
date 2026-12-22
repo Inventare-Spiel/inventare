@@ -3,7 +3,8 @@
 /// Bis Dezember 2026 standen im Spiel auch ETFs, die es nicht zu kaufen gibt (z. B. ein
 /// Wärmepumpen-ETF), sowie inzwischen übernommene Firmen. Sie wurden durch echte, handelbare
 /// Produkte mit ähnlichem Schwerpunkt ersetzt. Gespeicherte Depots und Matches werden beim
-/// Laden automatisch umgestellt (siehe Holding.fromJson).
+/// Laden automatisch umgestellt (siehe Holding.fromJson). Neuere Abgänge stehen in
+/// `retiredAssets` (catalog.dart): dort behalten laufende Matches ihren Verlauf.
 const symbolAliases = <String, String>{
   '2MWD': 'SP2X',
   '2NKY': 'EZJ2',

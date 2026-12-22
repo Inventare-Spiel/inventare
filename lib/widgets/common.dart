@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/catalog.dart';
 import '../models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
@@ -35,6 +36,12 @@ class Ticker extends StatelessWidget {
   final int index;
   final double size;
   const Ticker(this.symbol, this.index, {super.key, this.size = 38});
+
+  String get _label {
+    final t = assetBySymbol(symbol).ticker;
+    return t.length > 4 ? t.substring(0, 4) : t;
+  }
+
   @override
   Widget build(BuildContext context) => Container(
     width: size,
@@ -43,7 +50,7 @@ class Ticker extends StatelessWidget {
     // gleiche kräftige Farbe wie in der Aufteilungs-Leiste
     decoration: BoxDecoration(color: Pal.vivid[index % Pal.vivid.length], borderRadius: BorderRadius.circular(size * 0.3)),
     child: Text(
-      symbol.length > 4 ? symbol.substring(0, 4) : symbol,
+      _label,
       style: TextStyle(
         fontSize: size * 0.29,
         fontWeight: FontWeight.w800,
