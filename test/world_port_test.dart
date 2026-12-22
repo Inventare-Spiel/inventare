@@ -17,13 +17,11 @@ void main() {
     return app;
   }
 
-  test('Tausch: 20 Münzen gegen +10 € im nächsten Match, höchstens einmal pro Match', () async {
+  test('Tausch: 20 Münzen gegen +20 LP bei Sieg, höchstens einmal pro Match', () async {
     final app = await setup(Tier.legendary);
     final bricks = app.bricks;
-    final base = app.nextMatchCapital;
     expect(await app.tradeAtWorldPort(), isTrue);
     expect(app.bricks, bricks - 20);
-    expect(app.nextMatchCapital, base + 10);
     expect(await app.tradeAtWorldPort(), isFalse, reason: 'schon gebucht');
     expect(app.bricks, bricks - 20);
 
@@ -34,9 +32,19 @@ void main() {
 
     again.matches.clear(); // Tageslimit frei machen
     expect(await again.startMatch(again.current.holdings), isNull);
-    expect(again.matches.first.capital, matchCapital + again.perks.startCapitalBonus + WorldPort.bonus);
+    final m = again.matches.first;
+    expect(m.portBonus, 20);
+    expect(Match.fromJson(m.toJson()).portBonus, 20, reason: 'bleibt am Match gespeichert');
+    expect(m.copyWith(settledLp: 1).portBonus, 20);
+    int lp(Match x, double me, double opp) => again.projectMatch(x, me, opp, .05).total;
+    final plain = Match(id: 'x', opponent: 'B', start: m.start, mine: m.mine, theirs: m.theirs);
+    expect(lp(m, .02, .01) - lp(plain, .02, .01), 20, reason: 'Sieg');
+    expect(lp(m, .01, .02), lp(plain, .01, .02), reason: 'Niederlage: kein Bonus');
+    expect(lp(m, .01, .01), lp(plain, .01, .01), reason: 'Unentschieden: kein Bonus');
+
     expect(again.worldPortBooked, isFalse);
-    expect(again.nextMatchCapital, base, reason: 'gilt nur für ein Match');
+    expect(await again.startMatch(again.current.holdings), isNull);
+    expect(again.matches.first.portBonus, 0, reason: 'gilt nur für ein Match');
     expect(await again.tradeAtWorldPort(), isTrue, reason: 'fürs nächste Match wieder möglich');
   });
 

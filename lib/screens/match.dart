@@ -18,7 +18,7 @@ import '../widgets/player_card.dart';
 String lpText(int v) => '${v > 0 ? '+' : ''}${dec(v.toDouble(), 0)} LP';
 
 /// Hochrechnung bzw. Ergebnis eines Matches mit den aktuellen Gebäude-Boni.
-MatchScore projectScore(AppState app, Match m, (double, double, double) r) => app.projectMatch(r.$1, r.$2, r.$3);
+MatchScore projectScore(AppState app, Match m, (double, double, double) r) => app.projectMatch(m, r.$1, r.$2, r.$3);
 
 /// Balken: grüner Anteil = eigener Vorsprung.
 class VsBar extends StatelessWidget {
@@ -71,7 +71,7 @@ class MatchScreen extends StatelessWidget {
           final total = m.settledLp ?? sc!.total;
           final margin = r.$1 - r.$2;
           final opp = opponentInfo(
-            Player(id: m.opponent, name: m.opponent, lp: app.myLp, tier: app.tier, isBot: m.opponentIsBot, matchesPlayed: m.opponentMatches),
+            Player(id: m.opponentId ?? m.opponent, name: m.opponent, lp: app.myLp, tier: app.tier, isBot: m.opponentIsBot, matchesPlayed: m.opponentMatches),
             app,
           );
           return ListView(
@@ -93,7 +93,10 @@ class MatchScreen extends StatelessWidget {
                           ],
                         ),
                         Expanded(
-                          child: GestureDetector(onTap: () => showPlayerCard(context, opp, match: m), child: _side(context, opp, r.$2)),
+                          child: GestureDetector(
+                            onTap: () => showPlayerCard(context, opp, match: m),
+                            child: _side(context, opp, r.$2),
+                          ),
                         ),
                       ],
                     ),
@@ -145,7 +148,7 @@ class MatchScreen extends StatelessWidget {
                         child: Divider(height: 2, thickness: 2, color: p.text.withValues(alpha: .5)),
                       ),
                       _pointRow(context, app.tr('Gesamt', 'Total'), sc.total, bold: true),
-                      if (!m.settled) _whatIf(context, r, sc),
+                      if (!m.settled) _whatIf(context, m, r, sc),
                       const SizedBox(height: 10),
                       Wrap(
                         spacing: 8,
@@ -234,14 +237,14 @@ class MatchScreen extends StatelessWidget {
   }
 
   /// „Das holst du noch raus“: wie viele Punkte ein bisschen mehr Vorsprung bringt.
-  Widget _whatIf(BuildContext context, (double, double, double) r, MatchScore sc) {
+  Widget _whatIf(BuildContext context, Match m, (double, double, double) r, MatchScore sc) {
     final app = context.app;
     final p = context.pal;
     final lead = r.$1 >= r.$2;
     final rows = <(String, int)>[
       if (lead) (app.tr('+0,1 %-P. Vorsprung', '+0.1 pp lead'), Lp.winPerStep),
       if (!lead) (app.tr('0,1 %-P. aufholen', 'Catch up 0.1 pp'), -Lp.lossPerStep),
-      if (!lead) (app.tr('Sieg', 'Win'), Lp.win + (r.$1 > r.$3 ? Lp.beatBenchmark + app.perks.benchBonus : 0) - sc.total),
+      if (!lead) (app.tr('Sieg', 'Win'), Lp.win + m.portBonus + (r.$1 > r.$3 ? Lp.beatBenchmark + app.perks.benchBonus : 0) - sc.total),
       if (r.$1 <= r.$3) (app.tr('Welt-ETF schlagen', 'Beat the world ETF'), Lp.beatBenchmark + app.perks.benchBonus),
     ];
     return Container(
@@ -401,12 +404,22 @@ class _Portfolio extends StatelessWidget {
     );
   }
 
+  Future<void> _order(BuildContext context, String sym, int d) async {
+    final app = context.app;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final cost = await app.tradeMatch(m, sym, d);
+      if (context.mounted) await _done(context, sym, d, cost);
+    } on DepotNotSaved {
+      messenger.showSnackBar(SnackBar(content: Text(app.depotNotSavedText)));
+    }
+  }
+
   Future<void> _tradeOne(BuildContext context, String sym) async {
     final app = context.app;
     final d = await showTradeSheet(context, assetBySymbol(sym), held: app.matchHeld(m, sym), free: app.matchCash(m), feeNote: _feeNote(app));
     if (d == null || d == 0 || !context.mounted) return;
-    final cost = await app.tradeMatch(m, sym, d);
-    if (context.mounted) await _done(context, sym, d, cost);
+    await _order(context, sym, d);
   }
 
   Future<void> _trade(BuildContext context) async {
@@ -424,8 +437,7 @@ class _Portfolio extends StatelessWidget {
       ),
     );
     if (res == null || res.$2 == 0 || !context.mounted) return;
-    final cost = await app.tradeMatch(m, res.$1, res.$2);
-    if (context.mounted) await _done(context, res.$1, res.$2, cost);
+    await _order(context, res.$1, res.$2);
   }
 
   @override

@@ -49,7 +49,7 @@ class WorldPortRow extends StatelessWidget {
                     !open
                         ? app.tr('Frei ab Liga Legendär', 'Unlocks in the Legendary league')
                         : app.worldPortBooked
-                        ? app.tr('${WorldPort.reward('de')} für dein nächstes Match gebucht', '${WorldPort.reward('en')} booked for your next match')
+                        ? app.tr('${WorldPort.reward('de')} bei Sieg im nächsten Match', '${WorldPort.reward('en')} if you win your next match')
                         : WorldPort.offer(app.lang),
                     style: TextStyle(fontSize: 12.5, color: open ? p.up : p.sub, fontWeight: open ? FontWeight.w700 : null),
                   ),
@@ -65,7 +65,7 @@ class WorldPortRow extends StatelessWidget {
   }
 }
 
-/// Welthafen: Münzen gegen Startkapital fürs nächste Match.
+/// Welthafen: Münzen gegen LP bei einem Sieg im nächsten Match.
 Future<void> showWorldPort(BuildContext context) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
@@ -117,7 +117,7 @@ class _WorldPortSheet extends StatelessWidget {
             const SizedBox(height: 4),
             Label(
               open
-                  ? '${WorldPort.offer(app.lang)}, ${app.tr('höchstens einmal pro Match.', 'once per match at most.')}'
+                  ? '${WorldPort.offer(app.lang)}, ${app.tr('höchstens einmal pro Match. Gewinnst du nicht, sind die Münzen weg.', 'once per match at most. If you don\'t win, the coins are gone.')}'
                   : app.tr(
                       'Der Hafen öffnet, sobald du die Liga Legendär erreichst, und bleibt dann für immer offen.',
                       'The port opens once you reach the Legendary league and then stays open for good.',

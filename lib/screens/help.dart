@@ -161,9 +161,9 @@ final helpTopics = <HelpTopic>[
     Icons.anchor,
     'Welthafen',
     'World port',
-    'Tab „Insel“, unter den Gebäuden oder weit herausgezoomt auf dem Festland. Tauscht Münzen gegen Startkapital, offen ab Liga Legendär.',
-    '“Island” tab, below the buildings or on the mainland when zoomed out. Trades coins for starting capital, opens in the Legendary league.',
-    ['welthafen', 'hafen', 'tauschen', 'umtauschen', 'muenzen', 'startkapital', 'festland', 'harbor', 'trade', 'exchange', 'capital'],
+    'Tab „Insel“, unter den Gebäuden oder weit herausgezoomt auf dem Festland. Tauscht Münzen gegen LP, offen ab Liga Legendär.',
+    '“Island” tab, below the buildings or on the mainland when zoomed out. Trades coins for league points, opens in the Legendary league.',
+    ['welthafen', 'hafen', 'tauschen', 'umtauschen', 'muenzen', 'lp', 'liga punkte', 'festland', 'harbor', 'trade', 'exchange', 'league points'],
     HelpTarget(2, sheet: (c) => showWorldPort(c)),
   ),
   HelpTopic(

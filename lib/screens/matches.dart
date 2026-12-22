@@ -236,7 +236,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
         children: [
           Text(app.tr('Neues Match', 'New match'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 24, letterSpacing: -.4)),
           const SizedBox(height: 4),
-          Label(app.tr('1 Tag · ${eur(app.nextMatchCapital)} Start', '1 day · ${eur(app.nextMatchCapital)} start')),
+          Label(app.tr('1 Tag · ${eur(matchCapital + app.perks.startCapitalBonus)} Start', '1 day · ${eur(matchCapital + app.perks.startCapitalBonus)} start')),
           const SizedBox(height: 12),
           Label(app.tr('Sobald ein Gegner gefunden ist, steht das Match. Dann wählst du dein Depot.', 'Once an opponent is found, the match is on. Then you pick your portfolio.')),
           const SizedBox(height: 10),

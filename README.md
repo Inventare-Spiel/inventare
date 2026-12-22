@@ -48,7 +48,7 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   - Konzernzentrale: +5 € Startkapital pro Stufe in neuen Matches (ändert nur das Gebühren-Gewicht, nicht die Rendite-Wertung).
   - Parlament: +2 Münzen je Stufe zum Saisonende.
   - Welthafen (Festland gegenüber der Insel, lib/screens/world_port.dart, Grafik tools/art/world_port.js): offen, sobald einmal Liga
-    Legendär erreicht ist. Tauscht 20 Münzen gegen +10 € Startkapital im nächsten Match, höchstens einmal pro Match.
+    Legendär erreicht ist. Tauscht 20 Münzen gegen +20 LP, wenn man das nächste Match gewinnt, höchstens einmal pro Match.
   - Jedes Gebäude hat 3 Stufen mit eigenem Design (klein, ausgebaut, prachtvoll).
   - Freischaltung nach Spieler-Level: zum Start 4 Gebäude (Handelssaal, Bullen-Platz, Tresorbank, Akademie),
     dann Fondshaus (Lv 3), Konzernzentrale (5), Bankturm (6), Handelshafen (8), Parlament (10), Zentralbank (12), Börse (15).
@@ -81,6 +81,11 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   rausgeht: Ohne Depot-Wahl bleibt das Startkapital Bargeld (0 %), handeln geht im Match weiter. Abbrechen geht nur während der Suche.
   Das gewählte Depot zählt ab dem Moment der Wahl (AppState.setMatchDepot). Gesucht wird zuerst in der eigenen Liga mit möglichst ähnlichen LP.
   Erfahrene Gegner bringen extra XP: ab 100 gespielten Matches +15 XP, ab 300 Matches +30 XP.
+- **Echte Duelle** (lib/data/duels.dart, supabase/migrations/0006_echte_duelle.sql): Die App fragt bis zu 15 Sekunden den Server,
+  danach kommt ein Bot. Der Server lost feste Paare: erst dieselbe Liga mit höchstens 300 LP Abstand, nach 5 Sekunden die ganze Liga,
+  nach 10 Sekunden auch die Nachbarliga. Match und beide Depots liegen auf dem Server. Käufe zählen erst, wenn er sie gespeichert hat
+  (mit Serverzeit), und abgerechnet wird erst mit dem letzten Stand beider Depots. Die Rendite rechnet jede App selbst aus diesen
+  Daten, das Ergebnis ist darum auf beiden Seiten gleich. Fehlt die SQL-Datei auf dem Server, gibt es wie bisher nur Bots.
 - **Insel-Wetter und Überraschungen** (lib/widgets/island_sky.dart): Wolken, Regen und Sturm mit höheren Wellen wechseln sich ab,
   der Leuchtturm leuchtet ab und zu (bei Regen durchgehend), selten springt ein Delfin. Ab und zu ploppt über dem Containerschiff
   im Hafen eine Münze auf; Antippen gibt 1 Münze (höchstens 1 pro Tag).
