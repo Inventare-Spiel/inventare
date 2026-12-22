@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../models.dart';
+import 'cosmetics.dart' show contrarianStreakNeeded;
 
 /// Kennzahlen, aus denen sich die Erfolge ergeben.
 class AchStats {
-  final int wins, beatWorld, streak, lessons, buildings, maxRegions;
+  final int wins, beatWorld, streak, lessons, buildings, maxRegions, contrarianStreak;
   final bool crisisWin, contrarianWin, titanWin;
   final Tier tier;
   const AchStats({
@@ -14,6 +15,7 @@ class AchStats {
     this.lessons = 0,
     this.buildings = 0,
     this.maxRegions = 0,
+    this.contrarianStreak = 0,
     this.crisisWin = false,
     this.contrarianWin = false,
     this.titanWin = false,
@@ -140,13 +142,13 @@ final achievements = <Achievement>[
     'contrarian',
     'Gegen den Strom',
     'Contrarian',
-    'Im Plus, Gegner und Welt-ETF im Minus',
-    'Up while rival and world ETF are down',
+    '$contrarianStreakNeeded Matches in Folge im Plus, Gegner und Welt-ETF im Minus',
+    '$contrarianStreakNeeded matches in a row up while rival and world ETF are down',
     Icons.trending_up_rounded,
     AchRank.legend,
     350,
-    1,
-    (s) => _b(s.contrarianWin),
+    contrarianStreakNeeded,
+    (s) => s.contrarianWin ? contrarianStreakNeeded : s.contrarianStreak,
   ),
   Achievement(
     'unstoppable',
