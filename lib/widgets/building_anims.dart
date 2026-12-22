@@ -48,7 +48,7 @@ class BuildingAnims {
   /// Zeichnet alle Teile; die Leinwand steht schon in Sprite-Einheiten.
   static void draw(Canvas c, List<BAnim> list, double t) {
     final wind = 1 + 1.4 * IslandSky.storm(t) + .5 * IslandSky.clouds(t);
-    final dim = IslandSky.clouds(t); // bei Wolken und Regen gehen mehr Lichter an
+    final dim = math.max(IslandSky.clouds(t), IslandSky.night); // bei Wolken, Regen und nachts gehen mehr Lichter an
     for (final a in list) {
       if (a.m != null) {
         c.save();
@@ -79,6 +79,26 @@ class BuildingAnims {
           _lamp(c, a, dim);
         case 'bell':
           _bell(c, a, t);
+      }
+      if (a.m != null) c.restore();
+    }
+  }
+
+  /// Nur die Lichter (Fenster, Laternen, Blinklichter) noch einmal, über der nächtlichen Abdunklung.
+  static void drawLights(Canvas c, List<BAnim> list, double t) {
+    for (final a in list) {
+      if (a.k != 'lights' && a.k != 'lamp' && a.k != 'blink') continue;
+      if (a.m != null) {
+        c.save();
+        c.transform(_mat(a.m!));
+      }
+      switch (a.k) {
+        case 'lights':
+          _lights(c, a, t, 1);
+        case 'lamp':
+          _lamp(c, a, 1);
+        case 'blink':
+          _blink(c, a, t);
       }
       if (a.m != null) c.restore();
     }

@@ -109,4 +109,38 @@ void main() {
     int total(List<BotStanding> l) => l.fold(0, (a, b) => a + b.record.fold<int>(0, (x, y) => x + y));
     expect(total(b6), greaterThan(total(b0) * 2));
   });
+
+  test('Schon am ersten Tag: laufende Bot-Matches stehen als Live-Prognose in der Tabelle', () {
+    final mon = LeagueGroup.forNow(Tier.bronze, now: DateTime(2026, 12, 21, 8));
+    final bots = groupBots(mon, groupSize - 1, at: DateTime(2026, 12, 21, 15, 30));
+    // noch kein Match beendet, aber viele laufen schon
+    expect(bots.every((b) => b.lp == 0 && b.record.every((x) => x == 0)), isTrue);
+    expect(bots.where((b) => b.live != 0).length, greaterThan(5));
+    // später am Tag größere Ausschläge als kurz nach dem Start
+    final early = groupBots(mon, groupSize - 1, at: DateTime(2026, 12, 21, 7, 0));
+    expect(early.where((b) => b.live != 0).length, lessThanOrEqualTo(bots.where((b) => b.live != 0).length));
+  });
+
+  test('Tabelle zeigt die Live-Punkte der Bots auch in der App', () async {
+    final cur = currentSeason(DateTime.now());
+    final grp = LeagueGroup(id: 'test-live', season: cur.id, tier: Tier.silver, startDay: cur.start, end: cur.end);
+    SharedPreferences.setMockInitialValues({
+      'disclaimer': true,
+      'lang': 'de',
+      'name': 'Schaf',
+      'introDone': true,
+      'tier': 'silver',
+      'seasonSeen': cur.id,
+      'leagueGroup': jsonEncode(grp.toJson()),
+    });
+    final app = AppState();
+    await app.init();
+    final st = app.statusNow();
+    final settled = app.statusNow(live: false);
+    expect(st, isNotNull);
+    for (final m in st!.members.where((m) => m.isBot)) {
+      final s0 = settled!.members.firstWhere((x) => x.userId == m.userId);
+      expect(m.points, s0.points + m.live);
+    }
+  });
 }

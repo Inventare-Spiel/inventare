@@ -40,6 +40,9 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   - Börse: +5 % auf Siegpunkte je Stufe.
   - Zentralbank: 1 Niederlage pro Monat ohne Minuspunkte, auf Stufe 3 zwei.
   - Bankturm ermöglicht Scouting: Stufe 1 zeigt die größte Position des Gegnerdepots, Stufe 2 die zwei größten, Stufe 3 die drei größten.
+  Das gilt auch für fremde Profile in der Liga: ohne Scouting ist das aktuelle Depot verborgen. Sichtbar ist für alle nur die
+  **ewige Top-Position** (der Wert mit dem meisten investierten Kapital über alle Matches) und der Anlegertyp, der sich daraus
+  ergibt (z. B. Welt-ETF-Fan, Aktienliebhaber, Krypto-Fan, Goldgräber, Hebel-Held).
   - Konzernzentrale: +150 € Startkapital pro Stufe in neuen Matches (ändert nur das Gebühren-Gewicht, nicht die Rendite-Wertung).
   - Parlament: +1 Baustein pro beendetem Match und Stufe.
   - Jedes Gebäude hat 3 Stufen mit eigenem Design (klein, ausgebaut, prachtvoll).
@@ -80,15 +83,19 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   vom Steg springt ab und zu jemand ins Wasser, und ein Segelboot dreht seine Runden (und kentert manchmal kurz).
   Das Flugzeug fliegt perspektivisch entlang der Rasterachsen. Ganz herausgezoomt bleibt die Insel mittig, und an den Ecken
   erscheint Festland (Städtchen mit Steilküste oben links, Felder mit Windrädern unten rechts; tools/art/island.js: mainland).
+- **Tag und Nacht** nach Uhrzeit des Geräts (Sonnenzeiten grob für Mitteleuropa je nach Jahreszeit): Morgen- und Abendrot, nachts
+  dunkler mit Mond auf dem Wasser, leuchtenden Fenstern, Straßenlaternen, Autoscheinwerfern und dauerhaftem Leuchtturm.
 - **Währung:** Bausteine werden als goldene Münze mit Säulen-Prägung gezeigt (lib/widgets/coin.dart).
 - **Profilkarte:** Tipp auf einen Gegner oder Ligaspieler zeigt Bild, Rahmen, Titel, aktuelle und beste Liga sowie einen Vergleich mit dir.
 - **XP:** Prestige (Rang mit 10 Titeln × 3 Sternen, Profilbilder, Rahmen, Saison-Pass).
 - **Testlabor:** Depot bauen, Backtest über 1, 5 oder 10 Jahre, dann als Startdepot ins Match.
   Der Backtest rechnet mit echten Monatsschlusskursen (dividendenbereinigt, in EUR) aus `assets/prices/monthly.json`.
-  Aktualisieren: `python3 tools/prices/fetch_monthly.py` (Quelle Yahoo Finance). Werte ohne eigene Kursreihe
-  (Spiel-ETFs ohne echtes Vorbild, zu neue oder übernommene Werte) werden über einen vergleichbaren echten ETF/Index
-  angenähert (`tools/prices/mapping.py`, Hebel/Short aus Tageskursen mit täglicher Neugewichtung) und im Backtest so
-  gekennzeichnet. Wird ein Wert erst später gehandelt, beginnt der Backtest später.
+  Aktualisieren: `python3 tools/prices/fetch_monthly.py` (Quelle Yahoo Finance, Kürzel-Zuordnung in `tools/prices/mapping.py`).
+  Im Katalog stehen nur Werte, die es wirklich gibt. Frühere Spiel-ETFs ohne echtes Vorbild (z. B. Wärmepumpen,
+  MSCI Kasachstan) und übernommene Firmen wurden durch echte Produkte mit ähnlichem Schwerpunkt ersetzt; alte Kürzel
+  in gespeicherten Depots stellt `lib/data/symbol_aliases.dart` beim Laden um. Einige echte Hebel-ETPs mit fehlerhafter
+  Kursreihe werden aus Tageskursen des Basiswerts nachgerechnet und im Backtest so gekennzeichnet.
+  Wird ein Wert erst später gehandelt, beginnt der Backtest später.
   Kennzahlen: Rendite p.a. (CAGR), Schwankung (Std. der Monatsrenditen × √12), Max. Rückgang (Monatsschluss),
   Sharpe Ratio (mittlere Überrendite über 2 % sicheren Zins, annualisiert, durch Schwankung).
   1.138 Werte in lib/data/catalog.dart: 925 Aktien (S&P 500, DAX, MDAX und SDAX-Auswahl, Europa, Schweiz, Großbritannien,
@@ -132,7 +139,8 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   Renditen zählen hoch, LP- und XP-Zeilen ploppen nacheinander auf, die XP-Leiste füllt sich (mit LEVEL UP), dann Bausteine.
   Die letzte Seite zeigt Platz und LP vorher/nachher und am Wochenende das Saisonergebnis. Läuft ein Match bei offener App ab, wird es
   innerhalb von 20 Sekunden abgerechnet. Die Saison wird erst nach den Matches abgerechnet, damit alles bis Sonntag zählt.
-  Bots spielen echte Matches gegeneinander (Paare werden täglich gelost, Punkte nach scoreMatch für beide Seiten),
+  Bots spielen echte Matches gegeneinander (Paare werden täglich gelost, Punkte nach scoreMatch für beide Seiten); laufende Bot-Matches
+  stehen schon vom ersten Tag an als Live-Prognose („● +X live“) in der Tabelle,
   je nach Liga 1–2 (Bronze) bis 4–5 (Legendär) Matches am Tag (botMatchesPerDay in lib/logic/cohort.dart).
 
 Die Spielregeln stehen zentral in `lib/logic/match.dart` (Punkte) und `lib/logic/estate.dart` (Gebäude).
