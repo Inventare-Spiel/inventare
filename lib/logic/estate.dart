@@ -159,10 +159,15 @@ class Bricks {
   static const starter = 30; // Startguthaben, damit man sofort bauen kann
 }
 
-/// Handelshafen auf dem Festland, offen ab Liga Legendär: Münzen gegen Startkapital fürs nächste Match.
-class Harbor {
+/// Welthafen auf dem Festland, offen ab Liga Legendär: Münzen gegen Startkapital fürs nächste Match.
+class WorldPort {
   static const cost = 20; // Münzen
-  static const bonus = 10; // EUR
+  static const bonus = 10; // EUR Startkapital
+
+  // Alle Texte zur Belohnung stehen nur hier. Wirkung: AppState.nextMatchCapital.
+  static String reward(String lang) => lang == 'en' ? '+€$bonus' : '+$bonus €';
+  static String rewardWhen(String lang) => lang == 'en' ? 'in your next match' : 'im nächsten Match';
+  static String offer(String lang) => lang == 'en' ? 'Trade coins for starting capital' : 'Münzen gegen Startkapital tauschen';
 }
 
 /// Fähigkeiten, die sich aus den Gebäudestufen ergeben.

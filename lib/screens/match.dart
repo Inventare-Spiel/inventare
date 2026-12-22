@@ -446,7 +446,15 @@ class _Portfolio extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          AllocationBar(m.mine),
+          if (m.noDepot)
+            Label(
+              app.tr(
+                'Kein Depot gesetzt: Dein Startkapital liegt als Bargeld im Match und bringt 0 %. Über „Handeln“ kannst du noch kaufen.',
+                'No portfolio set: your starting capital sits in the match as cash and returns 0%. You can still buy via “Trade”.',
+              ),
+            )
+          else
+            AllocationBar(m.mine),
           for (final h in m.mine)
             InkWell(
               borderRadius: BorderRadius.circular(12),

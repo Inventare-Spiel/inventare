@@ -190,6 +190,9 @@ class Match {
   double get cash => cashShare ?? (1 - mine.fold<double>(0, (a, h) => a + h.weight)).clamp(0.0, 1.0);
   bool get settled => settledLp != null;
 
+  /// Seit dem Match-Start wurde noch nie etwas gekauft: alles liegt als Bargeld im Depot.
+  bool get noDepot => mine.isEmpty && legs.isEmpty;
+
   /// Restzeit, nie negativ.
   Duration timeLeft([DateTime? now]) {
     final d = end.difference(now ?? DateTime.now());

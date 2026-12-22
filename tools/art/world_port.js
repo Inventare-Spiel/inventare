@@ -1,5 +1,5 @@
-// Handelshafen auf dem Festland gegenüber der Insel (offen ab Liga Legendär): Segler, Kontorhaus, Speicher, Markt.
-// Liegt an der Küste unten rechts bei gy = 13, Lage und viewBox stehen auch in lib/widgets/island.dart (IslandView.harborRect).
+// Welthafen auf dem Festland gegenüber der Insel (offen ab Liga Legendär): Segler, Kontorhaus, Speicher, Markt.
+// Liegt an der Küste unten rechts bei gy = 13, Lage und viewBox stehen auch in lib/widgets/island.dart (IslandView.worldPortRect).
 const { P, isoBox, shade } = require("./island.js");
 const GX0 = 15.1, GY0 = 13, VB = [145, 545, 280, 202];
 const f=n=>+n.toFixed(2);const q=(x,y,z=0)=>{const p=P(x,y);return f(p[0])+' '+f(p[1]-z)};
@@ -82,5 +82,5 @@ function quay(gy,gx,open){const Z=5,X=a=>gx+a,Y=b=>gy+b;let s='';
   s+=lamp(X(.05),Y(-.05),Z)+lamp(X(.05),Y(1.1),Z)+lamp(X(.08),Y(2.0),Z)+lamp(X(2.1),Y(2.0),Z);
   if(!open){const p=P(X(1.2),Y(.1)),x=p[0],y=p[1]-Z;s+=`<ellipse cx="${f(x)}" cy="${f(y)}" rx="20" ry="9" fill="#0b1220" opacity=".18"/><path d="M${f(x-8)} ${f(y-20)}v-8a8 8 0 0 1 16 0v8" fill="none" stroke="#5b6470" stroke-width="4"/><rect x="${f(x-13)}" y="${f(y-21)}" width="26" height="21" rx="4" fill="#e9bd52" stroke="#8a5200" stroke-width="1.2"/><circle cx="${f(x)}" cy="${f(y-12)}" r="2.8" fill="#5b3a1f"/><rect x="${f(x-1.2)}" y="${f(y-11)}" width="2.4" height="6" fill="#5b3a1f"/>`}
   return s}
-const harbor = open => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VB.join(" ")}" width="${VB[2]}" height="${VB[3]}">${open ? ship(GX0 - .65, GY0 - 1.2, GY0 + 1.7) : ""}${quay(GY0, GX0, open)}</svg>`;
-module.exports = { harbor, VB };
+const worldPort = open => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VB.join(" ")}" width="${VB[2]}" height="${VB[3]}">${open ? ship(GX0 - .65, GY0 - 1.2, GY0 + 1.7) : ""}${quay(GY0, GX0, open)}</svg>`;
+module.exports = { worldPort, VB };

@@ -46,7 +46,7 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   ergibt (z. B. Welt-ETF-Fan, Aktienliebhaber, Krypto-Fan, Goldgräber, Hebel-Held).
   - Konzernzentrale: +5 € Startkapital pro Stufe in neuen Matches (ändert nur das Gebühren-Gewicht, nicht die Rendite-Wertung).
   - Parlament: +2 Münzen je Stufe zum Saisonende.
-  - Handelshafen (Festland gegenüber der Insel, lib/screens/harbor.dart, Grafik tools/art/harbor.js): offen, sobald einmal Liga
+  - Welthafen (Festland gegenüber der Insel, lib/screens/world_port.dart, Grafik tools/art/world_port.js): offen, sobald einmal Liga
     Legendär erreicht ist. Tauscht 20 Münzen gegen +10 € Startkapital im nächsten Match, höchstens einmal pro Match.
   - Jedes Gebäude hat 3 Stufen mit eigenem Design (klein, ausgebaut, prachtvoll).
   - Freischaltung nach Spieler-Level: zum Start 4 Gebäude (Handelssaal, Bullen-Platz, Tresorbank, Akademie),
@@ -76,7 +76,9 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
 - **Saisonhistorie und Punkte-Analyse:** alle beendeten Matches mit Punkten (Tipp öffnet die Analyse); im Profil die Aufteilung der Punkte, absolut oder relativ.
 - **Insel-Hinweise:** Bezahlbare, freigeschaltete Gebäude leuchten beim Öffnen der Insel und nach einem Ausbau kräftig auf, danach sanfter Schimmer. Zoom per Fingern oder Knöpfen.
 - **Gegnersuche:** "Gegner suchen" öffnet einen Ladeschirm mit Radar-Animation, danach die Zuteilung im VS-Stil
-  (lib/screens/matchmaking.dart). Gesucht wird zuerst in der eigenen Liga mit möglichst ähnlichen LP.
+  (lib/screens/matchmaking.dart). Sobald ein Gegner gefunden ist, steht das Match und zählt fürs Tageslimit, auch wenn man
+  rausgeht: Ohne Depot-Wahl bleibt das Startkapital Bargeld (0 %), handeln geht im Match weiter. Abbrechen geht nur während der Suche.
+  Das gewählte Depot zählt ab dem Moment der Wahl (AppState.setMatchDepot). Gesucht wird zuerst in der eigenen Liga mit möglichst ähnlichen LP.
   Erfahrene Gegner bringen extra XP: ab 100 gespielten Matches +15 XP, ab 300 Matches +30 XP.
 - **Insel-Wetter und Überraschungen** (lib/widgets/island_sky.dart): Wolken, Regen und Sturm mit höheren Wellen wechseln sich ab,
   der Leuchtturm leuchtet ab und zu (bei Regen durchgehend), selten springt ein Delfin. Ab und zu ploppt über dem Containerschiff

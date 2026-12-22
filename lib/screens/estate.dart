@@ -9,7 +9,7 @@ import '../logic/progression.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/coin.dart';
-import 'harbor.dart';
+import 'world_port.dart';
 import '../widgets/common.dart';
 import '../widgets/island.dart';
 import 'levels.dart';
@@ -148,7 +148,7 @@ class _EstateScreenState extends State<EstateScreen> {
                                             width: IslandView.vw * px,
                                             child: IslandView(
                                               seaArea: seaArea,
-                                              harborOpen: app.harborOpen,
+                                              worldPortOpen: app.worldPortOpen,
                                               levels: app.estate,
                                               playerLevel: app.level,
                                               selected: _sel,
@@ -183,15 +183,15 @@ class _EstateScreenState extends State<EstateScreen> {
                                           // Das Festland liegt außerhalb der Insel-Ansicht, darum ein eigenes Tippfeld
                                           Positioned.fromRect(
                                             rect: Rect.fromLTWH(
-                                              (IslandView.harborRect.left - seaArea.left) * px,
-                                              (IslandView.harborRect.top - seaArea.top) * px,
-                                              IslandView.harborRect.width * px,
-                                              IslandView.harborRect.height * px,
+                                              (IslandView.worldPortRect.left - seaArea.left) * px,
+                                              (IslandView.worldPortRect.top - seaArea.top) * px,
+                                              IslandView.worldPortRect.width * px,
+                                              IslandView.worldPortRect.height * px,
                                             ),
                                             child: GestureDetector(
-                                              key: const Key('harborTap'),
+                                              key: const Key('worldPortTap'),
                                               behavior: HitTestBehavior.opaque,
-                                              onTap: () => showHarbor(context),
+                                              onTap: () => showWorldPort(context),
                                             ),
                                           ),
                                         ],
@@ -596,7 +596,7 @@ class _EstateScreenState extends State<EstateScreen> {
                     const SizedBox(height: 4),
                     for (final (i, x) in buildings.indexed) ...[if (i > 0) Divider(height: 1, color: p.line), _buildingRow(context, x)],
                     Divider(height: 1, color: p.line),
-                    const HarborRow(),
+                    const WorldPortRow(),
                     const SizedBox(height: 6),
                     Label(
                       app.tr(

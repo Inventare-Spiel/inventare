@@ -8,18 +8,18 @@ import '../widgets/coin.dart';
 import '../widgets/common.dart';
 import '../widgets/island.dart';
 
-/// Eintrag des Handelshafens unter der Gebäudeliste. So kommt man auch hin, wenn das Festland nicht im Bild ist.
-class HarborRow extends StatelessWidget {
-  const HarborRow({super.key});
+/// Eintrag des Welthafens unter der Gebäudeliste. So kommt man auch hin, wenn das Festland nicht im Bild ist.
+class WorldPortRow extends StatelessWidget {
+  const WorldPortRow({super.key});
 
   @override
   Widget build(BuildContext context) {
     final app = context.app;
     final p = context.pal;
-    final open = app.harborOpen;
+    final open = app.worldPortOpen;
     return InkWell(
-      key: const Key('harborRow'),
-      onTap: () => showHarbor(context),
+      key: const Key('worldPortRow'),
+      onTap: () => showWorldPort(context),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 10),
         child: Row(
@@ -33,7 +33,7 @@ class HarborRow extends StatelessWidget {
                 color: const Color(0xFF1F7FC7),
                 border: Border.all(color: p.line),
               ),
-              child: SvgPicture.asset(IslandView.harborAsset(open)),
+              child: SvgPicture.asset(IslandView.worldPortAsset(open)),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -41,16 +41,16 @@ class HarborRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    app.tr('Handelshafen', 'Trading harbor'),
+                    app.tr('Welthafen', 'World port'),
                     style: TextStyle(fontWeight: FontWeight.w700, color: open ? null : p.sub),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     !open
                         ? app.tr('Frei ab Liga Legendär', 'Unlocks in the Legendary league')
-                        : app.harborBooked
-                        ? app.tr('+${Harbor.bonus} € für dein nächstes Match gebucht', '+€${Harbor.bonus} booked for your next match')
-                        : app.tr('Münzen gegen Startkapital tauschen', 'Trade coins for starting capital'),
+                        : app.worldPortBooked
+                        ? app.tr('${WorldPort.reward('de')} für dein nächstes Match gebucht', '${WorldPort.reward('en')} booked for your next match')
+                        : WorldPort.offer(app.lang),
                     style: TextStyle(fontSize: 12.5, color: open ? p.up : p.sub, fontWeight: open ? FontWeight.w700 : null),
                   ),
                 ],
@@ -65,24 +65,24 @@ class HarborRow extends StatelessWidget {
   }
 }
 
-/// Handelshafen: Münzen gegen Startkapital fürs nächste Match.
-Future<void> showHarbor(BuildContext context) => showModalBottomSheet<void>(
+/// Welthafen: Münzen gegen Startkapital fürs nächste Match.
+Future<void> showWorldPort(BuildContext context) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
   backgroundColor: context.pal.card,
   shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-  builder: (_) => const _HarborSheet(),
+  builder: (_) => const _WorldPortSheet(),
 );
 
-class _HarborSheet extends StatelessWidget {
-  const _HarborSheet();
+class _WorldPortSheet extends StatelessWidget {
+  const _WorldPortSheet();
 
   @override
   Widget build(BuildContext context) {
     final app = context.app;
     final p = context.pal;
-    final open = app.harborOpen, booked = app.harborBooked;
-    final missing = Harbor.cost - app.bricks;
+    final open = app.worldPortOpen, booked = app.worldPortBooked;
+    final missing = WorldPort.cost - app.bricks;
     Widget side(Widget value, String label, CrossAxisAlignment a) => Column(
       crossAxisAlignment: a,
       children: [
@@ -103,13 +103,13 @@ class _HarborSheet extends StatelessWidget {
               height: 170,
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(color: const Color(0xFF1F7FC7), borderRadius: BorderRadius.circular(18)),
-              child: SvgPicture.asset(IslandView.harborAsset(open)),
+              child: SvgPicture.asset(IslandView.worldPortAsset(open)),
             ),
             const SizedBox(height: 14),
             Row(
               children: [
                 Expanded(
-                  child: Text(app.tr('Handelshafen', 'Trading harbor'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20)),
+                  child: Text(app.tr('Welthafen', 'World port'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20)),
                 ),
                 CoinAmount('${app.bricks}', size: 18),
               ],
@@ -117,10 +117,10 @@ class _HarborSheet extends StatelessWidget {
             const SizedBox(height: 4),
             Label(
               open
-                  ? app.tr('Tausche Münzen gegen Startkapital, höchstens einmal pro Match.', 'Trade coins for starting capital, once per match at most.')
+                  ? '${WorldPort.offer(app.lang)}, ${app.tr('höchstens einmal pro Match.', 'once per match at most.')}'
                   : app.tr(
                       'Der Hafen öffnet, sobald du die Liga Legendär erreichst, und bleibt dann für immer offen.',
-                      'The harbor opens once you reach the Legendary league and then stays open for good.',
+                      'The port opens once you reach the Legendary league and then stays open for good.',
                     ),
             ),
             const SizedBox(height: 14),
@@ -133,20 +133,18 @@ class _HarborSheet extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  side(const CoinAmount('${Harbor.cost}', size: 24, style: big), app.tr('Münzen', 'Coins'), CrossAxisAlignment.start),
-                  Expanded(child: Center(child: Icon(Icons.arrow_forward_rounded, color: p.sub))),
-                  side(
-                    Text(app.tr('+${Harbor.bonus} €', '+€${Harbor.bonus}'), style: big),
-                    app.tr('im nächsten Match', 'in your next match'),
-                    CrossAxisAlignment.end,
+                  side(const CoinAmount('${WorldPort.cost}', size: 24, style: big), app.tr('Münzen', 'Coins'), CrossAxisAlignment.start),
+                  Expanded(
+                    child: Center(child: Icon(Icons.arrow_forward_rounded, color: p.sub)),
                   ),
+                  side(Text(WorldPort.reward(app.lang), style: big), WorldPort.rewardWhen(app.lang), CrossAxisAlignment.end),
                 ],
               ),
             ),
             const SizedBox(height: 14),
             FilledButton(
-              key: const Key('harborTrade'),
-              onPressed: open && !booked && missing <= 0 ? app.tradeAtHarbor : null,
+              key: const Key('worldPortTrade'),
+              onPressed: open && !booked && missing <= 0 ? app.tradeAtWorldPort : null,
               child: Text(
                 !open
                     ? app.tr('Frei ab Liga Legendär', 'Unlocks in the Legendary league')

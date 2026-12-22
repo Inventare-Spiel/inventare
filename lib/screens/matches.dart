@@ -15,8 +15,9 @@ import 'match.dart';
 import 'matchmaking.dart';
 import 'season_history.dart';
 
-/// Prüft Freischaltung und Gewichte, dann startet ein neues Match.
-Future<String?> startMatchWithChecks(AppState app, List<Holding> holdings) async {
+/// Prüft Freischaltung und Gewichte. Dann bekommt das gefundene Match [matchId] dieses Depot,
+/// ohne [matchId] startet ein neues Match.
+Future<String?> startMatchWithChecks(AppState app, List<Holding> holdings, {String? matchId}) async {
   final total = holdings.fold<double>(0, (a, h) => a + h.weight);
   if (holdings.isEmpty) return app.tr('Kauf zuerst mindestens einen Wert.', 'Buy at least one asset first.');
   if (total > 1.005) return app.tr('Mehr investiert als Budget da ist.', 'More invested than the budget.');
@@ -24,7 +25,7 @@ Future<String?> startMatchWithChecks(AppState app, List<Holding> holdings) async
   if (locked.isNotEmpty) {
     return app.tr('In deiner Liga noch gesperrt: ', 'Still locked in your league: ') + locked.map((h) => assetBySymbol(h.symbol).name).join(', ');
   }
-  return app.startMatch(holdings);
+  return matchId == null ? app.startMatch(holdings) : app.setMatchDepot(matchId, holdings);
 }
 
 /// Startseite: alle Matches auf einen Blick.
@@ -237,7 +238,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
           const SizedBox(height: 4),
           Label(app.tr('1 Tag · ${eur(app.nextMatchCapital)} Start', '1 day · ${eur(app.nextMatchCapital)} start')),
           const SizedBox(height: 12),
-          Label(app.tr('Erst den Gegner finden, dann dein Depot wählen.', 'Find your opponent first, then pick your portfolio.')),
+          Label(app.tr('Sobald ein Gegner gefunden ist, steht das Match. Dann wählst du dein Depot.', 'Once an opponent is found, the match is on. Then you pick your portfolio.')),
           const SizedBox(height: 10),
           DecoratedBox(
             decoration: BoxDecoration(
@@ -323,6 +324,22 @@ class _MatchCard extends StatelessWidget {
                 const SizedBox(height: 10),
                 VsBar(r.$1 - r.$2),
                 const SizedBox(height: 8),
+                if (m.noDepot)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.warning_amber_rounded, size: 16, color: GameColors.orange),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            app.tr('Kein Depot gesetzt', 'No portfolio set'),
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: GameColors.orange),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 Row(
                   children: [
                     Expanded(

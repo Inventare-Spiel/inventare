@@ -317,7 +317,7 @@ class AppState extends ChangeNotifier {
     for (final m in matches) {
       if (m.settled || m.isOver() || currentSeason(m.end).id != g.season) continue;
       final (a, b, c) = matchPaths(m);
-      final me = a.length == 1 ? -m.feesPaid / m.capital : a.last;
+      final me = a.length == 1 ? 0 - m.feesPaid / m.capital : a.last;
       final sc = projectMatch(me, b.last, c.last);
       mine += sc.total;
       if (m.opponentIsBot) {
@@ -440,7 +440,7 @@ class AppState extends ChangeNotifier {
     streak = _prefs!.getInt('streak') ?? 0;
     lastActiveDay = _prefs!.getString('lastDay');
     bricks = _prefs!.getInt('bricks') ?? Bricks.starter;
-    harborBooked = _prefs!.getBool('harborBooked') ?? false;
+    worldPortBooked = _prefs!.getBool('worldPortBooked') ?? false;
     final es = _prefs!.getString('estate');
     estate = es != null ? Map<String, int>.from(jsonDecode(es) as Map) : {'trade': 1};
     doneMissions = (_prefs!.getStringList('missions') ?? []).toSet();
@@ -828,7 +828,7 @@ class AppState extends ChangeNotifier {
   Future<(double, double, double)> matchReturns(Match m) async {
     if (m.settled) return (m.finalMine!, m.finalTheirs!, m.finalBench!);
     final (a, b, c) = matchPaths(m);
-    return (a.length == 1 ? -m.feesPaid / m.capital : a.last, b.last, c.last);
+    return (a.length == 1 ? 0 - m.feesPaid / m.capital : a.last, b.last, c.last);
   }
 
   /// Beitrag jeder eigenen Position zur Match-Rendite (nur die Zeit, in der sie gehalten wurde), absteigend sortiert.
@@ -858,16 +858,16 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Gegner, der bei der Gegnersuche zugeteilt wurde und auf die Depot-Wahl wartet.
-  Player? pendingOpponent;
-
-  /// Gegnersuche: teilt einen Gegner zu, das Match beginnt erst nach der Depot-Wahl.
-  Future<String?> findMatchOpponent() async {
-    if (!canStartMatch) return _dailyLimitText;
+  /// Gegnersuche: Sobald ein Gegner gefunden ist, steht das Match und die 24 Stunden laufen,
+  /// egal ob danach ein Depot gewählt wird. Bis dahin liegt alles als Bargeld im Depot (0 % Rendite).
+  /// Liefert den Gegner und die ID des neuen Matches oder einen Fehlertext.
+  Future<({Player? opponent, String? matchId, String? error})> findMatchOpponent() async {
+    if (!canStartMatch) return (opponent: null, matchId: null, error: _dailyLimitText);
     // Echte Spieler zuerst. Solange der Server fehlt, ist die Warteschlange leer,
     // also gibt es einen Bot mit ähnlicher Stärke.
-    pendingOpponent = _groupOpponent() ?? findOpponent(_meAsPlayer, const []);
-    return null;
+    final opp = _groupOpponent() ?? findOpponent(_meAsPlayer, const []);
+    final m = await _createMatch(opp, const []);
+    return (opponent: opp, matchId: m.id, error: null);
   }
 
   /// Gegner aus der eigenen Liga-Gruppe: ein Bot mit ähnlichen Punkten (zufällig unter den fünf nächsten).
@@ -883,30 +883,51 @@ class AppState extends ChangeNotifier {
     return Player(id: b.id, name: b.name, lp: pick.lp, tier: tier, isBot: true, strategy: b.strategy, matchesPlayed: b.matchesPlayed);
   }
 
-  /// Handelshafen: offen, sobald einmal Liga Legendär erreicht wurde (auch nach einem Abstieg).
-  bool get harborOpen => tier == Tier.legendary || seasonHistory.any((s) => s.tier == Tier.legendary);
+  /// Welthafen: offen, sobald einmal Liga Legendär erreicht wurde (auch nach einem Abstieg).
+  bool get worldPortOpen => tier == Tier.legendary || seasonHistory.any((s) => s.tier == Tier.legendary);
 
   /// Getauschtes Startkapital wartet auf das nächste Match.
-  bool harborBooked = false;
+  bool worldPortBooked = false;
 
   /// Startkapital des nächsten Matches mit allen Boni.
-  double get nextMatchCapital => matchCapital + perks.startCapitalBonus + (harborBooked ? Harbor.bonus : 0);
+  double get nextMatchCapital => matchCapital + perks.startCapitalBonus + (worldPortBooked ? WorldPort.bonus : 0);
 
   /// Tauscht Münzen gegen Startkapital fürs nächste Match. false, wenn zu, schon gebucht oder zu wenig Münzen.
-  Future<bool> tradeAtHarbor() async {
-    if (!harborOpen || harborBooked || bricks < Harbor.cost) return false;
-    harborBooked = true;
-    bricks -= Harbor.cost;
-    await _prefs?.setBool('harborBooked', true);
+  Future<bool> tradeAtWorldPort() async {
+    if (!worldPortOpen || worldPortBooked || bricks < WorldPort.cost) return false;
+    worldPortBooked = true;
+    bricks -= WorldPort.cost;
+    await _prefs?.setBool('worldPortBooked', true);
     await _prefs?.setInt('bricks', bricks);
     notifyListeners();
     return true;
   }
 
+  /// Startet direkt ein Match mit fertigem Depot (Testlabor, „Im Match nutzen“).
   Future<String?> startMatch(List<Holding> holdings) async {
     if (!canStartMatch) return _dailyLimitText;
-    final opp = pendingOpponent ?? findOpponent(_meAsPlayer, const []);
-    pendingOpponent = null;
+    await _createMatch(findOpponent(_meAsPlayer, const []), holdings);
+    return null;
+  }
+
+  /// Depot-Wahl nach der Gegnersuche: kostenlos und nur einmal pro Match.
+  /// Die Werte zählen erst ab jetzt, nicht rückwirkend ab dem Match-Start.
+  Future<String?> setMatchDepot(String matchId, List<Holding> holdings) async {
+    final i = matches.indexWhere((x) => x.id == matchId);
+    if (i < 0 || matches[i].settled || matches[i].isOver()) return tr('Dieses Match ist schon beendet.', 'This match is already over.');
+    final m = matches[i];
+    if (!m.noDepot) return tr('Für dieses Match steht dein Depot schon.', 'Your portfolio for this match is already set.');
+    matches[i] = m.copyWith(
+      mine: [for (final h in holdings) Holding(h.symbol, h.weight / _relNow(m, h.symbol))],
+      cashShare: max(0.0, 1 - holdings.fold<double>(0, (a, h) => a + h.weight)),
+      legs: [MatchLeg(DateTime.now(), const [], 1)],
+    );
+    await _saveMatches();
+    notifyListeners();
+    return null;
+  }
+
+  Future<Match> _createMatch(Player opp, List<Holding> holdings) async {
     final m = Match(
       id: 'm${DateTime.now().microsecondsSinceEpoch}',
       opponent: opp.name,
@@ -921,14 +942,14 @@ class AppState extends ChangeNotifier {
     );
     bonusOrders = 0;
     await _prefs?.setInt('bonusOrders', 0);
-    harborBooked = false;
-    await _prefs?.setBool('harborBooked', false);
+    worldPortBooked = false;
+    await _prefs?.setBool('worldPortBooked', false);
     matches.insert(0, m);
     await _saveMatches();
     track('match-gestartet', 'Match gestartet');
     if (lifeMatches == 0 && matches.where((x) => !x.id.startsWith('seed') && !x.settled).length == 1) track('erstes-match', 'Erstes Match gestartet');
     notifyListeners();
-    return null;
+    return m;
   }
 
   /// Aktueller Kurs eines Werts relativ zum Match-Start.
