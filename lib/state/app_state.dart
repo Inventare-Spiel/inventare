@@ -1247,13 +1247,20 @@ class AppState extends ChangeNotifier {
     final name = raw.trim();
     if (name.isEmpty) return 'empty';
     if (cloud != null) {
+      final String r;
       try {
-        final r = await cloud!.sendFriendRequest(name);
-        await refreshFriends();
-        return r;
+        r = await cloud!.sendFriendRequest(name);
       } catch (e) {
+        cloudError = '$e';
         return 'error';
       }
+      // Die Anfrage ist raus. Klappt nur das Nachladen der Liste nicht, ist das kein Fehler beim Senden.
+      try {
+        await refreshFriends();
+      } catch (e) {
+        cloudError = '$e';
+      }
+      return r;
     }
     if (name == displayName || name.toUpperCase() == friendCode) return 'self';
     if (friends.contains(name) || friendOut.contains(name)) return 'already';
