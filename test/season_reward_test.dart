@@ -84,4 +84,23 @@ void main() {
     expect(find.textContaining('Platz 1: ${Tier.gold.seasonCoins(1)}'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  test('Rahmen: weniger, und die legendären sind richtig schwer', () {
+    expect(frames.any((f) => {'halving', 'bear', 'deco'}.contains(f.id)), isFalse);
+    expect(frames.map((f) => f.id).toSet().length, frames.length);
+    bool un(String id, {int seasonWins = 0, int seasonTitles = 0}) => frameUnlocked(
+      frames.firstWhere((f) => f.id == id),
+      rank: 1,
+      tier: Tier.bronze,
+      bestStreak: 0,
+      hasBourse: false,
+      crisisWin: false,
+      seasonWins: seasonWins,
+      seasonTitles: seasonTitles,
+    );
+    expect(un('ruby', seasonWins: 10), isFalse);
+    expect(un('ruby', seasonWins: rubyWinsNeeded), isTrue);
+    expect(un('champion', seasonTitles: 1), isFalse);
+    expect(un('champion', seasonTitles: championTitlesNeeded), isTrue);
+  });
 }

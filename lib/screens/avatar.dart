@@ -5,7 +5,6 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/profile_avatar.dart';
-import 'help.dart';
 
 /// Profilbild und Prestige-Rahmen wählen.
 class AvatarScreen extends StatelessWidget {
@@ -90,7 +89,8 @@ class AvatarScreen extends StatelessWidget {
                   crossAxisSpacing: 8,
                   childAspectRatio: 0.82,
                   children: [
-                    for (final fr in frames)
+                    // Nach Seltenheit: oben gewöhnlich, nach unten immer besser
+                    for (final fr in [...frames]..sort((a, b) => a.rarity.index.compareTo(b.rarity.index)))
                       _tile(
                         context,
                         selected: app.frameId == fr.id,
@@ -215,7 +215,7 @@ String frameHow(FrameDef f, String lang) {
       de
           ? 'Schließe alle Lektionen im Lernen-Bereich ab. Jede Lektion endet mit einem kleinen Quiz, das du ganz richtig beantworten musst.'
           : 'Complete every lesson in the Learn section. Each lesson ends with a short quiz you need to answer fully correctly.',
-    'bronze' || 'silver' || 'deco' || 'gold' || 'obsidian' =>
+    'bronze' || 'silver' || 'gold' || 'obsidian' =>
       de
           ? 'Erreiche Rang ${f.rank}. Ränge steigen mit deinen XP aus Matches und Lektionen.'
           : 'Reach rank ${f.rank}. Ranks go up with XP from matches and lessons.',
@@ -226,20 +226,20 @@ String frameHow(FrameDef f, String lang) {
           : 'Only in the December 2026 season pass, tier 8. Not available afterwards.',
     'bell' => de ? 'Baue die Börse auf deiner Insel.' : 'Build the exchange on your island.',
     'veteran' => de ? 'Gewinne ein Match, in dem der Welt-ETF fällt.' : 'Win a match in which the world ETF falls.',
-    'bear' => de ? 'Baue die Tresorbank auf deiner Insel bis Stufe 3 aus.' : 'Upgrade the vault bank on your island to level 3.',
     'neon' => de ? 'Baue den Handelssaal auf deiner Insel bis Stufe 3 aus.' : 'Upgrade the trading hall on your island to level 3.',
-    'halving' => de ? 'Baue den Bankturm auf deiner Insel.' : 'Build the bank tower on your island.',
     'emerald' => de ? 'Steig in die Platin-Liga auf.' : 'Reach the Platinum league.',
     'diamond' => de ? 'Steig in die Diamant-Liga auf.' : 'Reach the Diamond league.',
     'legend' => de ? 'Steig in die Liga Legendär auf.' : 'Reach the Legendary league.',
-    'ruby' => de ? 'Gewinne 10 Matches in einer Saison.' : 'Win 10 matches in one season.',
-    'champion' => de ? 'Beende eine Saison auf Platz 1 deiner Gruppe.' : 'Finish a season in 1st place in your group.',
+    'ruby' => de ? 'Gewinne $rubyWinsNeeded Matches in einer einzigen Saison.' : 'Win $rubyWinsNeeded matches in a single season.',
+    'champion' => de ? 'Beende $championTitlesNeeded Saisons auf Platz 1 deiner Gruppe.' : 'Finish $championTitlesNeeded seasons in 1st place in your group.',
     'contrarian' =>
       de
-          ? 'Beende ein Match im Plus, während dein Gegner und der Welt-ETF im Minus liegen.'
-          : 'Finish a match in profit while your rival and the world ETF are down.',
+          ? 'Beende $contrarianNeeded Matches im Plus, während dein Gegner und der Welt-ETF im Minus liegen.'
+          : 'Finish $contrarianNeeded matches in profit while your rival and the world ETF are down.',
     'apex' =>
-      de ? 'Liege in 5 Matches hintereinander vor deinem Gegner und vor dem Welt-ETF.' : 'Beat both your rival and the world ETF in 5 matches in a row.',
+      de
+          ? 'Liege in $titanMatchesNeeded Matches vor deinem Gegner und vor dem Welt-ETF.'
+          : 'Beat both your rival and the world ETF in $titanMatchesNeeded matches.',
     'throne_epic' => de ? 'Beende eine Saison auf Platz 1 in der Liga Episch.' : 'Finish a season in 1st place in the Epic league.',
     'throne_legend' => de ? 'Beende eine Saison auf Platz 1 in der Liga Legendär.' : 'Finish a season in 1st place in the Legendary league.',
     _ => de ? '${f.reqDe}.' : '${f.reqEn}.',
@@ -249,9 +249,9 @@ String frameHow(FrameDef f, String lang) {
 /// Hilfe-Eintrag, zu dem "Hinführen" springt.
 String? frameTopic(FrameDef f) => switch (f.id) {
   'scholar' => 'lessons',
-  'bronze' || 'silver' || 'deco' || 'gold' || 'obsidian' => 'rank',
+  'bronze' || 'silver' || 'gold' || 'obsidian' => 'rank',
   'winter' => 'season_pass',
-  'bell' || 'bear' || 'neon' || 'halving' => 'island',
+  'bell' || 'neon' => 'island',
   'emerald' || 'diamond' || 'legend' => 'league_rewards',
   'champion' || 'throne_epic' || 'throne_legend' => 'league',
   'bull' || 'veteran' || 'ruby' || 'contrarian' || 'apex' => 'matches',
@@ -263,7 +263,7 @@ String? portraitTopic(PortraitDef p) => switch (p.id) {
   _ => 'rank',
 };
 
-/// Popup für Gesperrtes: Vorschau, Seltenheit und wie man es bekommt, dazu "Hinführen".
+/// Popup für Gesperrtes: Vorschau, Seltenheit und wie man es bekommt, dazu nur "Verstanden".
 Future<void> showUnlockInfo(
   BuildContext context, {
   required Widget preview,
@@ -321,18 +321,8 @@ Future<void> showUnlockInfo(
           ),
         ],
       ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(app.tr('Schließen', 'Close'))),
-        if (topic != null)
-          FilledButton(
-            key: const ValueKey('unlock-go'),
-            onPressed: () {
-              Navigator.pop(ctx);
-              goToHelpTarget(context, helpTopic(topic).target);
-            },
-            child: Text(app.tr('Hinführen', 'Take me there')),
-          ),
-      ],
+      // Nur ein Knopf: Hinführen geht über die Hilfe.
+      actions: [FilledButton(key: const ValueKey('unlock-ok'), onPressed: () => Navigator.pop(ctx), child: Text(app.tr('Verstanden', 'Got it')))],
     ),
   );
 }

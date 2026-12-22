@@ -11,8 +11,14 @@ extension RarityLabel on Rarity {
   int get color => const [0xFF94A3B8, 0xFF38BDF8, 0xFFA855F7, 0xFFF5B83D, 0xFFF472B6][index];
 }
 
-/// So viele Matches in Folge vor Gegner und Welt-ETF bringen die Titan-Krone.
+/// So viele Matches in Folge vor Gegner und Welt-ETF bringen den Erfolg „Titan“.
 const titanStreakNeeded = 5;
+
+/// Legendäre Rahmen sind für Langzeit-Spieler: so oft muss es klappen.
+const contrarianNeeded = 25; // Gegen den Strom: im Plus, Gegner und Welt-ETF im Minus
+const titanMatchesNeeded = 50; // Titan-Krone: Matches vor Gegner und Welt-ETF (insgesamt)
+const rubyWinsNeeded = 25; // Rubin-Krone: Siege in einer Saison
+const championTitlesNeeded = 3; // Champion: Saisons auf Platz 1
 
 class PortraitDef {
   final String id, de, en;
@@ -80,10 +86,7 @@ const frames = [
   FrameDef('silver', 'Silber-Orden', 'Silver order', 'ab Rang 4', 'from rank 4', rarity: Rarity.rare, rank: 4),
   FrameDef('bell', 'Börsenglocke', 'Opening bell', 'Börse auf der Insel', 'Exchange on your island', rarity: Rarity.rare),
   FrameDef('veteran', 'Krisen-Veteran', 'Crisis veteran', 'Sieg, obwohl der Welt-ETF fällt', 'Win while the world ETF falls', rarity: Rarity.rare),
-  FrameDef('halving', 'Halving', 'Halving', 'Bankturm gebaut', 'Bank tower built', glow: 0xFFF7931A, shape: FrameShape.oct, rarity: Rarity.rare),
-  FrameDef('bear', 'Bärenmarkt', 'Bear market', 'Tresorbank Stufe 3', 'Vault bank level 3', shape: FrameShape.shield, rarity: Rarity.rare),
   FrameDef('scholar', 'Gelehrter', 'Scholar', 'Alle Lektionen abgeschlossen', 'All lessons completed', glow: 0xFFE9C46A, rarity: Rarity.epic),
-  FrameDef('deco', 'Art-déco-Börse', 'Art deco exchange', 'ab Rang 6', 'from rank 6', rarity: Rarity.rare, rank: 6),
   FrameDef('bull', 'Bullenmarkt', 'Bull market', '5 Siege in Folge', '5 wins in a row', glow: 0xFFF59E0B, rarity: Rarity.epic),
   FrameDef('neon', 'Neon-Trader', 'Neon trader', 'Handelssaal Stufe 3', 'Trading hall level 3', glow: 0xFF22D3EE, shape: FrameShape.oct, rarity: Rarity.epic),
   FrameDef('emerald', 'Smaragd-Orden', 'Emerald order', 'Liga Platin', 'Platinum league', glow: 0xFF10B981, shape: FrameShape.hex, rarity: Rarity.epic),
@@ -103,8 +106,8 @@ const frames = [
     'ruby',
     'Rubin-Krone',
     'Ruby crown',
-    '10 Siege in einer Saison',
-    '10 wins in one season',
+    '25 Siege in einer Saison',
+    '25 wins in one season',
     glow: 0xFFE11D48,
     shape: FrameShape.hex,
     rarity: Rarity.legendary,
@@ -113,8 +116,8 @@ const frames = [
     'contrarian',
     'Gegen den Strom',
     'Against the tide',
-    'Im Plus, Gegner und Welt-ETF im Minus',
-    'Up while rival and world ETF are down',
+    '25× im Plus, Gegner und Welt-ETF im Minus',
+    '25× up while rival and world ETF are down',
     glow: 0xFF2DD4BF,
     shape: FrameShape.shield,
     rarity: Rarity.legendary,
@@ -125,8 +128,8 @@ const frames = [
     'champion',
     'Champion',
     'Champion',
-    'Platz 1 am Saisonende',
-    '1st place at season end',
+    '3× Platz 1 am Saisonende',
+    '1st place at season end 3×',
     glow: 0xFFFFD36B,
     shape: FrameShape.circle,
     rarity: Rarity.legendary,
@@ -135,8 +138,8 @@ const frames = [
     'apex',
     'Titan-Krone',
     'Titan crown',
-    '5 Matches in Folge vor Gegner und Welt-ETF',
-    '5 matches in a row ahead of rival and world ETF',
+    '50 Matches vor Gegner und Welt-ETF',
+    '50 matches ahead of rival and world ETF',
     glow: 0xFFE0E7FF,
     rarity: Rarity.legendary,
   ),
@@ -219,8 +222,8 @@ bool frameUnlocked(
   required int bestStreak,
   required bool hasBourse,
   required bool crisisWin,
-  bool contrarianWin = false,
-  bool titanWin = false,
+  int contrarianCount = 0,
+  int titanCount = 0,
   Map<String, int> estate = const {},
   int seasonWins = 0,
   int seasonTitles = 0,
@@ -231,21 +234,19 @@ bool frameUnlocked(
 }) {
   return switch (f.id) {
     'plain' => true,
-    'bronze' || 'silver' || 'gold' || 'deco' || 'obsidian' => rank >= f.rank,
+    'bronze' || 'silver' || 'gold' || 'obsidian' => rank >= f.rank,
     'bull' => bestStreak >= 5,
     'winter' => false, // nur über den Saison-Pass Dezember 2026 (Stufe 8)
     'bell' => hasBourse,
     'veteran' => crisisWin,
     'diamond' => tier.index >= Tier.diamond.index,
     'legend' => tier == Tier.legendary,
-    'bear' => (estate['vault'] ?? 0) >= 3,
     'neon' => (estate['trade'] ?? 0) >= 3,
-    'halving' => (estate['tower'] ?? 0) >= 1,
     'emerald' => tier.index >= Tier.platinum.index,
-    'ruby' => seasonWins >= 10,
-    'champion' => seasonTitles >= 1,
-    'contrarian' => contrarianWin,
-    'apex' => titanWin,
+    'ruby' => seasonWins >= rubyWinsNeeded,
+    'champion' => seasonTitles >= championTitlesNeeded,
+    'contrarian' => contrarianCount >= contrarianNeeded,
+    'apex' => titanCount >= titanMatchesNeeded,
     'scholar' => allLessons,
     'throne_epic' => titleTiers.contains(Tier.epic.name),
     'throne_legend' => titleTiers.contains(Tier.legendary.name),

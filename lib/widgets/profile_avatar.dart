@@ -50,18 +50,19 @@ class _ProfileAvatarState extends State<ProfileAvatar> with SingleTickerProvider
   @override
   Widget build(BuildContext context) {
     final s = widget.size;
-    // Rahmen-Koordinaten: viewBox -20 -20 140 150, Porträt im Quadrat 8..92.
-    final unit = s / 140;
+    // Rahmen-Koordinaten: viewBox -31 -31 162 172 (Platz für Strahlen, Flügel und Kronen),
+    // Porträt im Quadrat 8..92.
+    final unit = s / 162;
     Widget content = SizedBox(
       width: s,
-      height: s * 150 / 140,
+      height: s * 172 / 162,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
           if (_c != null)
             Positioned(
-              left: unit * 22,
-              top: unit * 22,
+              left: unit * 33,
+              top: unit * 33,
               width: unit * 96,
               height: unit * 96,
               child: RepaintBoundary(
@@ -83,8 +84,8 @@ class _ProfileAvatarState extends State<ProfileAvatar> with SingleTickerProvider
               ),
             ),
           Positioned(
-            left: unit * 28,
-            top: unit * 28,
+            left: unit * 39,
+            top: unit * 39,
             width: unit * 84,
             height: unit * 84,
             child: widget.frame.shape == FrameShape.square

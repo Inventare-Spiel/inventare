@@ -41,8 +41,8 @@ void main() {
       bestStreak: 99,
       hasBourse: true,
       crisisWin: true,
-      contrarianWin: true,
-      titanWin: true,
+      contrarianCount: 99,
+      titanCount: 99,
       seasonTitles: 3,
       titleTiers: tiers,
     );

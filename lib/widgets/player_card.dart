@@ -94,7 +94,7 @@ class PlayerInfo {
     String? styleEn,
   }) {
     final h = name.codeUnits.fold<int>(7, (a, c) => (a * 31 + c) & 0x7fffffff);
-    const fr = ['plain', 'bronze', 'silver', 'gold', 'bell', 'veteran', 'bear', 'neon', 'deco', 'emerald'];
+    const fr = ['plain', 'bronze', 'silver', 'gold', 'bell', 'veteran', 'neon', 'emerald', 'season_bronze', 'season_silver'];
     return PlayerInfo(
       name: name,
       isBot: isBot,
