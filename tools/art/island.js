@@ -1,6 +1,9 @@
 // Insel-Stadt (eigene Zeichnung), viewBox 0 0 420 300.
 // Gebäude und Stadt-Deko stehen auf den Rasterpunkten gx = 0..5, gy = 0..3: P(gx, gy).
 const VW = 420, VH = 300, OX = 170, OY = 88, TW = 40, TH = 20, GX = 6, GY = 4, SC = TW / 48;
+// viewBox von assets/island/base.svg: links und rechts breiter als das Raster, damit das Flachwasser nicht abgeschnitten wird
+// (steht auch in lib/widgets/island.dart, IslandView.baseRect)
+const BASE = [-45, 0, 510, 300];
 const P = (x, y) => [OX + (x - y) * TW, OY + (x + y) * TH];
 const f = n => +n.toFixed(1);
 const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16); const m = c => Math.max(0, Math.min(255, Math.round(k >= 0 ? c + (255 - c) * k : c * (1 + k)))); return "#" + [n >> 16, (n >> 8) & 255, n & 255].map(c => m(c).toString(16).padStart(2, "0")).join("") };
@@ -33,6 +36,16 @@ function coast(e, amp = .08, dz = 0, seed = 0, n = 180) {
   }
   return d + "Z";
 }
+// Wie coast, aber der Rand e(x, y) hängt von der Stelle ab: damit wird der Strand vorne breiter und am Hafen schmaler
+function shore(e, amp = .08, seed = 0, n = 240) {
+  const cx = (GX - 1) / 2, cy = (GY - 1) / 2; let d = "";
+  for (let i = 0; i < n; i++) {
+    const t = i / n * Math.PI * 2, c = Math.cos(t), sn = Math.sin(t), px = Math.sign(c) * Math.pow(Math.abs(c), .42), py = Math.sign(sn) * Math.pow(Math.abs(sn), .42);
+    const r = e(cx + (cx + .8) * px, cy + (cy + .8) * py) + amp * (.55 * Math.sin(3 * t + seed) + .3 * Math.sin(5 * t + 2 + seed) + .15 * Math.sin(11 * t + seed * 2));
+    const q = P(cx + (cx + r) * px, cy + (cy + r) * py); d += (i ? "L" : "M") + f(q[0]) + " " + f(q[1]);
+  }
+  return d + "Z";
+}
 const rnd = k => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x) };
 function bush(x, y, s = 1, c = "#3f9a45") { return `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(4 * s)}" ry="${f(1.6 * s)}" fill="#0b1220" opacity=".15"/><circle cx="${f(x - 1.6 * s)}" cy="${f(y - 1.8 * s)}" r="${f(2.2 * s)}" fill="${c}"/><circle cx="${f(x + 1.4 * s)}" cy="${f(y - 1.6 * s)}" r="${f(2 * s)}" fill="${shade(c, -.1)}"/><circle cx="${f(x)}" cy="${f(y - 3 * s)}" r="${f(2.3 * s)}" fill="${shade(c, .15)}"/><circle cx="${f(x - .6 * s)}" cy="${f(y - 3.8 * s)}" r="${f(.9 * s)}" fill="${shade(c, .45)}"/>` }
 function flowers(x, y, k) { const cs = ["#f472b6", "#fde047", "#ffffff", "#fb923c", "#a78bfa"]; let o = ""; for (let i = 0; i < 5; i++) o += `<circle cx="${f(x + (rnd(k + i) - .5) * 7)}" cy="${f(y + (rnd(k + i + 9) - .5) * 3)}" r=".75" fill="${cs[(k + i) % 5]}"/>`; return o }
@@ -43,9 +56,10 @@ function umbrella(x, y, c) { return `<path d="M${f(x)} ${f(y)}v-8" stroke="#6b4a
 function sunbather(x, y, towel, trunks, flip = 1) {
   return `<g transform="translate(${f(x)} ${f(y)}) scale(${flip} 1) rotate(-27)"><rect x="-4.6" y="-1.6" width="9.2" height="3.2" rx=".5" fill="${towel}"/><path d="M-4.6-.6h9.2M-4.6.6h9.2" stroke="#fff" stroke-width=".35" opacity=".7"/><path d="M-3.2 0H2.6" stroke="#f1c7a5" stroke-width="1.5" stroke-linecap="round"/><path d="M-.6 0H.6" stroke="${trunks}" stroke-width="1.7"/><path d="M1.4-.5L3.6-.7M1.4.5L3.6.7" stroke="#f1c7a5" stroke-width=".55" stroke-linecap="round"/><circle cx="-3.6" cy="0" r="1.05" fill="#f1c7a5"/><path d="M-4.6-.5a1.05 1.05 0 0 1 0 1" fill="#5b3a1e"/></g>`;
 }
-// Ringe aus Flachwasser, Schaum, Fels- oder Sandkante und Oberfläche für kleine Inseln
+// Ringe aus Flachwasser, Schaum, Felskante und Oberfläche für kleine Inseln; ohne edge flacher Sandstrand
 function isletBody(x, y, rx, ry, top, edge, seed) {
   const blob = (k, dy = 0, j = .08) => { let d = ""; for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2, r = 1 + j * Math.sin(3 * a + seed) + j * .6 * Math.sin(5 * a + seed * 2); d += (i ? "L" : "M") + f(x + Math.cos(a) * rx * k * r) + " " + f(y + dy + Math.sin(a) * ry * k * r) } return d + "Z" };
+  if (!edge) return `<path d="${blob(1.5, 0, .05)}" fill="#93e6f0" opacity=".4"/><path d="${blob(1.32, 0, .06)}" fill="#a8eef0" opacity=".45"/><path d="${blob(1.18, 0, .07)}" fill="#c0f4ee" opacity=".6"/><path d="${blob(1.06)}" fill="#e2c288" stroke="#fff" stroke-width="1.5"/><path d="${blob(1)}" fill="${top}"/>`;
   return `<path d="${blob(1.55, 3, .05)}" fill="#9be7f1" opacity=".55"/><path d="${blob(1.25, 2.5, .06)}" fill="#c4f3f2" opacity=".6"/><path d="${blob(1.04, 4.5)}" fill="${shade(edge, -.3)}"/><path d="${blob(1.04, 2.8)}" fill="${edge}"/><path d="${blob(1.07, .8)}" fill="#fff" opacity=".8"/><path d="${blob(1)}" fill="${top}"/>`;
 }
 // Felsige Leuchtturm-Insel mit Wärterhaus
@@ -64,7 +78,7 @@ function lighthouseIslet(x, y) {
 }
 // Badeinsel: Sandstrand, Leute auf Handtüchern, Schirme, Rettungsturm
 function beachIslet(x, y) {
-  let s = isletBody(x, y, 34, 12, "#fbe7b6", "#d9b77a", 2.1);
+  let s = isletBody(x, y, 34, 12, "#fbe7b6", null, 2.1);
   s += `<path d="${(() => { let d = ""; for (let i = 0; i < 30; i++) { const a = i / 30 * Math.PI * 2; d += (i ? "L" : "M") + f(x - 14 + Math.cos(a) * 12) + " " + f(y - 3 + Math.sin(a) * 4.6) } return d + "Z" })()}" fill="#86d273"/>`;
   s += palm(x - 20, y - 2, .75) + palm(x - 9, y - 4, .65, -1) + bush(x - 15, y + 1, .5);
   // Rettungsturm
@@ -77,18 +91,54 @@ function beachIslet(x, y) {
   s += `<path d="M${x - 24} ${y + 6}h5v-2h-1v-1.4h-1v1.4h-1v-1.4h-1v1.4h-1z" fill="#d9b77a"/>`;
   return s;
 }
+// ---------- Strand: flacher Sand rundherum, der über nassen Sand und Schaum ins Flachwasser ausläuft ----------
+const bell = (v, m, w) => Math.exp(-((v - m) ** 2) / (2 * w * w)), step = (a, b, v) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k) };
+const harbour = (x, y) => bell(x, 2, .62) * step(2.8, 3.6, y); // Hafenbecken vor dem Kai bleibt frei
+function beach({ dry, wet, amp, seed, shoal, extra = "" }) {
+  let s = "";
+  const w = shoal.length;
+  for (const [d, c, o] of shoal) s += `<path d="${shore((x, y) => dry(x, y) + d, amp * 1.25, seed)}" fill="${c}" opacity="${o}"/>`;
+  s += `<path d="${shore((x, y) => dry(x, y) + wet + .13, amp, seed + .35)}" fill="none" stroke="#fff" stroke-width=".9" opacity=".55" stroke-dasharray="26 7 11 5"/>`;
+  s += `<path d="${shore((x, y) => dry(x, y) + wet, amp, seed)}" fill="#e2c288" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>`;
+  s += `<path d="${shore((x, y) => dry(x, y) + wet * .45, amp, seed)}" fill="#edd39c"/>`;
+  s += `<path d="${shore(dry, amp, seed)}" fill="url(#isand)"/>`;
+  return s + extra;
+}
+const SHOAL = [[.62, "#6fd3ea", .3], [.52, "#7fdcee", .3], [.42, "#93e6f0", .35], [.33, "#a8eef0", .4], [.24, "#c0f4ee", .5]];
+const grain = (n, k0, ok) => { let s = ""; for (let i = 0; i < n; i++) { const [x, y] = ok(rnd(i + k0), rnd(i + k0 + 77), i); const p = P(x, y); s += `<circle cx="${f(p[0])}" cy="${f(p[1])}" r="${f(.3 + rnd(i + k0 + 5) * .3)}" fill="${i % 3 ? "#d9b877" : "#fff6dc"}"/>` } return s };
+const duneGrass = (x, y, s = 1) => `<g transform="translate(${f(x)} ${f(y)}) scale(${s})"><ellipse rx="5" ry="1.7" cy=".4" fill="#e6c98d"/><path d="M-2.6 0Q-3.4-3-5-4.4M-1.4 0Q-1.7-4-2.6-6M0 0Q.2-4 .2-6.8M1.3 0Q1.9-3.8 3-5.6M2.4 0Q3.4-2.6 5-3.8" stroke="#7fa650" stroke-width=".75" fill="none" stroke-linecap="round"/><path d="M-.7 0Q-.9-3-1.3-5M.7 0Q1.2-3 1.7-4.6" stroke="#a9c56a" stroke-width=".6" fill="none" stroke-linecap="round"/></g>`;
+const shell = (x, y, c) => `<path d="M${f(x - 1)} ${f(y)}q1-1.8 2 0z" fill="${c}"/>`;
+const drift = (x, y) => `<path d="M${f(x - 4)} ${f(y + 1)}Q${f(x)} ${f(y - 1.2)} ${f(x + 4.5)} ${f(y - .4)}M${f(x + 1)} ${f(y - .5)}l1.6-2" stroke="#a88a63" stroke-width="1.1" fill="none" stroke-linecap="round"/>`;
+const STRAND = process.env.STRAND || "B";
+const STYLES = {
+  // A: ruhiger, gleichmäßiger Sandstreifen, vorne wie hinten
+  A: { body: () => beach({ dry: (x, y) => .82 - .12 * harbour(x, y), wet: .13, amp: .08, seed: 0, shoal: SHOAL }), top: () => "" },
+  // B: vorne deutlich breiterer Badestrand mit mehr Leben
+  B: { body: () => { const dry = (x, y) => .78 + .3 * step(4.6, 5.6, x) * step(-.6, 1.2, y) + .16 * step(3.1, 4.4, y) * step(2.9, 4, x) + .1 * step(3, 3.6, y) * step(1.2, .2, x) - .1 * harbour(x, y); return beach({ dry, wet: .14, amp: .07, seed: 0, shoal: SHOAL.map(([d, c, o]) => [d * 1.12, c, o]) }) },
+    top: () => {
+      let s = "";
+      const at = (x, y, u, t, tr, fl) => { s += sunbather(...P(x + .13, y + .12), t, tr, fl) + umbrella(...P(x, y), u) };
+      at(5.86, .25, "#3b82f6", "#fde047", "#dc2626", 1); at(5.98, .8, "#f59e0b", "#f472b6", "#1e3a8a", -1); at(5.95, 3.0, "#22c55e", "#fde047", "#0f172a", 1); at(4.75, 3.86, "#ef4444", "#a78bfa", "#16a34a", 1); at(3.85, 3.84, "#3b82f6", "#fde047", "#dc2626", -1); at(.35, 3.72, "#f59e0b", "#22d3ee", "#1e3a8a", 1);
+      { const [x, y] = P(5.98, 1.45); s += `<circle cx="${f(x)}" cy="${f(y)}" r="1.4" fill="#fff"/><path d="M${f(x - 1.4)} ${f(y)}a1.4 1.4 0 0 1 1.4-1.4v1.4z" fill="#ef4444"/><path d="M${f(x)} ${f(y + 1.4)}a1.4 1.4 0 0 0 1.4-1.4h-1.4z" fill="#3b82f6"/>` }
+      s += palm(...P(5.72, .55), .7, -1) + palm(...P(5.35, 3.72), .72);
+      return s } },
+  // C: Naturstrand mit Dünengras, Felsen, Treibholz und kleinen Buchten
+  C: { body: () => beach({ dry: (x, y) => .82 + .07 * Math.sin(x * 2.3 + 1) * step(2.8, 3.4, y) + .1 * Math.sin(y * 2.6 + .4) * step(4.6, 5.4, x) - .12 * harbour(x, y), wet: .15, amp: .13, seed: .6, shoal: SHOAL.map(([d, c, o]) => [d * 1.2, c, o]) }),
+    top: () => {
+      let s = "";
+      for (const [x, y, k] of [[-.62, 1.05, .7], [-.6, 2.35, .8], [-.45, 3.55, .8], [.35, 3.66, .9], [1.2, 3.68, .7], [2.85, 3.66, .9], [3.65, 3.7, .75], [4.55, 3.68, .9], [5.3, 3.62, .9], [5.66, 3.35, .8], [5.68, 2.75, .9], [5.66, 1.45, .8], [5.68, .75, .9], [5.62, .05, .8], [4.6, -.66, .7], [1.1, -.66, .7]]) s += duneGrass(...P(x, y), k);
+      s += drift(...P(5.85, .45)) + drift(...P(4.0, 3.86)) + drift(...P(.75, 3.82));
+      [[5.86, 1.25], [5.9, 3.0], [4.9, 3.84], [2.95, 3.86], [.1, 3.78], [5.8, -.1]].forEach(([x, y], i) => { s += shell(...P(x, y), ["#fff", "#f7c9b6", "#f3e3ff"][i % 3]) });
+      for (const [x, y, k] of [[6.12, .02, .95], [6.22, .22, .6], [6.02, 3.45, .9], [5.8, 3.78, .6], [3.35, 4.02, .65], [-.35, 3.95, .95], [-.05, 4.03, .6], [6.1, 1.1, .5]]) s += rock(...P(x, y), k);
+      return s } },
+};
 function islandBase(o = {}) {
   let s = `<defs><radialGradient id="isea" cx=".5" cy=".5" r=".72"><stop offset="0" stop-color="#7fdcef"/><stop offset=".5" stop-color="#3db2e0"/><stop offset="1" stop-color="#1f7fc4"/></radialGradient><linearGradient id="igr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9be27f"/><stop offset=".6" stop-color="#77c95f"/><stop offset="1" stop-color="#5cb352"/></linearGradient><linearGradient id="icl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b98a55"/><stop offset=".5" stop-color="#9a6b3e"/><stop offset="1" stop-color="#6e4a2a"/></linearGradient><linearGradient id="isand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbeac0"/><stop offset="1" stop-color="#f2d596"/></linearGradient></defs>`;
   // Ohne Meer-Fläche: die App malt das Meer selbst, auch über den Bildrand hinaus
   if (!o.clear && !o.noSeaRect) s += `<rect width="${VW}" height="${VH}" fill="url(#isea)"/>`;
   // Glitzern auf dem Wasser
   if (!o.clear) for (let k = 0; k < 26; k++) { const x = rnd(k) * VW, y = rnd(k + 50) * VH; s += `<path d="M${f(x)} ${f(y - 1.4)}l.9 1.4l-.9 1.4l-.9-1.4z" fill="#fff" opacity="${f(.25 + rnd(k + 9) * .35)}"/>` }
-  // Flachwasser und Riff
-  s += `<path d="${coast(1.12, .12, 6, 1)}" fill="#9be7f1" opacity=".55"/><path d="${coast(.94, .1, 4, 1)}" fill="#c4f3f2" opacity=".55"/>`;
-  // Kliff mit Erdschichten
-  s += `<path d="${coast(.74, .07, 18)}" fill="#5e3f24"/><path d="${coast(.74, .07, 15)}" fill="url(#icl)"/><path d="${coast(.74, .07, 9)}" fill="none" stroke="#7a5634" stroke-width="1.2" opacity=".7"/>`;
-  s += `<path d="${coast(.76, .07, 2)}" fill="#ffffff" opacity=".85"/>`;
-  s += `<path d="${coast(.74, .07)}" fill="url(#isand)"/>`;
+  s += STYLES[STRAND].body();
   s += `<path d="${coast(.5, .1, 0, 2)}" fill="url(#igr)" stroke="#5aa84a" stroke-width=".8"/>`;
   // Grasbüschel
   for (let k = 0; k < 70; k++) { const x = -.45 + rnd(k + 200) * (GX - .1), y = -.45 + rnd(k + 300) * (GY - .1); const fx = x - Math.round(x), fy = y - Math.round(y); if (Math.abs(fx) < .45 && Math.abs(fy) < .45) continue; if (Math.abs(fx) > .38 && Math.abs(fy) > .38) { } const [px, py] = P(x, y); s += `<path d="M${f(px - 1)} ${f(py)}l.6-2M${f(px)} ${f(py)}v-2.4M${f(px + 1)} ${f(py)}l-.5-2" stroke="#4f9a3f" stroke-width=".45"/>` }
@@ -114,16 +164,17 @@ function islandBase(o = {}) {
   // Strandtücher mit Sonnenbadenden neben den Schirmen am Ostufer
   s += sunbather(...P(5.76, 1.7), "#fde047", "#2563eb") + sunbather(...P(5.8, 2.56), "#f472b6", "#16a34a", -1) + sunbather(...P(3.3, 3.78), "#22d3ee", "#dc2626");
   s += umbrella(...P(5.66, 1.9), "#ef4444") + umbrella(...P(5.7, 2.35), "#3b82f6") + umbrella(...P(3.1, 3.7), "#f59e0b");
+  s += STYLES[STRAND].top();
   // Felsen im Wasser und kleine Nachbarinsel
   s += rock(...P(6.75, -.5), 1) + rock(...P(6.6, -.1), .6) + rock(...P(-1.25, 3.3), .8) + rock(...P(4.2, -1.45), .7);
-  { const [x, y] = P(.6, -1.75); s += `<ellipse cx="${f(x)}" cy="${f(y + 3)}" rx="18" ry="7" fill="#9be7f1" opacity=".6"/><ellipse cx="${f(x)}" cy="${f(y + 2)}" rx="12" ry="4.6" fill="#8a6438"/><ellipse cx="${f(x)}" cy="${f(y)}" rx="12" ry="4.6" fill="#f6e2b0"/><ellipse cx="${f(x - 1)}" cy="${f(y - .6)}" rx="7" ry="2.6" fill="#86d273"/>` + palm(x + 1, y - .5, .7) + bush(x - 5, y, .5) }
+  { const [x, y] = P(.6, -1.75); s += `<ellipse cx="${f(x)}" cy="${f(y)}" rx="19" ry="7.8" fill="#93e6f0" opacity=".4"/><ellipse cx="${f(x)}" cy="${f(y)}" rx="16" ry="6.4" fill="#c0f4ee" opacity=".6"/><ellipse cx="${f(x)}" cy="${f(y)}" rx="13.2" ry="5.3" fill="#e2c288" stroke="#fff" stroke-width="1.1"/><ellipse cx="${f(x)}" cy="${f(y)}" rx="12" ry="4.6" fill="#f6e2b0"/><ellipse cx="${f(x - 1)}" cy="${f(y - .6)}" rx="7" ry="2.6" fill="#86d273"/>` + palm(x + 1, y - .5, .7) + bush(x - 5, y, .5) }
   // Steg mit Segelboot (rechts)
   { const w = .09; const pl = (x0, x1, z) => [P(x0, 2.2 - w), P(x1, 2.2 - w), P(x1, 2.2 + w), P(x0, 2.2 + w)].map(p => f(p[0]) + " " + f(p[1] - z)).join("L");
     for (let i = 0; i <= 4; i++) { const p = P(5.7 + i * .2, 2.2 + w); s += `<rect x="${f(p[0] - .5)}" y="${f(p[1] - 2)}" width="1" height="4" fill="#5e3f24"/>` }
-    s += `<path d="M${pl(5.6, 6.55, 1.5)}Z" fill="#b07f4e" stroke="#7a5634" stroke-width=".5"/>` + boat(...P(6.45, 2.55), .7) }
+    s += `<path d="M${pl(5.6, 6.55, 1.5)}Z" fill="#b07f4e" stroke="#7a5634" stroke-width=".5"/>` + boat(...P(6.72, 2.62), .7) }
   // Kai am Hafen
   const q = [P(1.55, 3.4), P(2.45, 3.4), P(2.45, 3.95), P(1.55, 3.95)];
-  s += `<path d="M${q.map(p => f(p[0]) + " " + f(p[1] + 3)).join("L")}Z" fill="#5b6470"/><path d="M${q.map(p => f(p[0]) + " " + f(p[1])).join("L")}Z" fill="#a3abb5" stroke="#5b6470" stroke-width=".6"/>`;
+  s += `<path d="M${q.map(p => f(p[0]) + " " + f(p[1] + 5)).join("L")}Z" fill="#5b6470" stroke="#fff" stroke-width="1" stroke-opacity=".7"/><path d="M${q.map(p => f(p[0]) + " " + f(p[1])).join("L")}Z" fill="#a3abb5" stroke="#5b6470" stroke-width=".6"/>`;
   for (let i = 0; i < 4; i++) { const b = P(1.65 + i * .25, 3.93); s += `<circle cx="${f(b[0])}" cy="${f(b[1])}" r="1" fill="#1f2937"/>` }
   if (!o.clear) s += lighthouseIslet(342, 72) + beachIslet(88, 270);
   return s;
@@ -228,7 +279,7 @@ function lifeSvg(o) {
 }
 
 // ---------- Festland an den Ecken (nur beim weiten Herauszoomen sichtbar) ----------
-// Zwei Küsten parallel zum Raster (gx = const): oben links (Steilküste mit Städtchen) und unten rechts (Felder, Windräder).
+// Zwei Küsten parallel zum Raster (gx = const): oben links (Städtchen am Strand) und unten rechts (Felder, Windräder).
 const MAIN = { tl: { base: -15.8, vb: [-460, -1400, 1400, 1300] }, br: { base: 15.8, vb: [-460, 300, 1400, 1100] } };
 function coastG(side, gy) { return side === "tl" ? MAIN.tl.base + .5 * Math.sin(gy * .42 + 1) + .3 * Math.sin(gy * 1.07) + .12 * Math.sin(gy * 2.9) : MAIN.br.base + .5 * Math.sin(gy * .47 + 2) + .3 * Math.sin(gy * 1.21 + 1) + .12 * Math.sin(gy * 3.1) }
 function house(gx, gy, c, roof, h = 9, w = .5) {
@@ -312,9 +363,8 @@ function mainland(side) {
   const line = (off, dz = 0) => { let d = ""; for (let gy = g0; gy <= g1; gy += .25) { const p = P(coastG(side, gy) + off, gy); d += (d ? "L" : "M") + f(p[0]) + " " + f(p[1] + dz) } const a = P(far, g1), b = P(far, g0); return d + `L${f(a[0])} ${f(a[1] + dz)}L${f(b[0])} ${f(b[1] + dz)}Z` };
   const sea = tl ? 1 : -1; // Richtung zum Meer in gx
   let s = "";
-  // Flachwasser, Schaum, (Steil-)Küste, Sand, Wiese
+  // Flachwasser, Schaum, Sand, Wiese
   s += `<path d="${line(sea * 1.1, 4)}" fill="#9be7f1" opacity=".5"/><path d="${line(sea * .55, 3)}" fill="#c4f3f2" opacity=".55"/>`;
-  if (tl) s += `<path d="${line(0, 20)}" fill="#5e3f24"/><path d="${line(0, 16)}" fill="#9a6b3e"/><path d="${line(0, 9)}" fill="none" stroke="#7a5634" stroke-width="1.2" opacity=".7"/>`;
   s += `<path d="${line(sea * .06, 2)}" fill="#fff" opacity=".85"/><path d="${line(0)}" fill="#f6dfa6"/><path d="${line(-sea * .85)}" fill="#86cf6a"/>`;
   const items = []; // [Tiefe, svg]
   const add = (gx, gy, svg) => items.push([gx + gy, svg]);
@@ -352,4 +402,4 @@ function mainland(side) {
   s += items.map(i => i[1]).join("");
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vx} ${vy} ${vw} ${vh}" width="${vw}" height="${vh}"><defs><clipPath id="c${side}"><rect x="${vx}" y="${vy}" width="${vw}" height="${vh}"/></clipPath></defs><g clip-path="url(#c${side})">${s}</g></svg>`;
 }
-if (typeof module !== "undefined") module.exports = { isoBox, shade, mainland, MAIN, coastG, islandBase, lifeObjects, lifeSvg, P, DECO, VW, VH, SC, GX, GY };
+if (typeof module !== "undefined") module.exports = { isoBox, shade, mainland, MAIN, coastG, islandBase, lifeObjects, lifeSvg, P, DECO, VW, VH, BASE, SC, GX, GY };

@@ -70,6 +70,9 @@ class IslandView extends StatefulWidget {
   static String worldPortAsset(bool open) => 'assets/island/welthafen${open ? '' : '_zu'}.svg';
 
   static const vw = 420.0, vh = 300.0;
+
+  /// viewBox der Insel-Grundfläche (BASE in tools/art/island.js): seitlich breiter, damit das Flachwasser weich ausläuft.
+  static const baseRect = Rect.fromLTWH(-45, 0, 510, 300);
   static const ox = 170.0, oy = 88.0, tw = 40.0, th = 20.0;
   static const sc = tw / 48; // Sprite-Maßstab (Sprite-Box 100 x 110, Grundfläche bei 50/90)
 
@@ -100,15 +103,15 @@ final Map<String, PictureInfo> _pics = {};
 /// ist im Browser zu teuer; ein Bitmap zu zeichnen kostet fast nichts.
 final Map<String, (double, ui.Image)> _bitmaps = {};
 
-/// Zeichnet ein SVG als Bitmap, [px] = Bildpunkte je SVG-Einheit.
-void _drawSvg(Canvas canvas, String path, PictureInfo pic, double px, {Offset origin = Offset.zero}) {
+/// Zeichnet ein SVG als Bitmap, [px] = Bildpunkte je SVG-Einheit. Mit [blend] = dstOut stanzt es seine Form aus.
+void _drawSvg(Canvas canvas, String path, PictureInfo pic, double px, {Offset origin = Offset.zero, BlendMode blend = BlendMode.srcOver}) {
   px = (px * 4).ceilToDouble() / 4; // kleine Größenänderungen nicht neu rastern
   final key = '$path@$px';
   var hit = _bitmaps[key];
   if (hit == null) {
     final w = (pic.size.width * px).ceil(), h = (pic.size.height * px).ceil();
     if (w <= 0 || h <= 0 || w > 4096 || h > 4096) {
-      canvas.save();
+      blend == BlendMode.srcOver ? canvas.save() : canvas.saveLayer(null, Paint()..blendMode = blend);
       canvas.translate(origin.dx, origin.dy);
       canvas.drawPicture(pic.picture);
       canvas.restore();
@@ -126,7 +129,9 @@ void _drawSvg(Canvas canvas, String path, PictureInfo pic, double px, {Offset or
   canvas.save();
   canvas.translate(origin.dx, origin.dy);
   canvas.scale(1 / px);
-  canvas.drawImage(hit.$2, Offset.zero, Paint()..filterQuality = FilterQuality.medium);
+  canvas.drawImage(hit.$2, Offset.zero, Paint()
+    ..filterQuality = FilterQuality.medium
+    ..blendMode = blend);
   canvas.restore();
 }
 
@@ -354,7 +359,7 @@ class IslandPainter extends CustomPainter {
       SeaLife.drawMainland(canvas, t);
     }
     final base = _pics['assets/island/base.svg'];
-    if (base != null) _drawSvg(canvas, 'assets/island/base.svg', base, k * dpr);
+    if (base != null) _drawSvg(canvas, 'assets/island/base.svg', base, k * dpr, origin: IslandView.baseRect.topLeft);
     if (sea) {
       IslandSky.drawWaves(canvas, t);
       IslandSky.drawSunGlints(canvas, t);
@@ -411,7 +416,7 @@ class IslandPainter extends CustomPainter {
         canvas.restore();
       }
       IslandSky.drawLampGlow(canvas);
-      IslandLife.drawHeadlights(canvas, t);
+      _carLights(canvas);
       if (sea && worldPortOpen && seaArea != null) IslandSky.drawPortGlow(canvas);
     }
     IslandSky.drawBeacon(canvas, t);
@@ -423,6 +428,42 @@ class IslandPainter extends CustomPainter {
         _upArrow(canvas, b, _flash);
       }
     }
+    canvas.restore();
+  }
+
+  /// Autolichter bei Nacht. Gebäude, die vor einem Auto stehen, verdecken auch sein Licht.
+  void _carLights(Canvas canvas) {
+    final cars = [
+      for (final o in IslandLife.objects(t))
+        if (o.kind == 'car' && o.lit) o,
+    ]..sort((a, b) => a.depth.compareTo(b.depth));
+    if (cars.isEmpty) return;
+    const size = Size(100 * IslandView.sc, 110 * IslandView.sc);
+    final front = [
+      for (final s in sprites)
+        if (_pics[s.$3] != null) ((s.$1 + s.$2).toDouble(), _p(s.$1.toDouble(), s.$2.toDouble()) - const Offset(50, 90) * IslandView.sc, s.$3),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    canvas.saveLayer(const Rect.fromLTWH(0, 0, IslandView.vw, IslandView.vh), Paint());
+    var i = 0;
+    final drawn = <Rect>[];
+    void coverUpTo(double depth) {
+      for (; i < front.length && front[i].$1 < depth; i++) {
+        final (_, at, path) = front[i];
+        if (!drawn.any((at & size).overlaps)) continue;
+        canvas.save();
+        canvas.translate(at.dx, at.dy);
+        canvas.scale(IslandView.sc);
+        _drawSvg(canvas, path, _pics[path]!, k * IslandView.sc * dpr, blend: BlendMode.dstOut);
+        canvas.restore();
+      }
+    }
+
+    for (final o in cars) {
+      coverUpTo(o.depth);
+      IslandLife.drawCarLights(canvas, o, IslandSky.night);
+      drawn.add(Rect.fromCircle(center: _p(o.x, o.y), radius: 26));
+    }
+    coverUpTo(double.infinity);
     canvas.restore();
   }
 
@@ -520,10 +561,11 @@ class LifeObject {
   final String kind; // ship, car, person, duck
   final double x, y;
   final bool alongX, big;
+  final bool lit; // Auto mit Licht (geparkt ist es aus)
   final Color color;
   final int step;
   final double? depthOverride;
-  const LifeObject(this.kind, this.x, this.y, {this.alongX = true, this.big = false, this.color = Colors.white, this.step = 0, this.depthOverride});
+  const LifeObject(this.kind, this.x, this.y, {this.alongX = true, this.big = false, this.lit = true, this.color = Colors.white, this.step = 0, this.depthOverride});
   double get depth => depthOverride ?? x + y + .001;
 }
 
@@ -717,26 +759,51 @@ class IslandLife {
     return (pts[i][0] + (pts[i + 1][0] - pts[i][0]) * k, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * k);
   }
 
-  /// Scheinwerfer der Autos (nachts, über der Abdunklung).
-  static void drawHeadlights(Canvas c, double t) {
-    final n = IslandSky.night;
-    for (final o in objects(t)) {
-      if (o.kind != 'car') continue;
-      final d = o.step == 1 ? 1.0 : -1.0;
-      final f = o.alongX ? IslandView.tile(o.x + .12 * d, o.y) : IslandView.tile(o.x, o.y + .12 * d);
-      final ahead = o.alongX ? IslandView.tile(o.x + .3 * d, o.y) : IslandView.tile(o.x, o.y + .3 * d);
-      c.drawOval(
-        Rect.fromCenter(center: ahead, width: 9, height: 4.5),
-        Paint()
-          ..shader = RadialGradient(
-            colors: [
-              const Color(0xFFFFF3B0).withValues(alpha: .45 * n),
-              const Color(0x00FFF3B0),
-            ],
-          ).createShader(Rect.fromCenter(center: ahead, width: 9, height: 4.5)),
+  /// Halbe Länge und Breite eines Autos in Rasterfeldern: gleiche Größe wie die geparkten Autos der Parkplatz-Grafik
+  /// (8,4 x 4,6 Sprite-Einheiten).
+  static const _carL = .088, _carW = .048;
+
+  /// Lichter eines fahrenden Autos bei Nacht (über der Abdunklung): zwei Scheinwerfer mit Lichtkegeln auf der Straße
+  /// und zwei Rücklichter. Zu sehen ist jeweils das Paar, das zum Betrachter zeigt, vom anderen das Eck an der Seite.
+  static void drawCarLights(Canvas c, LifeObject o, double n) {
+    final d = o.step == 1 ? 1.0 : -1.0; // Fahrtrichtung
+    // u = nach vorn, v = quer (zum Betrachter hin positiv), z = Höhe in Pixeln
+    Offset at(double u, double v, [double z = 0]) => (o.alongX ? IslandView.tile(o.x + u * d, o.y + v) : IslandView.tile(o.x + v, o.y + u * d)) - Offset(0, z);
+    const white = Color(0xFFFFF3B0), red = Color(0xFFFF2A1F);
+    void spot(Offset p, double r, Color col, double a) {
+      final rect = Rect.fromCircle(center: p, radius: r);
+      c.drawCircle(
+        p,
+        r,
+        Paint()..shader = RadialGradient(colors: [col.withValues(alpha: a * n), col.withValues(alpha: a * .35 * n), col.withValues(alpha: 0)], stops: const [0, .45, 1]).createShader(rect),
       );
-      c.drawCircle(f - const Offset(0, 1.5), .7, Paint()..color = const Color(0xFFFFF7D6).withValues(alpha: n));
     }
+
+    // Lichtkegel: beim wegfahrenden Auto erst da, wo die Haube den Boden nicht mehr verdeckt
+    final from = d > 0 ? _carL + .01 : _carL + .07;
+    for (final v in [-_carW * .58, _carW * .58]) {
+      final a = at(from, v), b = at(from + .4, v);
+      final fade = ui.Gradient.linear(a, b, [white.withValues(alpha: .2 * n), white.withValues(alpha: .07 * n), white.withValues(alpha: 0)], const [0, .5, 1]);
+      // drei Kegel übereinander: innen hell, zum Rand weich
+      for (final w in const [1.0, .7, .4]) {
+        c.drawPath(
+          Path()..addPolygon([at(from, v - .02 * w), at(from + .4, v - .075 * w), at(from + .4, v + .075 * w), at(from, v + .02 * w)], true),
+          Paint()..shader = fade,
+        );
+      }
+    }
+    // Roter Schein auf der Straße hinter dem Auto
+    spot(at(-_carL - .09, 0), 4, red, .3);
+    void lamp(Offset p, Color glow, Color core, double r) {
+      spot(p, r * 3.6, glow, .6);
+      c.drawCircle(p, r, Paint()..color = core.withValues(alpha: n));
+    }
+
+    const coreW = Color(0xFFFFFBE6), coreR = Color(0xFFFF4A3D);
+    for (final v in [-_carW * .58, _carW * .58]) {
+      d > 0 ? lamp(at(_carL, v, 1.55), white, coreW, .58) : lamp(at(-_carL, v, 1.55), red, coreR, .55);
+    }
+    d > 0 ? lamp(at(-_carL * .93, _carW, 1.55), red, coreR, .36) : lamp(at(_carL * .93, _carW, 1.55), white, coreW, .36);
   }
 
   static List<LifeObject> objects(double t) {
@@ -772,7 +839,7 @@ class IslandLife {
       final ax = dx.abs() >= dy.abs();
       final sg = ax ? dx.sign : dy.sign;
       final lane = .06 * sg;
-      o.add(LifeObject('car', ax ? x : x - lane, ax ? y + lane : y, alongX: ax, color: c.c, step: sg < 0 ? 0 : 1));
+      o.add(LifeObject('car', ax ? x : x - lane, ax ? y + lane : y, alongX: ax, color: c.c, step: sg < 0 ? 0 : 1, lit: !(c.park && wf >= 0)));
     }
     for (final w in _walkers) {
       final (x, y, _, _) = routeAt(w, t);
@@ -803,8 +870,7 @@ class IslandLife {
   static void draw(Canvas c, LifeObject o) {
     switch (o.kind) {
       case 'car':
-        // Gleiche Größe wie die geparkten Autos der Parkplatz-Grafik (8,4 x 4,6 Sprite-Einheiten)
-        const l = .088, w = .048;
+        const l = _carL, w = _carW;
         final d = o.step == 1 ? 1.0 : -1.0; // Fahrtrichtung
         List<double> r(double u0, double u1, double v0, double v1) =>
             o.alongX ? [o.x + u0 * d, o.y + v0, o.x + u1 * d, o.y + v1] : [o.x + v0, o.y + u0 * d, o.x + v1, o.y + u1 * d];
@@ -828,11 +894,14 @@ class IslandLife {
         bx(r(-l, l, -w, w), .7, 2.2, o.color, _shade(o.color, .15), _shade(o.color, -.25));
         // Fahrgastzelle mit Scheiben, Dach in Wagenfarbe
         bx(r(-l * .55, l * .35, -w * .82, w * .82), 2.2, 3.6, const Color(0xFFCFE8FF), _shade(o.color, .25), const Color(0xFF8FB8E0));
-        // Scheinwerfer vorn, Rücklichter hinten
-        bx(r(l * .9, l, -w * .8, -w * .35), 1.2, 1.9, const Color(0xFFFFF3B0), const Color(0xFFFFF3B0), const Color(0xFFFDE68A));
-        bx(r(l * .9, l, w * .35, w * .8), 1.2, 1.9, const Color(0xFFFFF3B0), const Color(0xFFFFF3B0), const Color(0xFFFDE68A));
-        bx(r(-l, -l * .9, -w * .8, -w * .4), 1.2, 1.8, const Color(0xFFDC2626), const Color(0xFFEF4444), const Color(0xFFB91C1C));
-        bx(r(-l, -l * .9, w * .4, w * .8), 1.2, 1.8, const Color(0xFFDC2626), const Color(0xFFEF4444), const Color(0xFFB91C1C));
+        // Scheinwerfer vorn, Rücklichter hinten: das Paar auf der sichtbaren Seite, vom anderen das Eck an der Längsseite
+        const white = Color(0xFFFFF3B0), white2 = Color(0xFFFDE68A), red = Color(0xFFDC2626), red2 = Color(0xFFB91C1C);
+        final (e, pair, pair2) = d > 0 ? (l, white, white2) : (-l, red, red2);
+        for (final v in [-w * .58, w * .58]) {
+          bx(r(e, e, v - w * .24, v + w * .24), 1.2, 1.95, pair, pair, pair2);
+        }
+        final (c1, c2) = d > 0 ? (red, red2) : (white, white2);
+        bx(r(-e * d, -e * d * .86, w, w), 1.2, 1.95, c1, c1, c2);
       case 'ship':
         final l = o.big ? .62 : .5, w = o.big ? .13 : .11;
         final sd = o.step == 1 ? -1.0 : 1.0; // Bug zeigt nach -x bzw. -y

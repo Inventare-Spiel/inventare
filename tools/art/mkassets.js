@@ -11,7 +11,7 @@ fs.writeFileSync(A+"buildings/locked.svg",svg("0 0 100 110",building("x","locked
 for(const side of ["tl","br"])fs.writeFileSync(A+`island/mainland_${side}.svg`,I.mainland(side));
 const {worldPort}=require("./world_port.js");
 fs.writeFileSync(A+"island/welthafen.svg",worldPort(true));fs.writeFileSync(A+"island/welthafen_zu.svg",worldPort(false));
-fs.writeFileSync(A+"island/base.svg",svg(`0 0 ${I.VW} ${I.VH}`,I.islandBase({ noSeaRect: 1 })));
+fs.writeFileSync(A+"island/base.svg",svg(I.BASE.join(" "),I.islandBase({ noSeaRect: 1 })));
 // Animationsdaten
 const n=v=>{const s=(+v).toFixed(2).replace(/\.?0+$/,"");return s.includes(".")?s:s+".0"};
 const col=c=>{let h=c.replace("#","");if(h.length===3)h=h.split("").map(x=>x+x).join("");return "0xFF"+h.toUpperCase()};
