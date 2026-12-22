@@ -30,25 +30,36 @@ class IslandSky {
   }
 
   // ---------- Wetter ----------
-  /// Ein Wetterzyklus dauert 300 s: die erste Minute ist immer klar, danach zieht reihum
-  /// nichts, Wolken, Regen oder Sturm auf (die Inselzeit startet zufällig).
-  static const weatherCycle = 300.0;
-  static const kinds = ['sun', 'clouds', 'rain', 'sun', 'storm', 'clouds'];
-  static String weatherKind(double t) => kinds[(t / weatherCycle).floor() % kinds.length];
+  /// Wetterzeit in Sekunden (vom Painter gesetzt). Sie folgt der echten Uhr, damit das Wetter über Stunden ruhig
+  /// weiterzieht und nicht bei jedem Öffnen neu gewürfelt wird.
+  static double now = 0;
 
-  static double _envelope(double t) {
-    final u = t % weatherCycle;
-    return _smooth(60, 100, u) * (1 - _smooth(250, 295, u));
+  /// Eine Wetterlage hat 30 Minuten: sie beginnt klar, zieht nach 4 Minuten langsam auf, bleibt gut 20 Minuten und löst sich
+  /// langsam wieder auf. Zusammen sind es dreieinhalb Stunden, so liegt das Wetter jeden Tag zu anderen Uhrzeiten.
+  static const weatherCycle = 1800.0;
+  static const kinds = ['sun', 'clouds', 'drizzle', 'sun', 'rain', 'clouds', 'storm'];
+  static String weatherKind([double? at]) => kinds[((at ?? now) / weatherCycle).floor() % kinds.length];
+
+  static double _envelope(double? at) {
+    final u = (at ?? now) % weatherCycle;
+    return _smooth(240, 390, u) * (1 - _smooth(1640, 1795, u));
   }
 
   /// Bewölkung 0..1
-  static double clouds(double t) => weatherKind(t) == 'sun' ? 0 : _envelope(t);
-  static double rain(double t) => const {'rain', 'storm'}.contains(weatherKind(t)) ? _envelope(t) : 0;
-  static double storm(double t) => weatherKind(t) == 'storm' ? _envelope(t) : 0;
+  static double clouds([double? at]) => switch (weatherKind(at)) {
+    'sun' => 0,
+    'drizzle' => .42 * _envelope(at), // zarte, fast durchsichtige Wolken
+    _ => _envelope(at),
+  };
+
+  /// Nieselregen: es tröpfelt überall ganz leicht.
+  static double drizzle([double? at]) => weatherKind(at) == 'drizzle' ? _envelope(at) : 0;
+  static double rain([double? at]) => const {'rain', 'storm'}.contains(weatherKind(at)) ? _envelope(at) : 0;
+  static double storm([double? at]) => weatherKind(at) == 'storm' ? _envelope(at) : 0;
 
   /// Blitz: kurze Aufhellung im Sturm.
   static double lightning(double t) {
-    if (storm(t) < .7) return 0;
+    if (storm() < .7) return 0;
     final n = (t / 9).floor();
     if (hash(n, 5) % 2 != 0) return 0;
     final u = t - n * 9 - 3;
@@ -168,9 +179,9 @@ class IslandSky {
   }
 
   static void drawSunGlints(Canvas c, double t) =>
-      _drawGlints(c, t, light.sun, _beam, const Color(0xFFFFF0B8), light.glow * (1 - .6 * clouds(t)));
+      _drawGlints(c, t, light.sun, _beam, const Color(0xFFFFF0B8), light.glow * (1 - .6 * clouds()));
 
-  static double _moonlight(double t) => _smooth(.4, 1, night) * (1 - .7 * clouds(t));
+  static double _moonlight(double t) => _smooth(.4, 1, night) * (1 - .7 * clouds());
 
   /// Mondlicht auf dem Wasser (unter Insel und Festland): der Mond selbst ist nie zu sehen, nur sein Schein,
   /// der vom Betrachter her flach zur Insel fällt.
@@ -333,7 +344,7 @@ class IslandSky {
   static double beacon(double t) {
     final u = t % 40;
     final b = u < 30 ? 0.0 : _smooth(30, 31.5, u) * (1 - _smooth(38.5, 40, u));
-    return math.max(math.max(b, rain(t)), _smooth(.3, .7, night));
+    return math.max(math.max(b, rain()), _smooth(.3, .7, night));
   }
 
   // ---------- Delfin ----------
@@ -407,14 +418,15 @@ class IslandSky {
 
   /// Bewegte Schaumkronen auf dem Meer, bei Sturm höher, dichter und weißer.
   static void drawWaves(Canvas c, double t) {
-    final s = storm(t);
+    final s = storm();
     final p = Paint()
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
     final pts = _wavePts(area);
     for (var i = 0; i < pts.length; i++) {
-      final ph = t * (1.1 + 1.6 * s) + i * 1.7;
-      final vis = .5 + .5 * math.sin(ph);
+      // Bei Sturm schneller: zwischen ruhigem und schnellem Takt überblenden, damit beim Wechsel nichts flackert
+      double beat(double shift) => .5 + .5 * ((1 - s) * math.sin(t * 1.1 + i * 1.7 + shift) + s * math.sin(t * 2.7 + i * 1.7 + shift));
+      final vis = beat(0);
       if (i % 3 != 0 && s < .05) continue;
       final o = pts[i] + Offset(4 * math.sin(t * .4 + i), 0);
       // unregelmäßig: jede Welle hat ihre eigene Größe, manche sind kleine Doppelkämme
@@ -438,7 +450,7 @@ class IslandSky {
             ..moveTo(o2.dx - w * .6, o2.dy)
             ..quadraticBezierTo(o2.dx - w * .3, o2.dy - h * .6, o2.dx, o2.dy)
             ..quadraticBezierTo(o2.dx + w * .3, o2.dy - h * .6, o2.dx + w * .6, o2.dy),
-          p..color = Colors.white.withValues(alpha: (.14 + .4 * s) * (.5 + .5 * math.sin(ph + 1.3))),
+          p..color = Colors.white.withValues(alpha: (.14 + .4 * s) * beat(1.3)),
         );
       }
       if (s > .3 && i % 2 == 0) {
@@ -564,11 +576,11 @@ class IslandSky {
   /// Es regnet erst, wenn alle Wolken grau sind ([cloudGrey]).
   static double cloudRain(int i, double rain, double storm) => _smooth(.4, 1, i % 3 == 1 ? rain : storm);
 
-  /// Wie grau Wolke [i] ist (0..1): bei Regen und Sturm alle gleich, bei trockenem Wetter sind nur ein paar etwas grauer.
-  static double cloudGrey(int i, double rain) => rain > 0 ? _smooth(0, .4, rain) : (i % 4 == 1 ? .5 : 0);
+  /// Wie grau Wolke [i] ist (0..1): bei Regen und Sturm alle gleich, bei Nieselregen alle ein wenig, trocken nur ein paar.
+  static double cloudGrey(int i, double rain, {bool drizzle = false}) => rain > 0 ? _smooth(0, .4, rain) : (drizzle ? .45 : (i % 4 == 1 ? .5 : 0));
 
   static void drawWeather(Canvas c, double t, {bool dim = true}) {
-    final cl = clouds(t), r = rain(t), s = storm(t), fl = lightning(t);
+    final cl = clouds(), r = rain(), s = storm(), dz = drizzle(), fl = lightning(t);
     if (cl <= 0) return;
     // Abdunkeln: bei Regen nur leicht, denn es regnet nur stellenweise
     c.drawRect(area, Paint()..color = Color.lerp(const Color(0xFF1E293B), const Color(0xFF0F172A), s)!.withValues(alpha: .08 * cl + .03 * r + .2 * s));
@@ -583,7 +595,7 @@ class IslandSky {
     final nClouds = (6 * area.width * area.height / (defaultArea.width * defaultArea.height)).round().clamp(6, 20);
     for (var i = 0; i < nClouds; i++) {
       final speed = 4 + (i % 5) * 1.3;
-      final x = (i * 97 + t * speed) % (area.width + 160) + area.left - 80;
+      final x = (i * 97 + now * speed) % (area.width + 160) + area.left - 80;
       final y = i >= 6
           ? area.top + (i * 173) % area.height
           : i < 4
@@ -599,7 +611,7 @@ class IslandSky {
       if (wet > 0) {
         final slant = 5 + 9 * s, n = (44 + 22 * s).round();
         for (var j = 0; j < n; j++) {
-          final u = (j * .618 + t * (2.3 + .5 * s + (j % 4) * .12)) % 1;
+          final u = (j * .618 + t * (2.4 + (j % 4) * .12)) % 1;
           final bx = x + (((j * 37) % 100) / 100 * 58 - 27) * sz;
           final gy = y + 62 + ((j * 53) % 17);
           final yy = y + 6 + (gy - y - 6) * u, xx = bx + 14 * u - slant * u;
@@ -615,9 +627,21 @@ class IslandSky {
           }
         }
       }
-      final p = Paint()..color = Color.lerp(white, grey, cloudGrey(i, r))!.withValues(alpha: (.82 + .1 * wet) * cl);
+      final p = Paint()..color = Color.lerp(white, grey, cloudGrey(i, r, drizzle: dz > 0))!.withValues(alpha: (.82 + .1 * wet) * cl);
       for (final (dx, dy, rr) in [(-16.0, 3.0, 10.0), (-4.0, -4.0, 13.0), (10.0, -1.0, 11.0), (21.0, 4.0, 8.0), (2.0, 6.0, 11.0)]) {
         c.drawCircle(Offset(x + dx * sz, y + dy * sz), rr * sz, p);
+      }
+    }
+    // Nieselregen: feine, blasse Tropfen über dem ganzen Bild
+    if (dz > 0) {
+      final n = math.min(420, (28 * area.width * area.height / (IslandView.vw * IslandView.vh)).round());
+      final p = Paint()
+        ..strokeWidth = .8
+        ..color = const Color(0xFFDBEAFE).withValues(alpha: .4 * dz);
+      for (var i = 0; i < n; i++) {
+        final y = (i * 53.7 + t * 190) % (area.height + 20) - 10 + area.top;
+        final x = (i * 37.3 + (y - area.top) * .25) % (area.width + 20) - 10 + area.left;
+        c.drawLine(Offset(x, y), Offset(x + 1.8, y + 7), p);
       }
     }
     if (fl > 0) {
