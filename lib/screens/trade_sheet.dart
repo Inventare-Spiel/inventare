@@ -28,7 +28,7 @@ class TradeSheet extends StatefulWidget {
 }
 
 class _TradeSheetState extends State<TradeSheet> {
-  late bool _buy = widget.free > 0 || widget.held == 0;
+  late bool _buy = !isRetired(widget.asset.symbol) && widget.free > 0 || widget.held == 0;
   final _ctrl = TextEditingController();
 
   int get _max => _buy ? widget.free : widget.held;
@@ -82,7 +82,7 @@ class _TradeSheetState extends State<TradeSheet> {
                         Text(a.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                         Label(
                           [
-                            a.symbol,
+                            a.ticker,
                             assetClassLabel(context, a.assetClass),
                             if (a.region.isNotEmpty) a.region,
                             if (a.ter > 0) 'TER ${dec(a.ter)} %',
@@ -94,7 +94,10 @@ class _TradeSheetState extends State<TradeSheet> {
                 ],
               ),
               const SizedBox(height: 14),
-              AssetChart(asset: a),
+              if (isRetired(a.symbol))
+                Text(app.tr('Wird nicht mehr gehandelt: Du kannst nur noch verkaufen.', 'No longer traded: you can only sell.'), style: TextStyle(color: p.sub))
+              else
+                AssetChart(asset: a),
               const SizedBox(height: 14),
               Row(
                 children: [
@@ -104,7 +107,7 @@ class _TradeSheetState extends State<TradeSheet> {
                 ],
               ),
               const SizedBox(height: 12),
-              if (widget.held > 0)
+              if (widget.held > 0 && !isRetired(a.symbol))
                 SegmentedButton<bool>(
                   segments: [
                     ButtonSegment(value: true, label: Text(app.tr('Kaufen', 'Buy'))),
