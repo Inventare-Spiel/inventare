@@ -46,6 +46,150 @@ class IslandSky {
     return u < .08 ? 1 : (u < .16 ? .2 : (u < .24 ? .8 : 1 - u / .45));
   }
 
+  // ---------- Tag und Nacht ----------
+  /// Dunkelheit 0..1 und Morgen-/Abendrot 0..1 für den aktuellen Frame (vom Painter gesetzt).
+  static double night = 0, warm = 0;
+
+  /// Sonnenauf- und -untergang (Ortszeit, Stunden) grob für Mitteleuropa, je nach Jahreszeit.
+  static (double, double) sunTimes(DateTime d) {
+    final doy = d.difference(DateTime(d.year)).inDays + 1;
+    final c = math.cos(2 * math.pi * (doy - 172) / 365);
+    return (6.5 - 1.9 * c, 18.6 + 2.5 * c);
+  }
+
+  /// (Dunkelheit, Abendrot) zur Uhrzeit des Geräts.
+  static (double, double) daylight(DateTime d) {
+    final (rise, set) = sunTimes(d);
+    final h = d.hour + d.minute / 60 + d.second / 3600;
+    final light = _smooth(rise - .6, rise + .5, h) * (1 - _smooth(set - .5, set + .7, h));
+    double bump(double x, double w) => math.exp(-(x * x) / (w * w));
+    return (1 - light, math.min(1.0, bump(h - rise, .7) + bump(h - set - .1, .8)));
+  }
+
+  /// Nachtfarbe über allem, Morgen- und Abendrot als warmer Schimmer.
+  static void drawDaylight(Canvas c) {
+    // Nacht: Farben abdunkeln (Multiplizieren behält die Farbtöne), in der Dämmerung violetter
+    if (night > .01) {
+      final tint = Color.lerp(const Color(0xFF2E3F7A), const Color(0xFF8A5C9C), warm * .8)!;
+      c.drawRect(
+        area,
+        Paint()
+          ..blendMode = BlendMode.multiply
+          ..color = Color.lerp(Colors.white, tint, night * .85)!,
+      );
+    }
+    // Morgen- und Abendrot: warmes Licht, oben am Horizont am stärksten
+    if (warm > .01) {
+      c.drawRect(
+        area,
+        Paint()
+          ..blendMode = BlendMode.multiply
+          ..color = Color.lerp(Colors.white, const Color(0xFFFFB49A), warm * .55)!,
+      );
+      final top = Rect.fromLTRB(area.left, area.top, area.right, area.top + area.height * .6);
+      c.drawRect(
+        top,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              const Color(0xFFFF9E5E).withValues(alpha: .35 * warm),
+              const Color(0x00FF9E5E),
+            ],
+          ).createShader(top),
+      );
+    }
+  }
+
+  /// Mond mit Spiegelung auf dem Wasser (nur nachts).
+  static const moon = Offset(318, -132);
+  static void drawMoon(Canvas c, double t) {
+    if (night < .05) return;
+    final a = night;
+    c.drawCircle(
+      moon,
+      26,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            const Color(0xFFFFF8DC).withValues(alpha: .35 * a),
+            const Color(0x00FFF8DC),
+          ],
+        ).createShader(Rect.fromCircle(center: moon, radius: 26)),
+    );
+    c.drawCircle(moon, 7.5, Paint()..color = const Color(0xFFFDF6D8).withValues(alpha: a));
+    c.drawCircle(moon + const Offset(2.5, -1.5), 1.6, Paint()..color = const Color(0xFFE8DDB0).withValues(alpha: a));
+    c.drawCircle(moon + const Offset(-2, 2.2), 1.1, Paint()..color = const Color(0xFFE8DDB0).withValues(alpha: a));
+    // Glitzerstreifen darunter
+    final p = Paint()
+      ..strokeWidth = 1
+      ..strokeCap = StrokeCap.round;
+    for (var i = 0; i < 14; i++) {
+      final y = moon.dy + 14 + i * 4.2;
+      final w = 3 + 6 * (1 - i / 14) * (.6 + .4 * math.sin(t * 2.3 + i * 1.7));
+      final x = moon.dx + 2 * math.sin(t * 1.1 + i);
+      p.color = const Color(0xFFFFF3C4).withValues(alpha: a * (.75 - i * .045) * (.6 + .4 * math.sin(t * 3 + i * 2.1)));
+      c.drawLine(Offset(x - w, y), Offset(x + w, y), p);
+    }
+  }
+
+  /// Straßenlaternen an den Kreuzungen (Rasterpunkte am Gehweg).
+  static const streetLamps = [
+    Offset(.63, .63), Offset(2.63, .63), Offset(4.63, .63), Offset(1.63, 1.63), Offset(3.63, 1.63), //
+    Offset(.63, 2.63), Offset(2.63, 2.63), Offset(4.63, 2.63), Offset(-.3, 1.37), Offset(5.37, 1.37),
+  ];
+
+  /// Mast mit Leuchte (nach Tiefe sortiert gezeichnet).
+  static void drawLampPost(Canvas c, Offset g) {
+    final p = IslandView.tile(g.dx, g.dy);
+    c.drawLine(
+      p,
+      p + const Offset(0, -8),
+      Paint()
+        ..color = const Color(0xFF334155)
+        ..strokeWidth = .8,
+    );
+    c.drawLine(
+      p + const Offset(0, -8),
+      p + const Offset(1.6, -8.4),
+      Paint()
+        ..color = const Color(0xFF334155)
+        ..strokeWidth = .7,
+    );
+    c.drawCircle(p + const Offset(1.8, -8.2), .8, Paint()..color = Color.lerp(const Color(0xFF94A3B8), const Color(0xFFFFF1B8), night)!);
+  }
+
+  /// Lichtkegel der Laternen (über der Abdunklung).
+  static void drawLampGlow(Canvas c) {
+    if (night < .05) return;
+    for (final g in streetLamps) {
+      final p = IslandView.tile(g.dx, g.dy), head = p + const Offset(1.8, -8.2);
+      c.drawOval(
+        Rect.fromCenter(center: p + const Offset(1.5, 0), width: 18, height: 8),
+        Paint()
+          ..shader = RadialGradient(
+            colors: [
+              const Color(0xFFFFE4A0).withValues(alpha: .4 * night),
+              const Color(0x00FFE4A0),
+            ],
+          ).createShader(Rect.fromCenter(center: p + const Offset(1.5, 0), width: 18, height: 8)),
+      );
+      c.drawCircle(
+        head,
+        5,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [
+              const Color(0xFFFFF1B8).withValues(alpha: .7 * night),
+              const Color(0x00FFF1B8),
+            ],
+          ).createShader(Rect.fromCircle(center: head, radius: 5)),
+      );
+      c.drawCircle(head, .8, Paint()..color = const Color(0xFFFFF7D6).withValues(alpha: night));
+    }
+  }
+
   // ---------- Leuchtturm ----------
   /// Der Leuchtturm steht auf seiner eigenen Felsinsel oben rechts (tools/art/island.js: lighthouseIslet).
   static const lamp = Offset(348, 73 - 28.5);
@@ -54,14 +198,14 @@ class IslandSky {
   static double beacon(double t) {
     final u = t % 40;
     final b = u < 30 ? 0.0 : _smooth(30, 31.5, u) * (1 - _smooth(38.5, 40, u));
-    return math.max(b, rain(t));
+    return math.max(math.max(b, rain(t)), _smooth(.3, .7, night));
   }
 
   // ---------- Delfin ----------
   static const dolphinSpots = [Offset(40, 40), Offset(398, 112), Offset(150, -42), Offset(410, 240), Offset(250, 22), Offset(40, 322), Offset(290, 330)];
-  static const dolphinWindow = 45.0, dolphinJump = 1.8;
+  static const dolphinWindow = 70.0, dolphinJump = 1.8;
 
-  /// Jeder zweite 45-s-Abschnitt hat einen Sprung. Liefert (Ort, Fortschritt 0..1, Richtung) oder null.
+  /// Jeder zweite 70-s-Abschnitt hat einen Sprung. Liefert (Ort, Fortschritt 0..1, Richtung) oder null.
   static (Offset, double, double)? dolphin(double t) {
     final n = (t / dolphinWindow).floor();
     if (hash(n, 3) % 2 != 0) return null;
@@ -306,10 +450,10 @@ class IslandSky {
     }
     // Regen
     if (r > 0) {
-      final n = math.min(2400, ((140 * r + 80 * s) * area.width * area.height / (IslandView.vw * IslandView.vh)).round());
+      final n = math.min(500, ((24 * r + 12 * s) * area.width * area.height / (IslandView.vw * IslandView.vh)).round());
       final p = Paint()
         ..strokeWidth = .8
-        ..color = const Color(0xFFDBEAFE).withValues(alpha: .55 * r);
+        ..color = const Color(0xFFDBEAFE).withValues(alpha: .4 * r);
       final slant = 2.5 + 4 * s;
       for (var i = 0; i < n; i++) {
         final x0 = (i * 37.3) % (area.width + 20) - 10;

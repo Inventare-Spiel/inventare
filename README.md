@@ -83,6 +83,8 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   vom Steg springt ab und zu jemand ins Wasser, und ein Segelboot dreht seine Runden (und kentert manchmal kurz).
   Das Flugzeug fliegt perspektivisch entlang der Rasterachsen. Ganz herausgezoomt bleibt die Insel mittig, und an den Ecken
   erscheint Festland (Städtchen mit Steilküste oben links, Felder mit Windrädern unten rechts; tools/art/island.js: mainland).
+- **Tag und Nacht** nach Uhrzeit des Geräts (Sonnenzeiten grob für Mitteleuropa je nach Jahreszeit): Morgen- und Abendrot, nachts
+  dunkler mit Mond auf dem Wasser, leuchtenden Fenstern, Straßenlaternen, Autoscheinwerfern und dauerhaftem Leuchtturm.
 - **Währung:** Bausteine werden als goldene Münze mit Säulen-Prägung gezeigt (lib/widgets/coin.dart).
 - **Profilkarte:** Tipp auf einen Gegner oder Ligaspieler zeigt Bild, Rahmen, Titel, aktuelle und beste Liga sowie einen Vergleich mit dir.
 - **XP:** Prestige (Rang mit 10 Titeln × 3 Sternen, Profilbilder, Rahmen, Saison-Pass).

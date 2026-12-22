@@ -37,12 +37,12 @@ class SeaLife {
   // ---------- Flugzeug ----------
   /// Das Flugzeug fliegt in Höhe [planeAlt] entlang einer Rasterachse quer über die Insel,
   /// vom Festland zum Festland, und wird perspektivisch (isometrisch) gezeichnet.
-  static const planeCycle = 64.0, planeFlight = 18.0, planeAlt = 70.0;
+  static const planeCycle = 110.0, planeFlight = 18.0, planeAlt = 70.0;
 
   /// Liefert (Fortschritt 0..1, Richtung ±1) während eines Überflugs, sonst null.
   static (double, double)? plane(double t) {
     final n = (t / planeCycle).floor();
-    final start = n * planeCycle + 6 + IslandSky.hash(n, 20) % 30;
+    final start = n * planeCycle + 6 + IslandSky.hash(n, 20) % 70;
     final u = (t - start) / planeFlight;
     if (u < 0 || u > 1) return null;
     return (u, IslandSky.hash(n, 21) % 2 == 0 ? 1.0 : -1.0);
@@ -188,11 +188,11 @@ class SeaLife {
 
   // ---------- Wal ----------
   static const whaleSpots = [Offset(186, 338), Offset(64, -26), Offset(300, -64)];
-  static const whaleCycle = 46.0, whaleShow = 10.0;
+  static const whaleCycle = 80.0, whaleShow = 10.0;
 
   static (Offset, double, double)? whale(double t) {
     final n = (t / whaleCycle).floor();
-    final start = n * whaleCycle + 4 + IslandSky.hash(n, 24) % 28;
+    final start = n * whaleCycle + 4 + IslandSky.hash(n, 24) % 60;
     final u = t - start;
     if (u < 0 || u > whaleShow) return null;
     return (whaleSpots[IslandSky.hash(n, 25) % whaleSpots.length], u, IslandSky.hash(n, 26) % 2 == 0 ? 1.0 : -1.0);
@@ -267,7 +267,7 @@ class SeaLife {
   }
 
   // ---------- Turmspringer am Steg ----------
-  static const diverCycle = 34.0;
+  static const diverCycle = 60.0;
   static const _jetty = Offset(343, 261.6), _water = Offset(362, 273);
 
   static void drawDiver(Canvas c, double t) {
@@ -329,7 +329,8 @@ class SeaLife {
   static const sailLap = 70.0, sailStop = 17.0, sailFrom = 25.0;
   static const _sailC = Offset(308, -16);
 
-  static bool capsizeLap(int n) => IslandSky.hash(n, 27) % 3 == 0;
+  /// Nur selten (etwa jede achte Runde) kentert das Boot.
+  static bool capsizeLap(int n) => IslandSky.hash(n, 27) % 8 == 0;
 
   /// (Ort, Fahrtrichtung x, Schräglage 0..1 beim Kentern)
   static (Offset, double, double) sailboat(double t) {
@@ -427,6 +428,28 @@ class SeaLife {
     c.drawPath(Path()..addArc(Rect.fromCircle(center: b + const Offset(0, -.8), radius: 1.25), math.pi, math.pi), _fill(const Color(0xFF1F2937)));
   }
 
+  // ---------- Häfen am Festland ----------
+  /// Hafen: (Zufahrt y, Liegeplatz y, x weit draußen, x am Liegeplatz). Die Schiffe kommen von außerhalb des Bildes,
+  /// drehen im Hafenbecken, laden am Kai und fahren auf der Nachbarspur wieder hinaus. Alle Spuren laufen parallel
+  /// zur Hafenspur der Insel, so kreuzen sich die Schiffe nie.
+  static const _harborTL = (-12.1, -12.68, 2.0, -14.6), _harborBR = (9.1, 9.68, -3.0, 14.7);
+  static const harborSpeed = .3, harborTurn = 3.0, harborLoad = 25.0, harborCycle = 140.0;
+
+  static LifeObject? harborShip((double, double, double, double) h, double t) {
+    final (inY, outY, far, berth) = h;
+    final run = (berth - far).abs() / harborSpeed;
+    final toBerth = berth > far ? 1.0 : -1.0; // Fahrtrichtung hinein (in x)
+    var u = t % harborCycle;
+    if (u < run) return LifeObject('ship', far + (berth - far) * u / run, inY, step: toBerth > 0 ? 0 : 1);
+    u -= run;
+    if (u < harborTurn) return LifeObject('ship', berth, inY + (outY - inY) * u / harborTurn, alongX: false, step: outY > inY ? 0 : 1);
+    u -= harborTurn;
+    if (u < harborLoad) return LifeObject('ship', berth, outY, step: toBerth > 0 ? 1 : 0);
+    u -= harborLoad;
+    if (u < run) return LifeObject('ship', berth + (far - berth) * u / run, outY, step: toBerth > 0 ? 1 : 0);
+    return null;
+  }
+
   // ---------- Festland ----------
   /// Autos auf den Küstenstraßen, Schiffe entlang der Küsten, Windräder auf den Feldern.
   static void drawMainland(Canvas c, double t) {
@@ -440,9 +463,11 @@ class SeaLife {
         IslandLife.draw(c, LifeObject('car', road + .06 * dir, gy, alongX: false, color: cols[(i + (road > 0 ? 2 : 0)) % 5], step: dir > 0 ? 1 : 0));
       }
     }
-    for (final (gx, g0, g1, sp) in [(-14.2, -36.0, -2.0, .16), (14.1, 0.0, 34.0, .13)]) {
-      final gy = g0 + (t * sp) % (g1 - g0);
-      IslandLife.draw(c, LifeObject('ship', gx, gy, alongX: false));
+    for (final h in [_harborTL, _harborBR]) {
+      for (final off in [0.0, .5]) {
+        final o = harborShip(h, t + off * harborCycle);
+        if (o != null) IslandLife.draw(c, o);
+      }
     }
     for (var i = 0; i < 6; i++) {
       final base = IslandView.tile(22.6 + (i % 2) * 1.7, 4.0 + i * 5.2);

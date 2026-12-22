@@ -12,6 +12,7 @@ Future<void> _render(WidgetTester tester, double t, String name, {VoidCallback? 
         child: SizedBox(
           width: 840,
           child: IslandView(
+            daytime: DateTime(2026, 6, 21, 12),
             levels: const {'hq': 2, 'trade': 1, 'bull': 1, 'acad': 2, 'vault': 1, 'tower': 3, 'port': 2, 'corp': 2, 'parl': 3},
             playerLevel: 14,
             selected: '',
@@ -52,6 +53,14 @@ void main() {
     expect(IslandSky.coinShow(n * 48 + 20, {n}), 0); // eingesammelt: weg
   });
 
+  test('Tag und Nacht nach Uhrzeit, Sonnenzeiten je nach Jahreszeit', () {
+    expect(IslandSky.daylight(DateTime(2026, 6, 21, 13)).$1, 0);
+    expect(IslandSky.daylight(DateTime(2026, 12, 21, 23)).$1, 1);
+    expect(IslandSky.daylight(DateTime(2026, 12, 21, 17, 30)).$1, greaterThan(.9)); // im Winter früh dunkel
+    expect(IslandSky.daylight(DateTime(2026, 6, 21, 17, 30)).$1, 0); // im Sommer noch hell
+    expect(IslandSky.daylight(DateTime(2026, 12, 21, 16, 5)).$2, greaterThan(.8)); // Abendrot
+  });
+
   test('Flugzeug, Wal und kenterndes Segelboot kommen regelmäßig vor', () {
     var planeSec = 0, whaleSec = 0, capsized = 0;
     for (var t = 0.0; t < 1680; t += .5) {
@@ -59,9 +68,9 @@ void main() {
       if (SeaLife.whale(t) != null) whaleSec++;
       if (SeaLife.sailboat(t).$3 > .9) capsized++;
     }
-    expect(planeSec / 2, inInclusiveRange(200, 500)); // etwa ein Überflug pro Minute
-    expect(whaleSec / 2, inInclusiveRange(200, 450));
-    expect(capsized, greaterThan(0));
+    expect(planeSec / 2, inInclusiveRange(120, 400)); // etwa ein Überflug alle zwei Minuten
+    expect(whaleSec / 2, inInclusiveRange(100, 300));
+    expect(capsized, inInclusiveRange(1, 200)); // kentert selten
     expect(SeaLife.sailboat(5).$3, 0); // meistens segelt es aufrecht
     // Wellen nur auf dem Wasser: nicht auf der Insel und nicht auf dem Festland
     expect(IslandSky.isWater(IslandView.tile(2, 2)), isFalse);
