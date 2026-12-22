@@ -166,6 +166,9 @@ class Match {
   /// Nur gegen echte Spieler: Bargeld, Gebühren (Anteile am Startkapital) und frühere Abschnitte des Gegners
   /// sowie sein Profil (Zeile aus my_matches), damit Bild, Rahmen und Punkte stimmen.
   final double theirCash, theirFee;
+
+  /// Startkapital des Gegners in Euro (Bots: die Basis).
+  final double theirCapital;
   final List<MatchLeg> theirLegs;
   final Map<String, dynamic>? rival;
 
@@ -189,6 +192,7 @@ class Match {
     this.capital = matchCapital,
     required this.mine,
     required this.theirs,
+    this.theirCapital = matchCapital,
     this.theirCash = 0,
     this.theirFee = 0,
     this.theirLegs = const [],
@@ -257,6 +261,7 @@ class Match {
     capital: capital,
     mine: mine ?? this.mine,
     theirs: theirDepot?.holdings ?? theirs,
+    theirCapital: theirCapital,
     theirCash: theirDepot?.cash ?? theirCash,
     theirFee: theirDepot?.fee ?? theirFee,
     theirLegs: theirDepot?.legs ?? theirLegs,
@@ -281,7 +286,7 @@ class Match {
     if (capital != matchCapital) 'c': capital,
     'm': mine.map((h) => h.toJson()).toList(),
     't': theirs.map((h) => h.toJson()).toList(),
-    if (rival != null) ...{'rv': rival, 'tc': theirCash, 'tf': theirFee, 'tl': theirLegs.map((l) => l.toJson()).toList()},
+    if (rival != null) ...{'rv': rival, 'tk': theirCapital, 'tc': theirCash, 'tf': theirFee, 'tl': theirLegs.map((l) => l.toJson()).toList()},
     if (cashShare != null) 'cs': cashShare,
     if (legs.isNotEmpty) 'lg': legs.map((l) => l.toJson()).toList(),
     'f': freeOrdersLeft,
@@ -304,6 +309,7 @@ class Match {
     capital: (j['c'] as num?)?.toDouble() ?? matchCapital,
     mine: _h(j['m']),
     theirs: _h(j['t']),
+    theirCapital: (j['tk'] as num?)?.toDouble() ?? matchCapital,
     theirCash: (j['tc'] as num?)?.toDouble() ?? 0,
     theirFee: (j['tf'] as num?)?.toDouble() ?? 0,
     theirLegs: [for (final e in (j['tl'] as List? ?? const [])) MatchLeg.fromJson(Map<String, dynamic>.from(e as Map))],

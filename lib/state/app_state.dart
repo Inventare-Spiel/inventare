@@ -903,7 +903,7 @@ class AppState extends ChangeNotifier {
     var fails = 0;
     while (found == null && !timeUp && !(cancelled?.call() ?? false)) {
       try {
-        found = await s.search(id, tier, myLp);
+        found = await s.search(id, tier, myLp, matchCapital + perks.startCapitalBonus);
         fails = 0;
       } catch (_) {
         if (++fails >= 2) break; // Server nicht erreichbar oder noch nicht eingerichtet: gleich ein Bot
@@ -1069,7 +1069,7 @@ class AppState extends ChangeNotifier {
 
   /// Legt ein Match an. [server]: Match gegen einen echten Spieler, das auf dem Server schon steht.
   Future<Match> _createMatch(Player opp, List<Holding> holdings, {ServerMatch? server}) async {
-    final capital = matchCapital + perks.startCapitalBonus;
+    final capital = server?.myCapital ?? matchCapital + perks.startCapitalBonus;
     final m = Match(
       id: server?.id ?? 'm${DateTime.now().microsecondsSinceEpoch}',
       opponent: opp.name,
@@ -1083,6 +1083,7 @@ class AppState extends ChangeNotifier {
       legs: server?.mine.legs ?? const [],
       feesPaid: (server?.mine.fee ?? 0) * capital,
       theirs: server?.theirs.holdings ?? _botPortfolio(opp),
+      theirCapital: server?.theirCapital ?? matchCapital,
       theirCash: server?.theirs.cash ?? 0,
       theirFee: server?.theirs.fee ?? 0,
       theirLegs: server?.theirs.legs ?? const [],

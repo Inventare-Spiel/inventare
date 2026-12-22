@@ -9,6 +9,7 @@ create table if not exists public.match_queue (
   search_id uuid not null,        -- eine Suche in der App; Wiederholungen derselben Suche ergeben nie ein zweites Match
   tier int not null,              -- 0 = Bronze ... 6 = Legendär
   lp int not null,
+  capital double precision not null, -- Startkapital in Euro (Basis plus Boni)
   entered_at timestamptz not null default now(),
   seen_at timestamptz not null default now(), -- letzte Meldung der App
   match_id uuid                   -- gesetzt, sobald ein Gegner gefunden ist
@@ -23,6 +24,8 @@ create table if not exists public.matches (
   player_a uuid references auth.users (id) on delete set null,
   player_b uuid references auth.users (id) on delete set null,
   started_at timestamptz not null default now(),
+  capital_a double precision not null,    -- Startkapital in Euro, steht mit der Zulosung fest
+  capital_b double precision not null,
   depot_a jsonb not null default '[]',
   depot_b jsonb not null default '[]',
   done_a boolean not null default false,  -- Spieler hat das Ergebnis schon gutgeschrieben
@@ -39,7 +42,7 @@ revoke all on public.matches from public, anon, authenticated;
 
 -- Suchen: Die App ruft das alle 1 bis 2 Sekunden auf. Ergebnis: Match-ID oder null (noch niemand da).
 -- Erst ähnliche Punkte in derselben Liga, nach 5 Sekunden die ganze Liga, nach 10 Sekunden auch die Nachbarliga.
-create or replace function public.search_match(p_search uuid, p_tier int, p_lp int)
+create or replace function public.search_match(p_search uuid, p_tier int, p_lp int, p_capital double precision)
 returns uuid
 language plpgsql
 security definer
@@ -53,13 +56,14 @@ declare
 begin
   if me is null then raise exception 'not signed in'; end if;
   if p_tier not between 0 and 6 then raise exception 'bad tier'; end if;
+  if p_capital is null or not (p_capital between 1000 and 100000) then raise exception 'bad capital'; end if;
 
   -- Eigenen Platz anlegen oder auffrischen (sperrt die eigene Zeile bis zum Ende des Aufrufs)
-  insert into match_queue as q (user_id, search_id, tier, lp) values (me, p_search, p_tier, p_lp)
+  insert into match_queue as q (user_id, search_id, tier, lp, capital) values (me, p_search, p_tier, p_lp, p_capital)
   on conflict (user_id) do update set
     entered_at = case when q.search_id = excluded.search_id then q.entered_at else now() end,
     match_id = case when q.search_id = excluded.search_id then q.match_id end,
-    search_id = excluded.search_id, tier = excluded.tier, lp = excluded.lp, seen_at = now()
+    search_id = excluded.search_id, tier = excluded.tier, lp = excluded.lp, capital = excluded.capital, seen_at = now()
   returning * into mine;
   if mine.match_id is not null then return mine.match_id; end if;
 
@@ -77,7 +81,7 @@ begin
   for update of q skip locked;
   if other.user_id is null then return null; end if;
 
-  insert into matches (player_a, player_b) values (other.user_id, me) returning id into mid;
+  insert into matches (player_a, player_b, capital_a, capital_b) values (other.user_id, me, other.capital, mine.capital) returning id into mid;
   update match_queue set match_id = mid where user_id in (me, other.user_id);
   return mid;
 end;
@@ -102,7 +106,7 @@ $$;
 -- Eigene Matches, deren Ergebnis noch nicht gutgeschrieben ist, mit beiden Depots und dem Profil des Gegners.
 create or replace function public.my_matches()
 returns table (
-  id uuid, started_at timestamptz, is_over boolean, my_depot jsonb, their_depot jsonb,
+  id uuid, started_at timestamptz, is_over boolean, my_capital double precision, their_capital double precision, my_depot jsonb, their_depot jsonb,
   opponent_id uuid, name text, portrait text, frame text, title_index int, tier text, lp int, best_streak int, record int[]
 )
 language sql
@@ -110,15 +114,15 @@ stable
 security definer
 set search_path = public
 as $$
-  select m.id, m.started_at, now() >= m.started_at + interval '24 hours', m.mine, m.theirs,
+  select m.id, m.started_at, now() >= m.started_at + interval '24 hours', m.my_cap, m.their_cap, m.mine, m.theirs,
          m.opp, coalesce(p.name, 'Spieler'), coalesce(p.portrait, 'broker'), coalesce(p.frame, 'plain'),
          coalesce(p.title_index, 0), coalesce(p.tier, 'bronze'), coalesce(p.lp, 0), coalesce(p.best_streak, 0),
          coalesce(p.record, '{0,0,0}')
   from (
-    select x.id, x.started_at, x.depot_a as mine, x.depot_b as theirs, x.player_b as opp
+    select x.id, x.started_at, x.capital_a as my_cap, x.capital_b as their_cap, x.depot_a as mine, x.depot_b as theirs, x.player_b as opp
     from matches x where x.player_a = auth.uid() and not x.done_a
     union all
-    select x.id, x.started_at, x.depot_b, x.depot_a, x.player_a
+    select x.id, x.started_at, x.capital_b, x.capital_a, x.depot_b, x.depot_a, x.player_a
     from matches x where x.player_b = auth.uid() and not x.done_b
   ) m
   left join profiles p on p.id = m.opp
@@ -177,12 +181,12 @@ as $$
   where id = p_match and auth.uid() in (player_a, player_b) and now() >= started_at + interval '24 hours';
 $$;
 
-revoke all on function public.search_match(uuid, int, int) from public, anon;
+revoke all on function public.search_match(uuid, int, int, double precision) from public, anon;
 revoke all on function public.cancel_search(uuid) from public, anon;
 revoke all on function public.my_matches() from public, anon;
 revoke all on function public.set_match_depot(uuid, int, jsonb, double precision, double precision) from public, anon;
 revoke all on function public.finish_match(uuid) from public, anon;
-grant execute on function public.search_match(uuid, int, int) to authenticated;
+grant execute on function public.search_match(uuid, int, int, double precision) to authenticated;
 grant execute on function public.cancel_search(uuid) to authenticated;
 grant execute on function public.my_matches() to authenticated;
 grant execute on function public.set_match_depot(uuid, int, jsonb, double precision, double precision) to authenticated;

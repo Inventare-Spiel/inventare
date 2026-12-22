@@ -11,14 +11,26 @@ class ServerMatch {
   final String id;
   final DateTime start;
   final bool isOver; // nach Serverzeit
+  final double myCapital, theirCapital; // Startkapital in Euro
   final MatchDepot mine, theirs;
   final CloudProfile opponent;
-  const ServerMatch({required this.id, required this.start, required this.isOver, required this.mine, required this.theirs, required this.opponent});
+  const ServerMatch({
+    required this.id,
+    required this.start,
+    required this.isOver,
+    required this.myCapital,
+    required this.theirCapital,
+    required this.mine,
+    required this.theirs,
+    required this.opponent,
+  });
 
   factory ServerMatch.fromRow(Map<String, dynamic> r) => ServerMatch(
     id: r['id'] as String,
     start: DateTime.parse(r['started_at'] as String).toLocal(),
     isOver: r['is_over'] == true,
+    myCapital: (r['my_capital'] as num).toDouble(),
+    theirCapital: (r['their_capital'] as num).toDouble(),
     mine: depotFromServer(r['my_depot'] as List),
     theirs: depotFromServer(r['their_depot'] as List),
     opponent: CloudProfile.fromRow({...r, 'id': r['opponent_id'] ?? 'geloescht', 'friend_code': ''}),
@@ -45,7 +57,8 @@ MatchDepot depotFromServer(List<dynamic> snaps) {
 /// Alle Aufrufe werfen einen Fehler, wenn der Server nicht erreichbar ist.
 abstract class DuelService {
   /// Einmal nachfragen. Liefert die Match-ID, sobald ein Gegner gefunden ist, sonst null.
-  Future<String?> search(String searchId, Tier tier, int lp);
+  /// [capital]: eigenes Startkapital in Euro, es gilt für dieses Match.
+  Future<String?> search(String searchId, Tier tier, int lp, double capital);
 
   /// Suche beenden. Wurde im selben Moment noch ein Gegner gefunden, kommt dessen Match-ID zurück und das Match gilt.
   Future<String?> cancel(String searchId);
@@ -66,8 +79,8 @@ class SupabaseDuelService implements DuelService {
   static const _wait = Duration(seconds: 6);
 
   @override
-  Future<String?> search(String searchId, Tier tier, int lp) async =>
-      await db.rpc('search_match', params: {'p_search': searchId, 'p_tier': tier.index, 'p_lp': lp}).timeout(_wait) as String?;
+  Future<String?> search(String searchId, Tier tier, int lp, double capital) async =>
+      await db.rpc('search_match', params: {'p_search': searchId, 'p_tier': tier.index, 'p_lp': lp, 'p_capital': capital}).timeout(_wait) as String?;
 
   @override
   Future<String?> cancel(String searchId) async => await db.rpc('cancel_search', params: {'p_search': searchId}).timeout(_wait) as String?;

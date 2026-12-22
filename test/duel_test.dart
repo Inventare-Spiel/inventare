@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Server im Speicher mit denselben Regeln wie 0006_echte_duelle.sql (ohne Liga und Punkte).
 class FakeServer {
+  final capital = <String, double>{};
   final waiting = <String, String>{}; // Spieler -> Suche
   final found = <String, String>{}; // Suche -> Match
   final matches = <String, _M>{};
@@ -22,6 +23,7 @@ class _M {
   final List<String> players;
   DateTime start;
   final depots = <List<Map<String, dynamic>>>[[], []];
+  final capital = [0.0, 0.0];
   final done = [false, false];
   _M(this.players, this.start);
 }
@@ -35,14 +37,17 @@ class FakeDuels implements DuelService {
   }
 
   @override
-  Future<String?> search(String searchId, Tier tier, int lp) async {
+  Future<String?> search(String searchId, Tier tier, int lp, double capital) async {
     _net();
+    s.capital[me] = capital;
     if (s.found[searchId] != null) return s.found[searchId];
     s.waiting[me] = searchId;
     final other = s.waiting.keys.where((p) => p != me).firstOrNull;
     if (other == null) return null;
     final id = 'srv${s.matches.length}';
-    s.matches[id] = _M([other, me], DateTime.now());
+    s.matches[id] = _M([other, me], DateTime.now())
+      ..capital[0] = s.capital[other] ?? matchCapital
+      ..capital[1] = capital;
     s.found[s.waiting.remove(other)!] = id;
     s.found[s.waiting.remove(me)!] = id;
     return id;
@@ -65,6 +70,8 @@ class FakeDuels implements DuelService {
             id: e.key,
             start: e.value.start,
             isOver: !DateTime.now().isBefore(e.value.start.add(const Duration(hours: 24))),
+            myCapital: e.value.capital[i],
+            theirCapital: e.value.capital[1 - i],
             mine: depotFromServer(e.value.depots[i]),
             theirs: depotFromServer(e.value.depots[1 - i]),
             opponent: CloudProfile(
@@ -137,11 +144,15 @@ void main() {
   test('Zwei echte Spieler: ein gemeinsames Match, gespiegeltes Ergebnis, nur einmal gutgeschrieben', () async {
     final s = FakeServer();
     final a = await player(s, 'A'), b = await player(s, 'B');
+    b.estate = {'corp': 2};
     final r = await Future.wait([a.findMatchOpponent(), b.findMatchOpponent()]);
     expect(r[0].matchId, isNotNull);
     expect(r[0].matchId, r[1].matchId);
     expect(r[0].opponent!.name, 'Spieler B');
     expect(r[0].opponent!.isBot, isFalse);
+    expect(b.matches.single.capital, greaterThan(a.matches.single.capital), reason: 'Bonus der Konzernzentrale');
+    expect(a.matches.single.theirCapital, b.matches.single.capital);
+    expect(b.matches.single.theirCapital, a.matches.single.capital);
     final id = r[0].matchId!;
     expect(opponentInfo(r[0].opponent!, a).record, [3, 1, 2], reason: 'echtes Profil statt eines ausgedachten');
 
