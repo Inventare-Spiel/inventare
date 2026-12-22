@@ -8,6 +8,7 @@ import 'screens/shell.dart';
 import 'screens/welcome.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
+import 'widgets/ach_reward.dart';
 import 'widgets/celebration.dart';
 import 'widgets/match_report_view.dart';
 
@@ -38,7 +39,8 @@ class InventareApp extends StatelessWidget {
           return MaterialApp(
             title: 'Inventare',
             debugShowCheckedModeBanner: false,
-            builder: (context, child) => Stack(children: [child ?? const SizedBox(), const MatchReportLayer(), const CelebrationLayer(), const _MusicButton()]),
+            builder: (context, child) =>
+                Stack(children: [child ?? const SizedBox(), const MatchReportLayer(), const AchRewardLayer(), const CelebrationLayer(), const _MusicButton()]),
             theme: buildTheme(state.accent, state.dark),
             locale: Locale(state.lang),
             home: !state.disclaimerAccepted
