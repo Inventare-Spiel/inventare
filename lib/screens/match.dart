@@ -186,16 +186,12 @@ class MatchScreen extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 6),
+                      // Nur welche Werte es sind, ohne Anteil
                       if (app.perks.scouting)
                         for (final h in ([...m.theirs]..sort((a, b) => b.weight.compareTo(a.weight))).take(app.perks.scoutPositions))
                           Padding(
                             padding: const EdgeInsets.only(top: 6),
-                            child: Row(
-                              children: [
-                                Expanded(child: Text(assetBySymbol(h.symbol).name)),
-                                Text('${(h.weight * 100).round()} %'),
-                              ],
-                            ),
+                            child: Text(assetBySymbol(h.symbol).name),
                           ),
                       if (!app.perks.scouting)
                         Label(app.tr('Bau den Bankturm, um Positionen deines Gegners zu sehen.', "Build the bank tower to see your opponent's positions.")),
