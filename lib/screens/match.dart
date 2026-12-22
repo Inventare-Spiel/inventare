@@ -156,11 +156,12 @@ class MatchScreen extends StatelessWidget {
                               label: Text('+${experienceBonusXp(m.opponentMatches)} XP ${app.tr('erfahrener Gegner', 'experienced opponent')}'),
                               visualDensity: VisualDensity.compact,
                             ),
-                          Chip(
-                            avatar: const CoinIcon(size: 18),
-                            label: Text('+${sc.bricks} ${app.tr('Bausteine', 'bricks')}'),
-                            visualDensity: VisualDensity.compact,
-                          ),
+                          if (sc.bricks > 0)
+                            Chip(
+                              avatar: const CoinIcon(size: 18),
+                              label: Text('+${sc.bricks} ${sc.bricks == 1 ? app.tr('Münze', 'coin') : app.tr('Münzen', 'coins')}'),
+                              visualDensity: VisualDensity.compact,
+                            ),
                         ],
                       ),
                     ],

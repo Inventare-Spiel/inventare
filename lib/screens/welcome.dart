@@ -129,8 +129,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     title: app.tr('Deine Insel', 'Your island'),
                     points: [
                       app.tr(
-                        'Jedes Match bringt Bausteine. Damit baust du Gebäude auf deiner Insel.',
-                        'Every match earns bricks. Use them to build on your island.',
+                        'Siege, Level und Saisons bringen Münzen. Damit baust du Gebäude auf deiner Insel.',
+                        'Wins, levels and seasons earn coins. Use them to build on your island.',
                       ),
                       app.tr(
                         'Gebäude geben dir Vorteile: weniger Gebühren, mehr Punkte für Siege, Schutz bei Niederlagen.',

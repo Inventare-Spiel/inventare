@@ -125,7 +125,7 @@ void main() {
     for (var i = 0; i < 3; i++) {
       await tester.pump(const Duration(seconds: 8));
       expect(find.text('XP'), findsWidgets);
-      expect(find.textContaining('Bausteine für die Insel'), findsOneWidget);
+      expect(find.textContaining('Münzen für die Insel'), findsOneWidget);
       await tester.tap(find.byKey(Key(i == 2 ? 'reportNextSummary' : 'reportNext')));
       await tester.pump(const Duration(milliseconds: 600));
     }

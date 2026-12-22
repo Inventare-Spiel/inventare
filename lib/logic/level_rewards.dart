@@ -2,15 +2,15 @@ import 'cosmetics.dart';
 import 'estate.dart';
 import 'progression.dart';
 
-/// Was jedes Level bringt. Münzen wachsen mit dem Rang, neue Titel geben einen großen Batzen,
+/// Was jedes Level bringt. Münzen wachsen mit dem Rang, neue Titel geben einen Batzen,
 /// und jeder dritte Stern bringt ein Extra: Doppel-XP, einen Bauplan oder Gratis-Orders.
 
 /// Münzen für das Erreichen von [level] (Level 1 ist der Start).
 int levelBricks(int level) {
   if (level <= 1) return 0;
   final r = rankIndex(level); // 0..9
-  final base = 15 + 5 * r; // 15 am Anfang, 60 im letzten Rang
-  final title = titles.any((t) => t.level == level) ? 40 + 20 * r : 0;
+  final base = 3 + r; // 3 am Anfang, 12 im letzten Rang
+  final title = titles.any((t) => t.level == level) ? 10 + 6 * r : 0;
   return base + title;
 }
 
@@ -71,7 +71,7 @@ List<LevelUnlock> levelUnlocks(int level) {
       break;
   }
   final b = levelBricks(level);
-  if (b > 0) u.add(LevelUnlock(RewardKind.coins, '+$b Münzen', '+$b coins', big: b >= 60));
+  if (b > 0) u.add(LevelUnlock(RewardKind.coins, '+$b Münzen', '+$b coins', big: b >= 15));
   if (level == 1) {
     u.add(const LevelUnlock(RewardKind.start, 'Start: 4 Gebäude, 2 Profilbilder', 'Start: 4 buildings, 2 avatars'));
   }

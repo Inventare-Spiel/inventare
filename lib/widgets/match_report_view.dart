@@ -39,7 +39,9 @@ class MatchReportLayer extends StatelessWidget {
                 constraints: const BoxConstraints(maxWidth: 460),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
-                  child: RepaintBoundary(child: MatchReportFlow(key: ObjectKey(r), report: r)),
+                  child: RepaintBoundary(
+                    child: MatchReportFlow(key: ObjectKey(r), report: r),
+                  ),
                 ),
               ),
             ),
@@ -209,7 +211,7 @@ class _MatchPageState extends State<_MatchPage> with SingleTickerProviderStateMi
       if (hit(_xpStart + i * _xpStep)) Music.instance.xpGain();
       if (hit(_xpStart + i * _xpStep + 0.15)) Music.instance.xpFill();
     }
-    if (hit(_bricksAt)) Music.instance.bricksGain();
+    if (hit(_bricksAt) && widget.entry.bricks > 0) Music.instance.bricksGain();
     final lv = levelForXp(_xpNow.floor()) > levelForXp(e.xpBefore);
     if (lv && !_leveled) Music.instance.levelUp();
     _leveled = lv;
@@ -289,7 +291,7 @@ class _MatchPageState extends State<_MatchPage> with SingleTickerProviderStateMi
                 _popLine(
                   context,
                   _seg(_bricksAt, _pop),
-                  app.tr('Bausteine für die Insel', 'Bricks for the island'),
+                  app.tr('Münzen für die Insel', 'Coins for the island'),
                   e.bricks,
                   '',
                   color: const Color(0xFFFF8A5B),

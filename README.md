@@ -30,9 +30,9 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
 - **Liga:** Monatssaison in Gruppen zu 20, Bronze bis Legendär. Die Besten steigen auf, die Letzten ab.
   Aufsteigen kann nur, wer mindestens 3 Matches beendet hat. Jede Liga schaltet neue Anlageklassen frei,
   bringt eine Belohnung beim Erreichen, einen XP-Bonus pro Match (Silber +5 % bis Legendär +30 %)
-  und Bausteine am Saisonende (10 bis 150). Die Übersicht "Alle Ligen" öffnet sich per Tipp auf die eigene Liga.
+  und Münzen am Saisonende (2 bis 10, nach Platz bis zum Doppelten). Die Übersicht "Alle Ligen" öffnet sich per Tipp auf die eigene Liga.
 - **Insel:**
-  - Bausteine aus Matches kaufen Gebäude.
+  - Münzen kaufen Gebäude.
   - Fondshaus: +75 LP Saison-Startbonus je Stufe.
   - Handelssaal: −20 % Gebühren und +1 Gratis-Order je Stufe.
   - Tresorbank: −10 % Minuspunkte je Stufe.
@@ -45,7 +45,7 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   **ewige Top-Position** (der Wert mit dem meisten investierten Kapital über alle Matches) und der Anlegertyp, der sich daraus
   ergibt (z. B. Welt-ETF-Fan, Aktienliebhaber, Krypto-Fan, Goldgräber, Hebel-Held).
   - Konzernzentrale: +5 € Startkapital pro Stufe in neuen Matches (ändert nur das Gebühren-Gewicht, nicht die Rendite-Wertung).
-  - Parlament: +1 Baustein pro beendetem Match und Stufe.
+  - Parlament: +2 Münzen je Stufe zum Saisonende.
   - Jedes Gebäude hat 3 Stufen mit eigenem Design (klein, ausgebaut, prachtvoll).
   - Freischaltung nach Spieler-Level: zum Start 4 Gebäude (Handelssaal, Bullen-Platz, Tresorbank, Akademie),
     dann Fondshaus (Lv 3), Konzernzentrale (5), Bankturm (6), Welthafen (8), Parlament (10), Zentralbank (12), Börse (15).
@@ -59,8 +59,8 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   gerundet auf 10. Level 2 nach 150 XP, Level 10 nach 2.130 XP, Level 30 nach rund 26.800 XP (lib/logic/progression.dart).
   Tipp auf den Titel im Profil öffnet das Rang-Popup: erreichte Titel, "Du bist hier" mit XP bis zum nächsten Stern und Titel,
   kommende Titel abgedunkelt mit ihren großen Belohnungen.
-- **Level-Belohnungen** (lib/logic/level_rewards.dart): Münzen wachsen mit dem Rang (15 am Anfang, 60 im letzten Rang),
-  jeder neue Titel gibt einen großen Batzen (40 bis 220). Jeder dritte Stern bringt reihum ein Extra: Doppel-XP für 3 Matches,
+- **Level-Belohnungen** (lib/logic/level_rewards.dart): Münzen wachsen mit dem Rang (3 am Anfang, 12 im letzten Rang),
+  jeder neue Titel gibt einen Batzen (16 bis 64). Jeder dritte Stern bringt reihum ein Extra: Doppel-XP für 3 Matches,
   einen Bauplan (nächster Ausbau −50 %) oder 2 Gratis-Orders fürs nächste Match. Dazu Gebäude, Profilbilder und Rahmen.
   Die Karte "Nächste Belohnung" im Profil zeigt nur das nächste Level groß; Tipp öffnet ein Popup mit "Als Nächstes" und allem,
   was danach kommt (vergangene Level werden nicht gezeigt).
@@ -78,7 +78,7 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   Erfahrene Gegner bringen extra XP: ab 100 gespielten Matches +15 XP, ab 300 Matches +30 XP.
 - **Insel-Wetter und Überraschungen** (lib/widgets/island_sky.dart): Wolken, Regen und Sturm mit höheren Wellen wechseln sich ab,
   der Leuchtturm leuchtet ab und zu (bei Regen durchgehend), selten springt ein Delfin. Ab und zu ploppt über dem Containerschiff
-  im Hafen eine Münze auf; Antippen gibt 1 Münze (höchstens 5 pro Tag).
+  im Hafen eine Münze auf; Antippen gibt 1 Münze (höchstens 1 pro Tag).
 - **Leben ums Meer** (lib/widgets/island_sea_life.dart): Der Leuchtturm steht auf einer eigenen Felsinsel, auf der Badeinsel
   liegen Leute am Strand. Ein Flugzeug zieht mit Kondensstreifen vorbei, Möwen kreisen, ein Wal taucht auf und bläst eine Fontäne,
   vom Steg springt ab und zu jemand ins Wasser, und ein Segelboot dreht seine Runden (und kentert manchmal kurz).
@@ -86,7 +86,10 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   erscheint Festland (Städtchen mit Steilküste oben links, Felder mit Windrädern unten rechts; tools/art/island.js: mainland).
 - **Tag und Nacht** nach Uhrzeit des Geräts (Sonnenzeiten grob für Mitteleuropa je nach Jahreszeit): Morgen- und Abendrot, nachts
   dunkler mit Mond auf dem Wasser, leuchtenden Fenstern, Straßenlaternen, Autoscheinwerfern und dauerhaftem Leuchtturm.
-- **Währung:** Bausteine werden als goldene Münze mit Säulen-Prägung gezeigt (lib/widgets/coin.dart).
+- **Währung:** goldene Münzen mit Säulen-Prägung (lib/widgets/coin.dart, im Code `bricks`). Alle Gebäude auf Stufe 3 kosten
+  zusammen 2.190 Münzen. Die Quellen sind so bemessen, dass das erst um Level 30 herum reicht, mit etwas Überschuss:
+  30 zum Start, 1 je Sieg, Level, Saison-Pass (20 pro Saison), Saisonende, 1 Schiffsmünze pro Tag, Lektionen,
+  einmalig 20 (Gold) und 40 (Episch) beim ersten Aufstieg. Wer eine Quelle ändert, prüft sie mit `test/coin_economy_test.dart`.
 - **Profilkarte:** Tipp auf einen Gegner oder Ligaspieler zeigt Bild, Rahmen, Titel, aktuelle und beste Liga sowie einen Vergleich mit dir.
 - **XP:** Prestige (Rang mit 10 Titeln × 3 Sternen, Profilbilder, Rahmen, Saison-Pass).
 - **Testlabor:** Depot bauen, Backtest über 1, 5 oder 10 Jahre, dann als Startdepot ins Match.

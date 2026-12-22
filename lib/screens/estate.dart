@@ -164,8 +164,8 @@ class _EstateScreenState extends State<EstateScreen> {
                                                         ok
                                                             ? app.tr('+1 Münze vom Containerschiff', '+1 coin from the container ship')
                                                             : app.tr(
-                                                                'Für heute hast du alle Schiffsmünzen gesammelt.',
-                                                                "You've collected all ship coins for today.",
+                                                                'Die Schiffsmünze für heute hast du schon. Morgen kommt eine neue.',
+                                                                "You already have today's ship coin. A new one comes tomorrow.",
                                                               ),
                                                       ),
                                                     ),
@@ -239,7 +239,7 @@ class _EstateScreenState extends State<EstateScreen> {
                           app.tr('Deine Insel', 'Your island'),
                           trailing: IconButton(
                             key: const Key('earnInfo'),
-                            tooltip: app.tr('XP und Bausteine', 'XP and bricks'),
+                            tooltip: app.tr('XP und Münzen', 'XP and coins'),
                             icon: const Icon(Icons.info_outline),
                             onPressed: () => showEarnInfo(context),
                           ),
@@ -308,7 +308,7 @@ class _EstateScreenState extends State<EstateScreen> {
                               IntrinsicHeight(
                                 child: Row(
                                   children: [
-                                    Expanded(child: _stat(context, const CoinIcon(size: 22), '${app.bricks}', app.tr('Bausteine', 'Bricks'))),
+                                    Expanded(child: _stat(context, const CoinIcon(size: 22), '${app.bricks}', app.tr('Münzen', 'Coins'))),
                                     VerticalDivider(width: 1, color: p.line),
                                     Expanded(
                                       child: _stat(
@@ -345,7 +345,7 @@ class _EstateScreenState extends State<EstateScreen> {
                   app.tr('Deine Insel', 'Your island'),
                   trailing: IconButton(
                     key: const Key('earnInfo'),
-                    tooltip: app.tr('XP und Bausteine', 'XP and bricks'),
+                    tooltip: app.tr('XP und Münzen', 'XP and coins'),
                     icon: const Icon(Icons.info_outline),
                     onPressed: () => showEarnInfo(context),
                   ),
@@ -414,7 +414,7 @@ class _EstateScreenState extends State<EstateScreen> {
                       IntrinsicHeight(
                         child: Row(
                           children: [
-                            Expanded(child: _stat(context, const CoinIcon(size: 22), '${app.bricks}', app.tr('Bausteine', 'Bricks'))),
+                            Expanded(child: _stat(context, const CoinIcon(size: 22), '${app.bricks}', app.tr('Münzen', 'Coins'))),
                             VerticalDivider(width: 1, color: p.line),
                             Expanded(
                               child: _stat(
@@ -491,7 +491,10 @@ class _EstateScreenState extends State<EstateScreen> {
                                             content: Text(
                                               ok
                                                   ? app.tr('+1 Münze vom Containerschiff', '+1 coin from the container ship')
-                                                  : app.tr('Für heute hast du alle Schiffsmünzen gesammelt.', "You've collected all ship coins for today."),
+                                                  : app.tr(
+                                                      'Die Schiffsmünze für heute hast du schon. Morgen kommt eine neue.',
+                                                      "You already have today's ship coin. A new one comes tomorrow.",
+                                                    ),
                                             ),
                                           ),
                                         );
@@ -799,7 +802,6 @@ Future<void> showEarnInfo(BuildContext context) {
     (app.tr('Unentschieden', 'Draw'), MatchRewards.xpDraw, MatchRewards.bricksDraw),
     (app.tr('Niederlage', 'Loss'), MatchRewards.xpLoss, MatchRewards.bricksLoss),
     (app.tr('Welt-ETF geschlagen', 'Beat world ETF'), MatchRewards.xpBench, MatchRewards.bricksBench),
-    (app.tr('Liga-Aufstieg', 'Promotion'), Xp.promotion, Bricks.promotion),
   ];
   Widget cell(String t, Color c, {bool head = false}) => SizedBox(
     width: 76,
@@ -826,7 +828,7 @@ Future<void> showEarnInfo(BuildContext context) {
               children: [
                 const Expanded(child: SizedBox()),
                 cell('✦ XP', xpC, head: true),
-                cell(app.tr('Bausteine', 'Bricks'), brC, head: true),
+                cell(app.tr('Münzen', 'Coins'), brC, head: true),
               ],
             ),
             for (final (label, x, b) in rows)
@@ -847,8 +849,8 @@ Future<void> showEarnInfo(BuildContext context) {
             const SizedBox(height: 12),
             Label(
               app.tr(
-                'XP bringt Ränge, Profilbilder und Rahmen. Bausteine baust du auf deiner Insel.',
-                'XP brings ranks, avatars and frames. Bricks build your island.',
+                'XP bringt Ränge, Profilbilder und Rahmen. Mit Münzen baust du deine Insel aus.',
+                'XP brings ranks, avatars and frames. Coins build your island.',
               ),
             ),
           ],

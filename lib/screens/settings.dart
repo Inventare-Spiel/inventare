@@ -149,8 +149,8 @@ class SettingsScreen extends StatelessWidget {
                         title: Text(app.tr('Wirklich löschen?', 'Really delete?')),
                         content: Text(
                           app.tr(
-                            'Alle deine Indizes, XP, Bausteine und Einstellungen werden gelöscht.',
-                            'All your indices, XP, bricks and settings will be deleted.',
+                            'Alle deine Indizes, XP, Münzen und Einstellungen werden gelöscht.',
+                            'All your indices, XP, coins and settings will be deleted.',
                           ),
                         ),
                         actions: [
