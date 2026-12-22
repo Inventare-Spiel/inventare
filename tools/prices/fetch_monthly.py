@@ -5,7 +5,8 @@ Quelle: Yahoo Finance, "adjclose" (dividendenbereinigt = Gesamtrendite).
 Kurse in Fremdwährung werden mit dem Wechselkurs desselben Monats in EUR umgerechnet.
 
 Aufruf (aus dem Repo-Hauptordner):
-    python3 tools/prices/fetch_monthly.py
+    python3 tools/prices/fetch_monthly.py             # alles neu
+    python3 tools/prices/fetch_monthly.py TSL3 3AMD   # nur diese Werte in der vorhandenen Datei ersetzen
 
 Schreibt assets/prices/monthly.json:
     {"source": ..., "updated": "JJJJ-MM-TT", "months": ["2015-12", ...],
@@ -15,6 +16,7 @@ Monate vor dem Börsengang eines Werts sind null. Der letzte Monat ist der laufe
 "proxies" nennt Werte, die über einen vergleichbaren echten ETF/Index angenähert sind
 (siehe mapping.py), mit dessen Kürzel.
 """
+import bisect
 import concurrent.futures
 import datetime as dt
 import json
@@ -27,7 +29,7 @@ import urllib.parse
 import urllib.request
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from mapping import PROXY, SAME  # noqa: E402
+from mapping import PROXY, SAME, SPLITS  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CATALOG = ROOT / 'lib' / 'data' / 'catalog.dart'
@@ -127,6 +129,36 @@ def fetch_leveraged(ticker, k):
     return cur, series
 
 
+def fetch_split_adjusted(ticker, base, k):
+    """Echte Tageskurse eines Hebel-/Short-Produkts, Splits bereinigt, Monatsende.
+
+    Ein Tagessprung, der mehr als das 8-Fache von Hebel × Basiswert abweicht, ist ein Split oder ein
+    falscher Kurs. Für diesen einen Tag zählt die erwartete Rendite, sonst immer der echte Kurs.
+    Nach einer Lücke von mehr als 30 Tagen beginnt die Reihe neu. Der letzte Wert ist der echte Kurs.
+    """
+    cur, days = fetch(ticker, interval='1d')
+    _, bdays = fetch(base, interval='1d')
+    if not days or not bdays:
+        return None, {}
+    bt = [t for t, _ in bdays]
+
+    def base_at(t):  # Schlusskurs am selben Handelstag oder davor
+        day = t // 86400
+        return bdays[max(bisect.bisect_left(bt, (day + 1) * 86400) - 1, 0)][1]
+
+    v, out = 1.0, [(days[0][0], 1.0)]
+    for (ta, a), (tb, b) in zip(days, days[1:]):
+        if tb - ta > 30 * 86400:
+            v, out = 1.0, [(tb, 1.0)]
+            continue
+        q = b / a
+        expected = max(1 + k * (base_at(tb) / base_at(ta) - 1), 0.02)
+        v *= expected if not 1 / 8 < q / expected < 8 else q
+        out.append((tb, v))
+    scale = days[-1][1] / v
+    return cur, {month_key(t): x * scale for t, x in out}
+
+
 def clean(row, crypto):
     """Offensichtliche Datenfehler bei Yahoo beheben.
 
@@ -176,6 +208,12 @@ def sig(x, digits=6):
 def main():
     assets = catalog()
     months = month_list(MONTHS)
+    only = set(sys.argv[1:])
+    old = json.loads(OUT.read_text(encoding='utf-8')) if only else None
+    if only:
+        assets = [a for a in assets if a[0] in only]
+        if old['months'] != months:
+            sys.exit('Die vorhandene Datei hat andere Monate, bitte alles neu laden.')
     fx = {}
     for cur, (t, _) in FX.items():
         if t not in fx:
@@ -200,6 +238,8 @@ def main():
 
     def one(a):
         sym, cls, prov = a
+        if sym in SPLITS:
+            return a, SPLITS[sym][0], 1, False, fetch_split_adjusted(*SPLITS[sym])
         t, k, approx = yahoo_ticker(sym, cls, prov)
         return a, t, k, approx, series_for(t, k)
 
@@ -232,6 +272,11 @@ def main():
         prices[sym] = row
         if approx:
             proxies[sym] = t if k == 1 else f'{t} ×{k}'
+    if only:
+        for sym in prices:
+            old['proxies'].pop(sym, None)
+        prices = {**old['prices'], **prices}
+        proxies = {**old['proxies'], **proxies}
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps({
         'source': 'Yahoo Finance (dividendenbereinigte Monatsschlusskurse, in EUR umgerechnet)',
@@ -240,7 +285,7 @@ def main():
         'prices': prices,
         'proxies': proxies,
     }, separators=(',', ':')), encoding='utf-8')
-    print(f'{len(prices)} von {len(assets)} Werten ({len(proxies)} angenähert), fehlend: {len(missing)}', file=sys.stderr)
+    print(f'{len(prices)} Werte ({len(proxies)} angenähert), fehlend: {len(missing)}', file=sys.stderr)
     print(' '.join(missing), file=sys.stderr)
 
 

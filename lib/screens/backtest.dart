@@ -22,7 +22,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
     final app = context.app;
     final idx = app.current;
     final p = await app.prices.monthly({...idx.holdings.map((h) => h.symbol), benchmarkSymbol}, _years * 12);
-    final mine = runBacktest(prices: p, holdings: idx.holdings, startCapital: idx.startCapital, rebalancing: idx.rebalancing);
+    final mine = runBacktest(prices: p, holdings: idx.holdings, startCapital: idx.startCapital);
     // Welt-ETF über genau denselben Zeitraum wie das eigene Depot.
     final benchPx = p[benchmarkSymbol]!.where((e) => !e.date.isBefore(mine.startDate) && !e.date.isAfter(mine.endDate)).toList();
     final bench = runBacktest(prices: {benchmarkSymbol: benchPx}, holdings: const [Holding(benchmarkSymbol, 1)], startCapital: idx.startCapital);
@@ -152,15 +152,6 @@ class _BacktestScreenState extends State<BacktestScreen> {
                               'Your index swings much more than the world ETF. More upside also means more risk.',
                             )
                           : app.tr('Dein Index schwankt ähnlich wie der Welt-ETF oder weniger.', 'Your index swings about as much as the world ETF or less.'),
-                    ),
-                    const SizedBox(height: 4),
-                    Label(
-                      app.tr('Rebalancing: ', 'Rebalancing: ') +
-                          switch (app.current.rebalancing) {
-                            Rebalancing.none => app.tr('keins', 'none'),
-                            Rebalancing.quarterly => app.tr('vierteljährlich', 'quarterly'),
-                            Rebalancing.yearly => app.tr('jährlich', 'yearly'),
-                          },
                     ),
                   ],
                 ),

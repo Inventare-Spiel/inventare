@@ -227,7 +227,7 @@ class AppState extends ChangeNotifier {
     // Liga-Belohnung: wer mitgespielt hat, bekommt Münzen nach Liga und Platz,
     // beim ersten Abschluss in dieser Liga dazu ihren Saison-Rahmen.
     if (finished > 0) {
-      final coins = before.seasonCoins(rank) + perks.seasonEndBonusCoins;
+      final coins = before.seasonCoins(rank) + perks.seasonEndBonusCoins(rec[0]);
       bricks += coins;
       await _prefs!.setInt('bricks', bricks);
       final first = seasonsDone.add(before.name);
@@ -723,6 +723,9 @@ class AppState extends ChangeNotifier {
 
   /// Gast-Konto mit E-Mail und Passwort sichern. Liefert eine Fehlermeldung oder null.
   Future<String?> secureAccount(String email, String password) async {
+    // Vorher prüfen: Der Server speichert die E-Mail zuerst. Scheitert danach das Passwort, wäre das Konto
+    // kein Gast-Konto mehr, aber niemand könnte sich damit anmelden.
+    if (password.length < 6) return tr('Das Passwort braucht mindestens 6 Zeichen.', 'The password needs at least 6 characters.');
     try {
       await cloud!.secureAccount(email, password);
       notifyListeners();

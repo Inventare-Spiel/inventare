@@ -10,6 +10,7 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/ach_reward.dart';
 import '../widgets/common.dart';
+import '../widgets/install_card.dart';
 import '../widgets/tier_badge.dart';
 import '../widgets/profile_avatar.dart';
 import '../widgets/title_plate.dart';
@@ -161,6 +162,7 @@ class ProfileScreen extends StatelessWidget {
               ),
             ),
           ),
+          const InstallCard(),
           const LeagueRoad(),
           const NextRewardsCard(),
           const FriendsCard(),

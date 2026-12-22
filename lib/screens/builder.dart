@@ -13,7 +13,7 @@ import 'backtest.dart';
 import 'home.dart' show assetClassLabel;
 import 'trade_sheet.dart';
 
-/// Index-Baukasten: Werte wählen, Gewichte schieben, Startkapital, Rebalancing.
+/// Index-Baukasten: Werte wählen, Gewichte schieben, Startkapital.
 /// Ruhige, klare Farben fürs Testlabor (Blau, Orange, Grün, Gelb, Violett, Türkis), in hell und dunkel lesbar.
 const labColors = Pal.vivid;
 
@@ -326,31 +326,6 @@ class _BuilderScreenState extends State<BuilderScreen> {
               ),
             ],
           ),
-          // Rebalancing zählt nur für Backtests, nicht im 1-Tag-Match
-          if (!widget.forMatch) ...[
-            const SizedBox(height: 6),
-            AppCard(
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      Expanded(child: Label('Rebalancing')),
-                      DropdownButton<Rebalancing>(
-                        value: _idx.rebalancing,
-                        underline: const SizedBox(),
-                        items: [
-                          DropdownMenuItem(value: Rebalancing.none, child: Text(app.tr('nie', 'never'))),
-                          DropdownMenuItem(value: Rebalancing.quarterly, child: Text(app.tr('vierteljährlich', 'quarterly'))),
-                          DropdownMenuItem(value: Rebalancing.yearly, child: Text(app.tr('jährlich', 'yearly'))),
-                        ],
-                        onChanged: (v) => setState(() => _idx = _idx.copyWith(rebalancing: v)),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
           const SizedBox(height: 8),
           FilledButton(
             key: const Key('builderToMatch'),
