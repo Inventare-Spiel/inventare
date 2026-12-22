@@ -33,6 +33,7 @@ drop policy if exists "Gruppen lesen" on public.league_groups;
 create policy "Gruppen lesen" on public.league_groups for select to authenticated using (true);
 drop policy if exists "Mitglieder lesen" on public.league_members;
 create policy "Mitglieder lesen" on public.league_members for select to authenticated using (true);
+grant select on public.league_groups, public.league_members to authenticated;
 -- Schreiben nur über die Funktionen unten.
 
 -- Gruppe für diese Woche finden oder anlegen. Wer schon in einer Gruppe ist, bleibt dort.
