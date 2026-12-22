@@ -213,8 +213,8 @@ flutter run --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...
 - Später: Test-Match als geführte Einführung direkt nach der Installation.
 - Für den Play Store:
   - Entwicklerkonto
-  - Datenschutzerklärung
-  - Konto-Löschung
+  - Datenschutzerklärung (`web/datenschutz.html`): gelbe Platzhalter ausfüllen
+  - Konto-Löschung (`web/konto-loeschen.html`): Platzhalter ausfüllen, vorher `supabase/migrations/0008_konto_loeschen.sql` auf dem Server ausführen
   - Finanzdienst-Erklärung
   - 12 Tester für 14 Tage
 
