@@ -137,7 +137,7 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
 - **Depots:** im Testlabor anlegen, benennen, speichern, löschen und später ändern. Ein Rest bleibt als Bargeld,
   es muss nicht alles investiert sein. Das gewählte Startdepot wird beim Match-Start immer frisch geladen.
 - **Erfolge:** 13 Erfolge in vier Seltenheiten (Bronze, Silber, Gold, Legende), jeder gibt einmalig XP (lib/logic/achievements.dart).
-  Geschaffte Erfolge leuchten, bis man sie antippt; dann steigt die XP-Leiste mit dem Sound der Match-Auswertung und die XP werden gutgeschrieben.
+  Geschaffte Erfolge leuchten, bis man sie antippt; dann steigt die XP-Leiste mit dem Sound der Match-Auswertung (die Musik läuft dabei leise weiter) und die XP werden gutgeschrieben.
 - **Profil:** Farben der eigenen Liga, Liga-Weg mit allen Abzeichen und dem nächsten Aufstieg samt Belohnung.
   Die Siegesquote im eigenen Profil zählt alle beendeten Matches über alle Saisons (AppState.lifeWinRate).
 - **Titan-Krone:** 5 Matches in Folge vor Gegner und Welt-ETF.

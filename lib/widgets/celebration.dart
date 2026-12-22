@@ -58,7 +58,7 @@ class _CelebrationViewState extends State<_CelebrationView> with TickerProviderS
     if (_promo || _season) {
       Music.instance.promotion();
     } else {
-      Music.instance.levelUp();
+      Music.instance.levelUp(duck: true);
     }
   }
 

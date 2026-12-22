@@ -158,7 +158,7 @@ class _RewardView extends StatefulWidget {
 }
 
 class _RewardViewState extends State<_RewardView> with SingleTickerProviderStateMixin {
-  // Zeitplan in Sekunden. Vor den XP blendet die Musik aus.
+  // Zeitplan in Sekunden. Vor den XP wird die Musik deutlich leiser.
   static const _medal = 0.1, _xpAt = 0.8, _fillAt = 0.95, _fill = 1.1, _total = 2.7;
   late final AnimationController _c =
       AnimationController(
@@ -173,7 +173,7 @@ class _RewardViewState extends State<_RewardView> with SingleTickerProviderState
   @override
   void initState() {
     super.initState();
-    Music.instance.hush(const Duration(milliseconds: 1100)); // bis zum ersten Geräusch, das die Pause verlängert
+    Music.instance.hush(const Duration(milliseconds: 1100), duck: true); // bis zum ersten Geräusch, das es verlängert
   }
 
   double get _t => _c.value * _total;
@@ -188,10 +188,10 @@ class _RewardViewState extends State<_RewardView> with SingleTickerProviderState
     _last = t;
     if (!_c.isAnimating) return;
     bool hit(double at) => was < at && t >= at;
-    if (hit(_xpAt)) Music.instance.xpGain();
-    if (hit(_fillAt)) Music.instance.xpFill();
+    if (hit(_xpAt)) Music.instance.xpGain(duck: true);
+    if (hit(_fillAt)) Music.instance.xpFill(duck: true);
     final lv = levelForXp(_xpNow.floor()) > levelForXp(widget.reward.xpBefore);
-    if (lv && !_leveled) Music.instance.levelUp();
+    if (lv && !_leveled) Music.instance.levelUp(duck: true);
     _leveled = lv;
   }
 

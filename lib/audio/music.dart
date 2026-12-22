@@ -45,9 +45,12 @@ class Music {
 
   bool _background = false; // App im Hintergrund: nichts starten
 
-  // Pause für Geräusche (Match-Auswertung, Feiern): Musik blendet aus und danach sanft wieder ein
+  // Geräusche: Bei der Match-Auswertung pausiert die Musik, bei Erfolgen und Feiern läuft sie deutlich leiser weiter.
+  // Danach blendet sie sanft wieder ein.
   static const _hushOut = Duration(milliseconds: 350), _hushIn = Duration(milliseconds: 1600);
+  static const _duckLevel = 0.2; // Anteil der normalen Lautstärke
   Timer? _hushTimer;
+  bool _paused = false; // aktuelle Pause ist ganz still, nicht nur leiser
   DateTime _hushUntil = DateTime(2000);
   bool _faded = false; // Musik wurde ausgeblendet, beim Weiterspielen wieder einblenden
 
@@ -108,26 +111,31 @@ class Music {
     await _apply();
   }
 
-  /// Musik für mindestens [d] pausieren. Weitere Aufrufe verlängern die Pause, danach blendet sie sanft wieder ein.
-  void hush(Duration d) {
+  /// Musik für mindestens [d] pausieren, mit [duck] nur deutlich leiser stellen. Weitere Aufrufe verlängern das,
+  /// danach blendet sie sanft wieder ein. Eine laufende Pause bleibt still, auch wenn leiser gewünscht ist.
+  void hush(Duration d, {bool duck = false}) {
     if (!active) return;
-    final until = DateTime.now().add(d);
-    if (until.isBefore(_hushUntil)) return;
-    _hushUntil = until;
     final first = !_hushed;
-    _hushTimer?.cancel();
-    _hushTimer = Timer(d, () {
-      _hushTimer = null;
-      _apply();
-    });
-    if (!first) return;
+    final silence = !duck && !_paused; // jetzt erst ganz still
+    final until = DateTime.now().add(d);
+    if (first || !until.isBefore(_hushUntil)) {
+      _hushUntil = until;
+      _hushTimer?.cancel();
+      _hushTimer = Timer(d, () {
+        _hushTimer = null;
+        _paused = false;
+        _apply();
+      });
+    }
+    if (!duck) _paused = true;
+    if (!first && !silence) return;
     if (splashMusicPlaying()) splashMusicHandOver(_hushOut.inMilliseconds);
     final p = _player;
     if (p == null || p.state != PlayerState.playing) return;
     _faded = true;
     unawaited(
-      _fade(p, p.volume, 0, _hushOut).then((done) async {
-        if (done && _hushed) await p.pause();
+      _fade(p, p.volume, _paused ? 0 : _want.volume * _duckLevel, _hushOut).then((done) async {
+        if (done && _hushed && _paused) await p.pause();
       }),
     );
   }
@@ -166,7 +174,11 @@ class Music {
         if (_hushed) {
           // Pause kam, während das Stück noch geladen hat
           _faded = true;
-          await next.pause();
+          if (_paused) {
+            await next.pause();
+          } else {
+            unawaited(_fade(next, 0, _want.volume * _duckLevel, d));
+          }
         } else {
           _faded = false;
           unawaited(_fade(next, 0, _want.volume, d));
@@ -245,7 +257,7 @@ class Music {
   Future<void> click() => _effect('audio/klick.mp3', 0.12, throttle: true);
 
   /// Level-up: helles Glitzern.
-  Future<void> levelUp() => _solo('audio/levelup.mp3', 0.7, 1830);
+  Future<void> levelUp({bool duck = false}) => _solo('audio/levelup.mp3', 0.7, 1830, duck: duck);
 
   /// Liga-Aufstieg: Pauken und Fanfare.
   Future<void> promotion() => _solo('audio/aufstieg.mp3', 0.8, 3450);
@@ -253,17 +265,17 @@ class Music {
   /// Match-Auswertung: weicher Blubb je LP-Zeile, Glitzer je XP-Zeile, Aufsteigen der XP-Leiste,
   /// Münzklang für Bausteine, zwei tiefe Töne bei einer Niederlage.
   Future<void> lpPop() => _solo('audio/lp-pop.mp3', 0.45, 1650);
-  Future<void> xpGain() => _solo('audio/xp.mp3', 0.45, 3240);
-  Future<void> xpFill() => _solo('audio/fuellen.mp3', 0.35, 1340);
+  Future<void> xpGain({bool duck = false}) => _solo('audio/xp.mp3', 0.45, 3240, duck: duck);
+  Future<void> xpFill({bool duck = false}) => _solo('audio/fuellen.mp3', 0.35, 1340, duck: duck);
   Future<void> bricksGain() => _solo('audio/bausteine.mp3', 0.45, 2430);
   Future<void> defeat() => _solo('audio/niederlage.mp3', 0.5, 3840);
 
   /// Sieg in der Match-Auswertung: Pauke, Bläser-Akkord und Becken.
   Future<void> victory() => _solo('audio/sieg.mp3', 0.55, 4440);
 
-  /// Geräusch ohne Musik darunter: Sie pausiert, bis es nach [ms] (Länge der Datei) verklungen ist.
-  Future<void> _solo(String asset, double volume, int ms) {
-    hush(Duration(milliseconds: ms));
+  /// Geräusch ohne Musik darunter (mit [duck] nur leiser), bis es nach [ms] (Länge der Datei) verklungen ist.
+  Future<void> _solo(String asset, double volume, int ms, {bool duck = false}) {
+    hush(Duration(milliseconds: ms), duck: duck);
     return _effect(asset, volume);
   }
 
