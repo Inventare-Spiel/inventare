@@ -68,7 +68,7 @@ class AppState extends ChangeNotifier {
   static bool demoSeed = false;
 
   late final PriceRepository prices;
-  late final LeagueService league;
+  late LeagueService league;
   SharedPreferences? _prefs;
   Cloud? cloud; // nur mit Server
   String? cloudError; // letzte Fehlermeldung vom Server, für die Einstellungen
@@ -244,6 +244,9 @@ class AppState extends ChangeNotifier {
 
   /// Tritt der Gruppe der laufenden Saison bei (oder behält die bisherige).
   Future<LeagueGroup> ensureGroup() async {
+    // Spiel über Sonntag Mitternacht offen gelassen: erst die alte Woche abrechnen, dann der neuen Gruppe beitreten.
+    final seen = _prefs?.getString('seasonSeen');
+    if (seen != null && seen != seasonId) await settleMatches();
     final g0 = group;
     LeagueGroup g;
     try {
@@ -255,6 +258,8 @@ class AppState extends ChangeNotifier {
       group = g;
       await _prefs?.setString('leagueGroup', jsonEncode(g.toJson()));
     }
+    // Der Server kann in eine höhere Liga einteilen (einmaliger Silber-Aufstieg, 0005_silber_start.sql).
+    if (g.tier.index > tier.index) await setTier(g.tier);
     return g;
   }
 
@@ -334,10 +339,11 @@ class AppState extends ChangeNotifier {
       portraitId: portraitId,
       frameId: frameId,
     );
-    final others = humans.take(groupSize - 1).toList();
+    // Die gemeinsame Silber-Gruppe darf mehr als 20 echte Spieler haben: alle zeigen, Bots füllen nur auf 20 auf.
+    final others = humans;
     final unlockedHere = unlockedClasses(g.tier);
     final bots = [
-      for (final b in _groupBotsWithDuels(g, groupSize - 1 - others.length, at: at))
+      for (final b in _groupBotsWithDuels(g, max(0, groupSize - 1 - others.length), at: at))
         if (_botLive(b, liveBots, at == null && live) case final l)
           GroupMember(
             userId: b.bot.id,
