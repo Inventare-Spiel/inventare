@@ -134,10 +134,11 @@ class _WorldPortSheet extends StatelessWidget {
               child: Row(
                 children: [
                   side(const CoinAmount('${WorldPort.cost}', size: 24, style: big), app.tr('Münzen', 'Coins'), CrossAxisAlignment.start),
-                  Expanded(
-                    child: Center(child: Icon(Icons.arrow_forward_rounded, color: p.sub)),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Icon(Icons.arrow_forward_rounded, color: p.sub),
                   ),
-                  side(Text(WorldPort.reward(app.lang), style: big), WorldPort.rewardWhen(app.lang), CrossAxisAlignment.end),
+                  Expanded(child: side(Text(WorldPort.reward(app.lang), style: big), WorldPort.rewardWhen(app.lang), CrossAxisAlignment.end)),
                 ],
               ),
             ),

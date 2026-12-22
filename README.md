@@ -41,11 +41,12 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   - Zentralbank: 1 Niederlage pro Saison und Stufe ohne Minuspunkte.
   - Handelshafen: +5 LP je Stufe für jedes Match, in dem man den Welt-ETF schlägt.
   - Bankturm ermöglicht Scouting: Stufe 1 zeigt die größte Position des Gegnerdepots, Stufe 2 die zwei größten, Stufe 3 die drei größten.
+  Gezeigt wird nur, welche Werte es sind, ohne Prozentanteil und ohne die Anzahl aller Positionen.
   Das gilt auch im Profil, aber nur beim eigenen Gegner: gezeigt wird das Depot aus dem laufenden Match gegen ihn (jeder kann
   mehrere Matches mit verschiedenen Depots spielen). Alle anderen Profile zeigen kein Depot. Sichtbar ist für alle nur die
   **ewige Top-Position** (der Wert mit dem meisten investierten Kapital über alle Matches) und der Anlegertyp, der sich daraus
   ergibt (z. B. Welt-ETF-Fan, Aktienliebhaber, Krypto-Fan, Goldgräber, Hebel-Held).
-  - Konzernzentrale: +5 € Startkapital pro Stufe in neuen Matches (ändert nur das Gebühren-Gewicht, nicht die Rendite-Wertung).
+  - Konzernzentrale: +3 LP je Stufe für jeden Sieg. Alle starten mit 10.000 €, es zählt nur die Rendite.
   - Parlament: +2 Münzen je Stufe zum Saisonende.
   - Welthafen (Festland gegenüber der Insel, lib/screens/world_port.dart, Grafik tools/art/world_port.js): offen, sobald einmal Liga
     Legendär erreicht ist. Tauscht 20 Münzen gegen +20 LP, wenn man das nächste Match gewinnt, höchstens einmal pro Match.

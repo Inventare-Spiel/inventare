@@ -63,8 +63,8 @@ const buildings = [
     'corp',
     'Konzernzentrale',
     'Corporate HQ',
-    'Etwas mehr Startkapital: +5 € je Stufe in jedem neuen Match',
-    'A little more starting capital: +€5 per level in every new match',
+    'Siegprämie: +3 LP je Stufe für jeden Sieg',
+    'Win bonus: +3 LP per level for every win',
     25,
     2,
     2,
@@ -213,8 +213,8 @@ class Perks {
   int get benchBonus => 5 * _l('port');
   int get bailoutsPerSeason => _l('cb');
 
-  /// Zusätzliches Startkapital in EUR für jedes neue Match.
-  double get startCapitalBonus => 5.0 * _l('corp');
+  /// Feste LP für jeden Sieg (Konzernzentrale).
+  int get winPoints => 3 * _l('corp');
 
   /// Zusätzliche Münzen am Saisonende (mindestens ein beendetes Match).
   int get seasonEndBonusCoins => 2 * _l('parl');
@@ -260,7 +260,7 @@ String buildingEffect(String id, int lv, String lang) {
     'port' => de ? '+${5 * lv} LP, wenn du den Welt-ETF schlägst' : '+${5 * lv} LP when you beat the world ETF',
     'cb' => de ? '$lv ${pl('Niederlage', 'Niederlagen')} pro Saison ohne Minuspunkte' : '$lv ${pl('loss', 'losses')} per season without minus points',
     'bourse' => de ? '+${5 * lv} % auf alle Siegpunkte' : '+${5 * lv} % on all win points',
-    'corp' => de ? '+${5 * lv} € Startkapital pro Match' : '+€${5 * lv} starting capital per match',
+    'corp' => de ? '+${3 * lv} LP je Sieg' : '+${3 * lv} LP per win',
     'parl' => de ? '+${2 * lv} Münzen zum Saisonende' : '+${2 * lv} coins at season end',
     _ => '',
   };
