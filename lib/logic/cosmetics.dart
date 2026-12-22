@@ -14,6 +14,9 @@ extension RarityLabel on Rarity {
 /// So viele Matches in Folge vor Gegner und Welt-ETF bringen den Erfolg „Titan“.
 const titanStreakNeeded = 5;
 
+/// So viele Matches in Folge im Plus, mit Gegner und Welt-ETF im Minus, bringen den Erfolg „Gegen den Strom“.
+const contrarianStreakNeeded = 3;
+
 /// Legendäre Rahmen sind für Langzeit-Spieler: so oft muss es klappen.
 const contrarianNeeded = 25; // Gegen den Strom: im Plus, Gegner und Welt-ETF im Minus
 const titanMatchesNeeded = 50; // Titan-Krone: Matches vor Gegner und Welt-ETF (insgesamt)

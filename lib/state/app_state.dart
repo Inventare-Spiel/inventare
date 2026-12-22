@@ -107,8 +107,9 @@ class AppState extends ChangeNotifier {
   int winStreak = 0;
   int bestStreak = 0;
   bool crisisWin = false;
+  bool contrarianWin = false; // 3 Matches in Folge im Plus, Gegner und Welt-ETF im Minus (früher reichte eins)
+  int contrarianStreak = 0; // aktuelle Serie dafür
   int crisisCount = 0; // Siege, während der Welt-ETF fiel (Rahmen Krisen-Veteran)
-  bool contrarianWin = false; // im Plus beendet, Gegner und Welt-ETF im Minus
   bool titanWin = false; // 5 Matches in Folge vor Gegner und Welt-ETF
   int titanStreak = 0; // aktuelle Serie vor Gegner und Welt-ETF
   int contrarianCount = 0; // so oft im Plus, während Gegner und Welt-ETF im Minus lagen
@@ -484,6 +485,7 @@ class AppState extends ChangeNotifier {
     crisisWin = _prefs!.getBool('crisisWin') ?? false;
     crisisCount = _prefs!.getInt('crisisCount') ?? (crisisWin ? 1 : 0);
     contrarianWin = _prefs!.getBool('contrarianWin') ?? false;
+    contrarianStreak = _prefs!.getInt('contrarianStreak') ?? 0;
     titanWin = _prefs!.getBool('titanWin') ?? false;
     titanStreak = _prefs!.getInt('titanStreak') ?? 0;
     contrarianCount = _prefs!.getInt('contrarianCount') ?? (contrarianWin ? 1 : 0);
@@ -581,6 +583,7 @@ class AppState extends ChangeNotifier {
       maxRegions: regions,
       crisisWin: crisisWin,
       contrarianWin: contrarianWin,
+      contrarianStreak: contrarianStreak,
       titanWin: titanWin,
       tier: tier,
     );
@@ -1297,8 +1300,11 @@ class AppState extends ChangeNotifier {
         crisisCount++;
       }
       if (me > 0 && opp < 0 && bench < 0) {
-        contrarianWin = true;
         contrarianCount++;
+        contrarianStreak++;
+        if (contrarianStreak >= contrarianStreakNeeded) contrarianWin = true;
+      } else {
+        contrarianStreak = 0;
       }
       titanStreak = me > opp && me > bench ? titanStreak + 1 : 0;
       if (me > opp && me > bench) titanCount++;
@@ -1374,6 +1380,7 @@ class AppState extends ChangeNotifier {
       await _prefs?.setBool('crisisWin', crisisWin);
       await _prefs?.setInt('crisisCount', crisisCount);
       await _prefs?.setBool('contrarianWin', contrarianWin);
+      await _prefs?.setInt('contrarianStreak', contrarianStreak);
       await _prefs?.setBool('titanWin', titanWin);
       await _prefs?.setInt('titanStreak', titanStreak);
       await _prefs?.setInt('contrarianCount', contrarianCount);
