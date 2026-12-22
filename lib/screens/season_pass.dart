@@ -12,9 +12,8 @@ import '../widgets/common.dart';
 String _month(AppState app) => currentSeason().label(app.lang);
 
 String passRewardName(AppState app, PassReward r) => switch (r.kind) {
-  PassKind.bricks => '${r.bricks} ${r.bricks == 1 ? app.tr('Münze', 'coin') : app.tr('Münzen', 'coins')}',
-  PassKind.portrait =>
-    '${app.tr('Profilbild', 'Avatar')}: ${app.tr(portraits.firstWhere((p) => p.id == r.id).de, portraits.firstWhere((p) => p.id == r.id).en)}',
+  PassKind.bricks => '${r.amount} ${r.amount == 1 ? app.tr('Münze', 'coin') : app.tr('Münzen', 'coins')}',
+  PassKind.orders => app.tr('${r.amount} Gratis-Orders im nächsten Match', '${r.amount} free orders in your next match'),
   PassKind.frame => '${app.tr('Rahmen', 'Frame')}: ${app.tr(frames.firstWhere((f) => f.id == r.id).de, frames.firstWhere((f) => f.id == r.id).en)}',
 };
 
@@ -40,16 +39,16 @@ class PassRewardIcon extends StatelessWidget {
               padding: EdgeInsets.symmetric(horizontal: size * .08, vertical: 1),
               decoration: BoxDecoration(color: const Color(0xFF2A1300), borderRadius: BorderRadius.circular(99)),
               child: Text(
-                '${r.bricks}',
+                '${r.amount}',
                 style: TextStyle(fontWeight: FontWeight.w800, fontSize: size * .2, color: const Color(0xFFFFE08A)),
               ),
             ),
           ),
         ],
       ),
-      PassKind.portrait => ClipRRect(
-        borderRadius: BorderRadius.circular(size * .22),
-        child: SvgPicture.asset('assets/portraits/${r.id}.svg', fit: BoxFit.cover),
+      PassKind.orders => Container(
+        decoration: BoxDecoration(color: const Color(0xFF15803D), borderRadius: BorderRadius.circular(size * .22)),
+        child: Icon(Icons.swap_horiz_rounded, size: size * .7, color: const Color(0xFFBBF7D0)),
       ),
       PassKind.frame => Container(
         decoration: BoxDecoration(color: p.card2, borderRadius: BorderRadius.circular(size * .22)),
@@ -74,7 +73,7 @@ class SeasonPassCard extends StatelessWidget {
     final app = context.app;
     final p = context.pal;
     final tier = app.passTier;
-    final next = passRewards.where((r) => r.tier > tier).take(4).toList();
+    final next = passRewards.where((r) => r.tier > app.passReceived).take(4).toList();
     return AppCard(
       child: InkWell(
         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SeasonPassScreen())),
@@ -116,7 +115,7 @@ class SeasonPassCard extends StatelessWidget {
   }
 }
 
-/// Alle 20 Stufen mit Vorschau der Rahmen, Profilbilder und Bausteine.
+/// Alle 20 Stufen mit Vorschau der Belohnungen.
 class SeasonPassScreen extends StatelessWidget {
   const SeasonPassScreen({super.key});
 
@@ -151,6 +150,7 @@ class SeasonPassScreen extends StatelessWidget {
                 const SizedBox(height: 8),
                 Progress(passProgress(app.passXp)),
                 const SizedBox(height: 8),
+                Label(app.tr('XP aus Erfolgen zählen hier nicht.', 'XP from achievements do not count here.')),
               ],
             ),
           ),
@@ -174,11 +174,11 @@ class SeasonPassScreen extends StatelessWidget {
                       child: Text(
                         '${r.tier}',
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: r.tier <= tier ? p.up : p.sub),
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: r.tier <= app.passReceived ? p.up : p.sub),
                       ),
                     ),
                     const SizedBox(width: 6),
-                    PassRewardIcon(r, size: 64, dim: r.tier > tier),
+                    PassRewardIcon(r, size: 64, dim: r.tier > app.passReceived),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -187,13 +187,13 @@ class SeasonPassScreen extends StatelessWidget {
                           Text(passRewardName(app, r), style: const TextStyle(fontWeight: FontWeight.w600)),
                           const SizedBox(height: 2),
                           Label(
-                            r.tier <= tier
+                            r.tier <= app.passReceived
                                 ? app.tr('✓ erhalten', '✓ received')
                                 : r.tier == tier + 1
                                 ? app.tr('Als Nächstes', 'Up next')
                                 : '${r.tier * passXpPerTier} ${app.tr('Saison-XP', 'season XP')}',
                           ),
-                          if (r.kind != PassKind.bricks) Label(app.tr('Bleibt für immer', 'Yours forever')),
+                          if (r.kind == PassKind.frame) Label(app.tr('Bleibt für immer', 'Yours forever')),
                         ],
                       ),
                     ),
@@ -211,11 +211,10 @@ class SeasonPassScreen extends StatelessWidget {
 Future<void> showPassReward(BuildContext context, PassReward r) {
   final app = context.app;
   final p = context.pal;
-  final got = r.tier <= app.passTier;
+  final got = r.tier <= app.passReceived;
   final Rarity? rarity = switch (r.kind) {
-    PassKind.portrait => portraits.firstWhere((x) => x.id == r.id).rarity,
     PassKind.frame => frames.firstWhere((x) => x.id == r.id).rarity,
-    PassKind.bricks => null,
+    PassKind.bricks || PassKind.orders => null,
   };
   return showDialog<void>(
     context: context,
@@ -271,7 +270,7 @@ Future<void> showPassReward(BuildContext context, PassReward r) {
             Label(
               got ? app.tr('✓ erhalten', '✓ received') : '${app.tr('Stufe', 'Tier')} ${r.tier} · ${r.tier * passXpPerTier} ${app.tr('Saison-XP', 'season XP')}',
             ),
-            if (r.kind != PassKind.bricks) Label(app.tr('Bleibt für immer', 'Yours forever')),
+            if (r.kind == PassKind.frame) Label(app.tr('Bleibt für immer', 'Yours forever')),
             const SizedBox(height: 4),
             Align(
               alignment: Alignment.centerRight,

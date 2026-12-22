@@ -72,7 +72,9 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   Profilbilder; je seltener, desto edler die Grafik (Strahlenkranz, Funkeln, Aurora). Elite gibt es nur für Platz 1 am
   Saisonende in den zwei besten Ligen: "Amethyst-Thron" (Episch) und "Sonnenthron" (Legendär), freigeschaltet über
   seasonTitleTiers (vom Server gesetzt). "Champion", "Titan-Krone" und "Gegen den Strom" (im Plus, Gegner und Welt-ETF im Minus) sind Legendär.
-- **Saison-Pass:** 20 Stufen pro Monat, 100 Saison-XP je Stufe, kostenlos. Belohnungen: Bausteine, Profilbilder und Rahmen (bleiben für immer).
+- **Saison-Pass:** 20 Stufen pro Wochensaison, 45 Saison-XP je Stufe (900 XP), kostenlos. XP aus Erfolgen zählen nicht mit.
+  Belohnungen: Münzen, Gratis-Orders fürs nächste Match und auf Stufe 20 der Event-Rahmen (Winter 2026, bleibt für immer).
+  Profilbilder sowie Rang- und Serien-Rahmen gibt es nur über ihre eigene Bedingung. Wer Rahmen nach den leichteren Regeln vor dem 22.12.2026 selbst verdient hat, behält sie (keptFrames).
   Karte in der Liga, Tipp zeigt alle Stufen mit Vorschau (lib/logic/season_pass.dart).
 - **Top-Ligen:** Aufstieg nach Episch braucht 6 Gebäude, davon 2 auf Stufe 3; nach Legendär 9 Gebäude, 4 auf Stufe 3 und die Börse.
 - **Saisonhistorie und Punkte-Analyse:** alle beendeten Matches mit Punkten (Tipp öffnet die Analyse); im Profil die Aufteilung der Punkte, absolut oder relativ.

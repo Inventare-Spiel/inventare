@@ -219,17 +219,17 @@ String frameHow(FrameDef f, String lang) {
       de
           ? 'Erreiche Rang ${f.rank}. Ränge steigen mit deinen XP aus Matches und Lektionen.'
           : 'Reach rank ${f.rank}. Ranks go up with XP from matches and lessons.',
-    'bull' => de ? 'Gewinne 5 Matches hintereinander.' : 'Win 5 matches in a row.',
+    'bull' => de ? 'Gewinne $bullStreakNeeded Matches hintereinander.' : 'Win $bullStreakNeeded matches in a row.',
     'winter' =>
       de
-          ? 'Nur im Saison-Pass Dezember 2026, Stufe 8. Danach nicht mehr erhältlich.'
-          : 'Only in the December 2026 season pass, tier 8. Not available afterwards.',
+          ? 'Nur im Saison-Pass Dezember 2026, Stufe 20. Danach nicht mehr erhältlich.'
+          : 'Only in the December 2026 season pass, tier 20. Not available afterwards.',
     'bell' => de ? 'Baue die Börse auf deiner Insel.' : 'Build the exchange on your island.',
-    'veteran' => de ? 'Gewinne ein Match, in dem der Welt-ETF fällt.' : 'Win a match in which the world ETF falls.',
-    'neon' => de ? 'Baue den Handelssaal auf deiner Insel bis Stufe 3 aus.' : 'Upgrade the trading hall on your island to level 3.',
-    'emerald' => de ? 'Steig in die Platin-Liga auf.' : 'Reach the Platinum league.',
-    'diamond' => de ? 'Steig in die Diamant-Liga auf.' : 'Reach the Diamond league.',
-    'legend' => de ? 'Steig in die Liga Legendär auf.' : 'Reach the Legendary league.',
+    'veteran' => de ? 'Gewinne $crisisWinsNeeded Matches, in denen der Welt-ETF fällt.' : 'Win $crisisWinsNeeded matches in which the world ETF falls.',
+    'neon' => de ? 'Baue Handelssaal, Bullen-Platz und Bankturm auf Stufe 3 aus.' : 'Upgrade the trading floor, bull plaza and bank tower to level 3.',
+    'emerald' => de ? 'Beende $leagueSeasonsNeeded Saisons in Platin oder höher.' : 'Finish $leagueSeasonsNeeded seasons in Platinum or higher.',
+    'diamond' => de ? 'Beende $leagueSeasonsNeeded Saisons in Diamant oder höher.' : 'Finish $leagueSeasonsNeeded seasons in Diamond or higher.',
+    'legend' => de ? 'Beende $leagueSeasonsNeeded Saisons in Legendär.' : 'Finish $leagueSeasonsNeeded seasons in Legendary.',
     'ruby' => de ? 'Gewinne $rubyWinsNeeded Matches in einer einzigen Saison.' : 'Win $rubyWinsNeeded matches in a single season.',
     'champion' => de ? 'Beende $championTitlesNeeded Saisons auf Platz 1 deiner Gruppe.' : 'Finish $championTitlesNeeded seasons in 1st place in your group.',
     'contrarian' =>

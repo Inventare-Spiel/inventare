@@ -354,7 +354,7 @@ class _SeasonRewardBox extends StatelessWidget {
                 Text(
                   have
                       ? app.tr('Rahmen „${f.de}“ ✓', '“${f.en}” frame ✓')
-                      : app.tr('Rahmen „${f.de}“ beim ersten Abschluss', '“${f.en}” frame on your first finish'),
+                      : app.tr('Rahmen „${f.de}“ beim ersten Abschluss mit $seasonFrameMatches Matches', '“${f.en}” frame on your first finish with $seasonFrameMatches matches'),
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 2),

@@ -23,7 +23,7 @@ void main() {
     // Jede Liga hat ihren Saison-Rahmen, freigeschaltet erst nach dem Abschluss.
     for (final tier in Tier.values) {
       final f = frames.firstWhere((f) => f.id == tier.seasonFrameId);
-      bool unlocked(Set<String> done) => frameUnlocked(f, rank: 1, tier: Tier.bronze, bestStreak: 0, hasBourse: false, crisisWin: false, seasonsDone: done);
+      bool unlocked(Set<String> done) => frameUnlocked(f, rank: 1, tier: Tier.bronze, bestStreak: 0, hasBourse: false, seasonsDone: done);
       expect(unlocked({}), isFalse);
       expect(unlocked({tier.name}), isTrue);
     }
@@ -80,7 +80,7 @@ void main() {
     await tester.tap(find.text('go'));
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byKey(const Key('seasonReward')), findsOneWidget);
-    expect(find.text('Rahmen „Saison Gold“ beim ersten Abschluss'), findsOneWidget);
+    expect(find.text('Rahmen „Saison Gold“ beim ersten Abschluss mit 10 Matches'), findsOneWidget);
     expect(find.textContaining('Platz 1: ${Tier.gold.seasonCoins(1)}'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -94,7 +94,6 @@ void main() {
       tier: Tier.bronze,
       bestStreak: 0,
       hasBourse: false,
-      crisisWin: false,
       seasonWins: seasonWins,
       seasonTitles: seasonTitles,
     );
