@@ -608,7 +608,14 @@ class AppState extends ChangeNotifier {
 
   /// Holt die XP eines leuchtenden Erfolgs genau einmal ab und zeigt die Belohnung ([achReward]).
   void collectAchievement(Achievement a) {
-    if (achReward != null || achClaimed.contains(a.id) || !achReady.remove(a.id)) return;
+    if (achReward != null || !achReady.remove(a.id)) return;
+    if (achClaimed.contains(a.id)) {
+      // Nur noch einmal ansehen (siehe [replayAchievement]): nichts gutschreiben
+      achReward = AchReward(a, max(0, xp - a.xp));
+      celebrations.addAll([Celebration.level(level), Celebration.promotion(tier)]);
+      notifyListeners();
+      return;
+    }
     achClaimed.add(a.id);
     achReward = AchReward(a, xp);
     _gainXp(a.xp, pass: false);
@@ -616,6 +623,14 @@ class AppState extends ChangeNotifier {
     _prefs?.setStringList('achReady', achReady.toList());
     _prefs?.setInt('xp', xp);
     _prefs?.setInt('bricks', bricks);
+    notifyListeners();
+  }
+
+  /// Lässt den zuletzt abgeholten Erfolg noch einmal leuchten, nur zum Ansehen (Link mit „?erfolg-ansehen“).
+  /// Beim Antippen laufen Erfolg, Level-Feier und Liga-Aufstieg ab, ohne XP, Münzen oder Liga zu ändern.
+  void replayAchievement() {
+    if (achClaimed.isEmpty) return;
+    achReady.add(achClaimed.last);
     notifyListeners();
   }
 
