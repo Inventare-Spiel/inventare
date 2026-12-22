@@ -652,12 +652,14 @@ class AppState extends ChangeNotifier {
   bool get isGuest => cloud?.isGuest ?? true;
   String? get accountEmail => cloud?.email;
 
-  static const _localOnly = {'_savedAt', '_cloudUser'};
+  /// Gehört nur zu diesem Gerät, nicht zum Spielstand. In der Android-App liegt auch die Anmeldung von
+  /// Supabase in diesem Speicher: Sie darf nie hochgeladen und beim Laden eines Spielstands nicht gelöscht werden.
+  static bool _isLocalOnly(String k) => k == '_savedAt' || k == '_cloudUser' || k.startsWith('sb-') || k.startsWith('supabase');
 
   /// Alle gespeicherten Werte als JSON, mit Typ, damit sie genau so zurückkommen.
   Map<String, dynamic> _snapshot() => {
     for (final k in _prefs!.getKeys())
-      if (!_localOnly.contains(k))
+      if (!_isLocalOnly(k))
         k: switch (_prefs!.get(k)) {
           final bool v => {'b': v},
           final int v => {'i': v},
@@ -670,9 +672,10 @@ class AppState extends ChangeNotifier {
 
   Future<void> _restore(Map<String, dynamic> data) async {
     for (final k in _prefs!.getKeys().toList()) {
-      if (!_localOnly.contains(k)) await _prefs!.remove(k);
+      if (!_isLocalOnly(k)) await _prefs!.remove(k);
     }
     for (final e in data.entries) {
+      if (_isLocalOnly(e.key)) continue;
       final v = Map<String, dynamic>.from(e.value as Map);
       if (v.containsKey('b')) await _prefs!.setBool(e.key, v['b'] as bool);
       if (v.containsKey('i')) await _prefs!.setInt(e.key, (v['i'] as num).toInt());
@@ -1713,13 +1716,31 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> deleteLocalData() async {
-    await _prefs?.clear();
-    indices = [_starter];
-    disclaimerAccepted = false;
-    introDone = false;
-    riskScore = null;
+  /// Konto auf dem Server und alle Daten auf dem Gerät löschen. Liefert eine Fehlermeldung oder null.
+  /// Klappt das Löschen auf dem Server nicht, bleibt alles, wie es ist.
+  Future<String?> deleteAccount() async {
+    _syncTimer?.cancel();
+    if (cloud?.uid != null) {
+      try {
+        await cloud!.deleteAccount();
+      } catch (_) {
+        _scheduleSync();
+        return tr(
+          'Das Konto konnte nicht gelöscht werden. Prüfe deine Internetverbindung und versuche es noch einmal.',
+          'The account could not be deleted. Check your internet connection and try again.',
+        );
+      }
+    }
+    await _restore(const {}); // lässt die Anmeldung des neuen Gast-Kontos stehen
+    await _prefs!.remove('_savedAt');
+    if (cloud?.uid != null) await _prefs!.setString('_cloudUser', cloud!.uid!);
+    celebrations.clear();
+    achReward = null;
+    _friendIds.clear();
+    cloudProfiles.clear();
+    await _load();
     notifyListeners();
+    return null;
   }
 
   Future<void> finishIntro() async {

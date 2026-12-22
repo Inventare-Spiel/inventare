@@ -86,6 +86,22 @@ class Cloud {
     await ensureSession();
   }
 
+  /// Konto mit allen Daten endgültig vom Server löschen (supabase/migrations/0008_konto_loeschen.sql).
+  /// Danach ist das Gerät mit einem neuen, leeren Gast-Konto angemeldet.
+  Future<void> deleteAccount() async {
+    await db.rpc('delete_account');
+    try {
+      await db.auth.signOut(scope: SignOutScope.local);
+    } catch (_) {
+      // Das Konto ist schon weg; die Abmeldung auf dem Gerät gilt trotzdem.
+    }
+    try {
+      await ensureSession();
+    } catch (_) {
+      // Ohne Netz: Das neue Gast-Konto entsteht beim nächsten Start.
+    }
+  }
+
   // ---------------- Spielstand ----------------
 
   Future<({Map<String, dynamic> data, int savedAt})?> loadSave() async {

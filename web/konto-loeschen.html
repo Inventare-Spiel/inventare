@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inventare: Konto löschen / Delete account</title>
+  <link rel="icon" type="image/png" href="favicon.png">
+  <style>
+    body { margin: 0; background: #080b11; color: #e8edf5; font: 16px/1.6 system-ui, sans-serif; }
+    main { max-width: 720px; margin: 0 auto; padding: 24px 20px 64px; }
+    h1 { font-size: 28px; line-height: 1.25; } h2 { font-size: 19px; margin-top: 32px; }
+    a { color: #7cc4ff; } hr { border: 0; border-top: 1px solid #263041; margin: 48px 0; }
+    mark { background: #ffd54a; color: #111; padding: 0 4px; border-radius: 4px; }
+    label { display: block; margin: 14px 0 4px; }
+    input[type=email], input[type=password] { width: 100%; box-sizing: border-box; padding: 12px; font-size: 16px; border-radius: 10px; border: 1px solid #3a475d; background: #121826; color: inherit; }
+    button { margin-top: 18px; padding: 13px 20px; font-size: 16px; font-weight: 700; border: 0; border-radius: 10px; background: #e5484d; color: #fff; }
+    button:disabled { opacity: .5; }
+    #msg { margin-top: 16px; font-weight: 600; }
+  </style>
+</head>
+<body>
+<main>
+<!-- Vor der Veröffentlichung alle gelben Platzhalter (<mark>) ersetzen. -->
+<h1>Inventare: Konto und Daten löschen</h1>
+<p>Hier löschst du dein Konto endgültig, auch wenn du die App nicht mehr hast. Gelöscht werden E-Mail, Profil, Spielstand, Freundschaften und Liga-Einträge. In Duellen bleibt für den Gegner nur das Depot ohne Verbindung zu dir. Das lässt sich nicht rückgängig machen.</p>
+<p id="en" lang="en"><em>Permanently delete your account here, even without the app. This removes your email, profile, progress, friendships and league entries. In duels, only the portfolio remains for your opponent, with no link to you. This cannot be undone.</em></p>
+
+<h2>Konto mit E-Mail und Passwort / Account with email and password</h2>
+<form id="form">
+<label for="mail">E-Mail / Email</label>
+<input id="mail" type="email" autocomplete="email" required>
+<label for="pw">Passwort / Password</label>
+<input id="pw" type="password" autocomplete="current-password" required>
+<label><input id="ok" type="checkbox" required> Ja, mein Konto endgültig löschen / Yes, permanently delete my account</label>
+<button id="go" type="submit">Konto löschen / Delete account</button>
+<p id="msg" role="status"></p>
+</form>
+
+<h2>Gast-Konto oder Passwort vergessen / Guest account or forgotten password</h2>
+<p>Als Gast löschst du dein Konto im Spiel: Profil, Zahnrad, „Konto und Daten löschen“. Geht das nicht mehr oder hast du dein Passwort vergessen, schreib an <mark>[E-MAIL]</mark>, am besten von der E-Mail-Adresse deines Kontos und mit deinem Freundescode (INV-…), falls du ihn kennst.</p>
+<p lang="en"><em>As a guest, delete your account in the game: profile, gear icon, "Delete account and data". If that is no longer possible, or you forgot your password, write to <mark>[EMAIL]</mark>, ideally from your account's email address and with your friend code (INV-…) if you know it.</em></p>
+<p><a href="datenschutz.html">Datenschutzerklärung</a> · <a href="datenschutz.html#en">Privacy policy</a></p>
+
+<script>
+  // Öffentliche Werte, dieselben wie in .github/workflows/web.yml. Zieht der Server um, hier mit ändern.
+  var URL_ = 'https://vvukeyeheytixsskigfd.supabase.co', KEY = 'sb_publishable_e6k-yCyufTbH3u41htxgzw_oKIxkJZ0';
+  function post(path, body, token) {
+    var headers = { apikey: KEY, 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = 'Bearer ' + token;
+    return fetch(URL_ + path, { method: 'POST', headers: headers, body: JSON.stringify(body) });
+  }
+  document.getElementById('form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var go = document.getElementById('go'), msg = document.getElementById('msg');
+    go.disabled = true;
+    msg.textContent = '…';
+    try {
+      var r = await post('/auth/v1/token?grant_type=password', { email: document.getElementById('mail').value.trim(), password: document.getElementById('pw').value });
+      if (r.status === 400) {
+        msg.textContent = 'E-Mail oder Passwort stimmt nicht. / Wrong email or password.';
+      } else if (!r.ok) {
+        throw new Error('login ' + r.status);
+      } else {
+        var d = await post('/rest/v1/rpc/delete_account', {}, (await r.json()).access_token);
+        if (!d.ok) throw new Error('delete ' + d.status);
+        e.target.reset();
+        msg.textContent = 'Dein Konto und alle Daten sind gelöscht. / Your account and all its data have been deleted.';
+      }
+    } catch (err) {
+      msg.textContent = 'Das hat nicht geklappt, dein Konto ist noch da. Versuche es später noch einmal oder schreib uns. / That did not work, your account still exists. Try again later or write to us.';
+    }
+    go.disabled = false;
+  });
+</script>
+</main>
+</body>
+</html>

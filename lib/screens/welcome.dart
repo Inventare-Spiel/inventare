@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../logic/cosmetics.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import '../legal.dart';
 import '../widgets/profile_avatar.dart';
 import 'account.dart';
 
@@ -345,6 +346,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             style: TextStyle(color: p.sub, fontSize: 12),
           ),
         ],
+        const SizedBox(height: 12),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            onPressed: () => openPrivacyPolicy(app.lang),
+            child: Text(app.tr('Datenschutzerklärung', 'Privacy policy')),
+          ),
+        ),
       ],
     );
   }

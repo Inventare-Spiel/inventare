@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Konten, Spielstand, Freunde und echte Duelle laufen über den Server -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="inventare"
+        android:label="Inventare"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

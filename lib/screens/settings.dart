@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../state/app_state.dart';
 import '../theme.dart';
+import '../legal.dart';
 import '../widgets/common.dart';
 import 'account.dart';
 
@@ -140,6 +141,14 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.privacy_tip_outlined),
+                  title: Text(app.tr('Datenschutzerklärung', 'Privacy policy')),
+                  trailing: const Icon(Icons.open_in_new, size: 18),
+                  onTap: () => openPrivacyPolicy(app.lang),
+                ),
+                ListTile(
+                  key: const Key('deleteAccount'),
+                  contentPadding: EdgeInsets.zero,
                   leading: Icon(Icons.delete_outline, color: p.down),
                   title: Text(app.tr('Konto und Daten löschen', 'Delete account and data'), style: TextStyle(color: p.down)),
                   onTap: () async {
@@ -149,8 +158,8 @@ class SettingsScreen extends StatelessWidget {
                         title: Text(app.tr('Wirklich löschen?', 'Really delete?')),
                         content: Text(
                           app.tr(
-                            'Alle deine Indizes, XP, Münzen und Einstellungen werden gelöscht.',
-                            'All your indices, XP, coins and settings will be deleted.',
+                            'Dein Konto wird mit allen Daten endgültig gelöscht: Spielstand, Profil, Freunde, E-Mail und Einstellungen. Das lässt sich nicht rückgängig machen. Danach beginnst du von vorn.',
+                            'Your account and all its data will be permanently deleted: progress, profile, friends, email and settings. This cannot be undone. You then start over.',
                           ),
                         ),
                         actions: [
@@ -160,8 +169,13 @@ class SettingsScreen extends StatelessWidget {
                       ),
                     );
                     if (ok == true) {
-                      await app.deleteLocalData();
-                      if (context.mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+                      final err = await app.deleteAccount();
+                      if (!context.mounted) return;
+                      if (err != null) {
+                        showAccountResult(context, err, '');
+                      } else {
+                        Navigator.of(context).popUntil((r) => r.isFirst);
+                      }
                     }
                   },
                 ),
