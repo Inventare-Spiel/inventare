@@ -3,6 +3,7 @@ import '../logic/match.dart';
 import '../logic/matchmaking.dart';
 
 import '../data/catalog.dart';
+import '../data/cloud.dart';
 import '../logic/cosmetics.dart';
 import '../logic/investor_type.dart';
 import '../logic/progression.dart';
@@ -118,6 +119,9 @@ class PlayerInfo {
 
 /// Gegner im Duell: echtes Profil vom Server, sonst stabil aus dem Namen abgeleitet.
 PlayerInfo opponentInfo(Player o, AppState app) {
+  // Echter Gegner: sein Profil liegt am Match
+  final rival = o.isBot ? null : app.matches.where((m) => m.isDuel && m.opponentId == o.id).firstOrNull?.rival;
+  if (rival != null) return profileInfo(CloudProfile.fromRow(rival));
   if (!o.isBot && cloudProfiles.containsKey(o.name)) return friendInfo(o.name);
   final n = o.matchesPlayed;
   final h = o.name.codeUnits.fold<int>(5, (a, c) => (a * 37 + c) & 0x7fffffff);
@@ -125,25 +129,28 @@ PlayerInfo opponentInfo(Player o, AppState app) {
   return PlayerInfo.other(name: o.name, isBot: o.isBot, tier: o.tier, lp: o.lp, record: [w, d, n - d - w]);
 }
 
+/// Profil eines echten Spielers, wie es der Server liefert.
+PlayerInfo profileInfo(CloudProfile cp) {
+  final tier = Tier.values.asNameMap()[cp.tier] ?? Tier.bronze;
+  return PlayerInfo(
+    name: cp.name,
+    isBot: false,
+    portraitId: cp.portrait,
+    frameId: cp.frame,
+    titleIndex: cp.titleIndex.clamp(0, titles.length - 1),
+    tier: tier,
+    bestTier: tier,
+    lp: cp.lp,
+    bestStreak: cp.bestStreak,
+    record: cp.record.length == 3 ? cp.record : const [0, 0, 0],
+    topSymbol: fallbackTopSymbol(cp.name, const []),
+  );
+}
+
 /// Profil eines Freundes. Bis der Server echte Profile liefert, stabil aus dem Namen abgeleitet.
 PlayerInfo friendInfo(String name) {
   final cp = cloudProfiles[name];
-  if (cp != null) {
-    final tier = Tier.values.asNameMap()[cp.tier] ?? Tier.bronze;
-    return PlayerInfo(
-      name: cp.name,
-      isBot: false,
-      portraitId: cp.portrait,
-      frameId: cp.frame,
-      titleIndex: cp.titleIndex.clamp(0, titles.length - 1),
-      tier: tier,
-      bestTier: tier,
-      lp: cp.lp,
-      bestStreak: cp.bestStreak,
-      record: cp.record.length == 3 ? cp.record : const [0, 0, 0],
-      topSymbol: fallbackTopSymbol(cp.name, const []),
-    );
-  }
+  if (cp != null) return profileInfo(cp);
   final h = name.codeUnits.fold<int>(3, (a, c) => (a * 29 + c) & 0x7fffffff);
   final w = 4 + h % 14, d = h % 4, l = 2 + (h ~/ 7) % 10;
   return PlayerInfo.other(name: name, isBot: false, tier: Tier.values[h % 6], lp: 300 + h % 2400, record: [w, d, l]);

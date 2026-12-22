@@ -35,8 +35,8 @@ const buildings = [
     'bull',
     'Bullen-Platz',
     'Bull plaza',
-    'Siegesserie: +4 LP je Sieg in Folge je Stufe (bis 5er-Serie)',
-    'Win streak: +4 LP per consecutive win per level (up to 5)',
+    'Siegesserie: +2 LP je Sieg in Folge je Stufe (bis 5er-Serie)',
+    'Win streak: +2 LP per consecutive win per level (up to 5)',
     20,
     1,
     3,
@@ -77,8 +77,8 @@ const buildings = [
     'hq',
     'Fondshaus',
     'Fund house',
-    'Saison-Startbonus: +15 LP je Stufe zu jedem Saisonstart, dazu +2 Werte pro Depot',
-    'Season head start: +15 LP per level at every season start, plus +2 assets per portfolio',
+    'Saison-Startbonus: +40 LP je Stufe zu jedem Saisonstart, dazu +2 Werte pro Depot',
+    'Season head start: +40 LP per level at every season start, plus +2 assets per portfolio',
     30,
     0,
     1,
@@ -87,7 +87,7 @@ const buildings = [
     0xFF5B64C9,
     6,
   ),
-  Building('port', 'Welthafen', 'World port', 'Auslands-Märkte eine Liga früher', 'Foreign markets one league earlier', 35, 2, 3, 1, 0xFFBFE6FF, 0xFF3F7CFF, 8),
+  Building('port', 'Handelshafen', 'Trading harbor', 'Welthandel: +5 LP je Stufe, wenn du den Welt-ETF schlägst', 'World trade: +5 LP per level when you beat the world ETF', 35, 2, 3, 1, 0xFFBFE6FF, 0xFF3F7CFF, 8),
   Building(
     'bourse',
     'Börse',
@@ -134,8 +134,8 @@ const buildings = [
     'cb',
     'Zentralbank',
     'Central bank',
-    'Rettungsschirm: 1 Niederlage pro Saison ohne Minuspunkte, auf Stufe 3 zwei, dazu Krisen-Tests',
-    'Bailout: 1 loss per season costs no points, 2 at level 3, plus crisis tests',
+    'Rettungsschirm: 1 Niederlage pro Saison ohne Minuspunkte je Stufe',
+    'Bailout: 1 loss per season per level costs no points',
     65,
     4,
     1,
@@ -180,11 +180,14 @@ class Perks {
   double get terDiscount => 0.0002 * _l('hq');
 
   // ---- Einfluss auf die Liga-Punkte ----
-  int get seasonStartBonus => 15 * _l('hq');
+  int get seasonStartBonus => 40 * _l('hq');
   double get lossProtection => 0.10 * _l('vault');
   double get winBonus => 0.05 * _l('bourse');
-  int get streakBonus => 4 * _l('bull');
-  int get bailoutsPerSeason => _l('cb') >= 3 ? 2 : (_l('cb') > 0 ? 1 : 0);
+  int get streakBonus => 2 * _l('bull');
+
+  /// Zusätzliche LP für jedes Match, in dem man den Welt-ETF schlägt.
+  int get benchBonus => 5 * _l('port');
+  int get bailoutsPerSeason => _l('cb');
 
   /// Zusätzliches Startkapital in EUR für jedes neue Match.
   double get startCapitalBonus => 5.0 * _l('corp');
@@ -221,20 +224,20 @@ String buildingEffect(String id, int lv, String lang) {
   if (lv <= 0) return de ? 'noch nicht gebaut' : 'not built yet';
   String pl(String one, String many) => lv == 1 ? one : many;
   return switch (id) {
-    'hq' => de ? '+${15 * lv} LP zum Saisonstart · +${2 * lv} Werte pro Depot' : '+${15 * lv} LP at season start · +${2 * lv} assets per portfolio',
+    'hq' => de ? '+${40 * lv} LP zum Saisonstart · +${2 * lv} Werte pro Depot' : '+${40 * lv} LP at season start · +${2 * lv} assets per portfolio',
     'trade' => de ? '−${20 * lv} % Ordergebühr · +$lv Gratis-Order pro Match' : '−${20 * lv} % order fee · +$lv free order per match',
-    'bull' => de ? '+${4 * lv} LP je Sieg in Folge (bis 5er-Serie)' : '+${4 * lv} LP per win in a row (up to 5)',
+    'bull' => de ? '+${2 * lv} LP je Sieg in Folge (bis 5er-Serie)' : '+${2 * lv} LP per win in a row (up to 5)',
     'vault' => de ? '−${10 * lv} % Minuspunkte bei Niederlagen' : '−${10 * lv} % minus points on losses',
     'acad' => de ? '+${25 * lv} % XP auf Lektionen' : '+${25 * lv} % XP on lessons',
     'tower' =>
       (de
           ? const ['Scouting: größte Position des Gegners', 'Scouting: zwei größte Positionen', 'Scouting: drei größte Positionen']
           : const ["Scouting: opponent's largest position", 'Scouting: two largest positions', 'Scouting: three largest positions'])[(lv - 1).clamp(0, 2)],
-    'port' => de ? 'Auslandsmärkte $lv ${pl('Liga', 'Ligen')} früher' : 'Foreign markets $lv ${pl('league', 'leagues')} earlier',
+    'port' => de ? '+${5 * lv} LP, wenn du den Welt-ETF schlägst' : '+${5 * lv} LP when you beat the world ETF',
     'cb' =>
       de
-          ? (lv >= 3 ? '2 Niederlagen pro Saison ohne Minuspunkte' : '1 Niederlage pro Saison ohne Minuspunkte')
-          : (lv >= 3 ? '2 losses per season without minus points' : '1 loss per season without minus points'),
+          ? '$lv ${pl('Niederlage', 'Niederlagen')} pro Saison ohne Minuspunkte'
+          : '$lv ${pl('loss', 'losses')} per season without minus points',
     'bourse' => de ? '+${5 * lv} % auf alle Siegpunkte' : '+${5 * lv} % on all win points',
     'corp' => de ? '+${5 * lv} € Startkapital pro Match' : '+€${5 * lv} starting capital per match',
     'parl' => de ? '+${2 * lv} Münzen zum Saisonende' : '+${2 * lv} coins at season end',

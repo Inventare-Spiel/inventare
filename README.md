@@ -33,12 +33,13 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   und Münzen am Saisonende (2 bis 10, nach Platz bis zum Doppelten). Die Übersicht "Alle Ligen" öffnet sich per Tipp auf die eigene Liga.
 - **Insel:**
   - Münzen kaufen Gebäude.
-  - Fondshaus: +75 LP Saison-Startbonus je Stufe.
+  - Fondshaus: +40 LP Saison-Startbonus je Stufe.
   - Handelssaal: −20 % Gebühren und +1 Gratis-Order je Stufe.
   - Tresorbank: −10 % Minuspunkte je Stufe.
-  - Bullen-Platz: +20 LP je Sieg in Folge und Stufe (bis zur 5er-Serie).
+  - Bullen-Platz: +2 LP je Sieg in Folge und Stufe (bis zur 5er-Serie).
   - Börse: +5 % auf Siegpunkte je Stufe.
-  - Zentralbank: 1 Niederlage pro Monat ohne Minuspunkte, auf Stufe 3 zwei.
+  - Zentralbank: 1 Niederlage pro Saison und Stufe ohne Minuspunkte.
+  - Handelshafen: +5 LP je Stufe für jedes Match, in dem man den Welt-ETF schlägt.
   - Bankturm ermöglicht Scouting: Stufe 1 zeigt die größte Position des Gegnerdepots, Stufe 2 die zwei größten, Stufe 3 die drei größten.
   Das gilt auch im Profil, aber nur beim eigenen Gegner: gezeigt wird das Depot aus dem laufenden Match gegen ihn (jeder kann
   mehrere Matches mit verschiedenen Depots spielen). Alle anderen Profile zeigen kein Depot. Sichtbar ist für alle nur die
@@ -48,7 +49,7 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   - Parlament: +2 Münzen je Stufe zum Saisonende.
   - Jedes Gebäude hat 3 Stufen mit eigenem Design (klein, ausgebaut, prachtvoll).
   - Freischaltung nach Spieler-Level: zum Start 4 Gebäude (Handelssaal, Bullen-Platz, Tresorbank, Akademie),
-    dann Fondshaus (Lv 3), Konzernzentrale (5), Bankturm (6), Welthafen (8), Parlament (10), Zentralbank (12), Börse (15).
+    dann Fondshaus (Lv 3), Konzernzentrale (5), Bankturm (6), Handelshafen (8), Parlament (10), Zentralbank (12), Börse (15).
   - Die Insel ist eine kleine Stadt (6 x 4 Kacheln): Häuser, Schule, Park, Teich, Einkaufszentrum mit Parkplatz und Sportplatz;
     die Spielgebäude sind darin eingebettet. Containerschiffe legen am Hafen an, Autos fahren und parken, Leute gehen spazieren.
     Alles Bewegliche wird mit den Gebäuden nach Tiefe sortiert (lib/widgets/island.dart, gleiche Wege wie tools/art/island.js).
@@ -78,6 +79,11 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   rausgeht: Ohne Depot-Wahl bleibt das Startkapital Bargeld (0 %), handeln geht im Match weiter. Abbrechen geht nur während der Suche.
   Das gewählte Depot zählt ab dem Moment der Wahl (AppState.setMatchDepot). Gesucht wird zuerst in der eigenen Liga mit möglichst ähnlichen LP.
   Erfahrene Gegner bringen extra XP: ab 100 gespielten Matches +15 XP, ab 300 Matches +30 XP.
+- **Echte Duelle** (lib/data/duels.dart, supabase/migrations/0006_echte_duelle.sql): Die App fragt bis zu 15 Sekunden den Server,
+  danach kommt ein Bot. Der Server lost feste Paare: erst dieselbe Liga mit höchstens 300 LP Abstand, nach 5 Sekunden die ganze Liga,
+  nach 10 Sekunden auch die Nachbarliga. Match und beide Depots liegen auf dem Server. Käufe zählen erst, wenn er sie gespeichert hat
+  (mit Serverzeit), und abgerechnet wird erst mit dem letzten Stand beider Depots. Die Rendite rechnet jede App selbst aus diesen
+  Daten, das Ergebnis ist darum auf beiden Seiten gleich. Fehlt die SQL-Datei auf dem Server, gibt es wie bisher nur Bots.
 - **Insel-Wetter und Überraschungen** (lib/widgets/island_sky.dart): Wolken, Regen und Sturm mit höheren Wellen wechseln sich ab,
   der Leuchtturm leuchtet ab und zu (bei Regen durchgehend), selten springt ein Delfin. Ab und zu ploppt über dem Containerschiff
   im Hafen eine Münze auf; Antippen gibt 1 Münze (höchstens 1 pro Tag).

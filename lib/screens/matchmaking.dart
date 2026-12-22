@@ -1,4 +1,5 @@
 import '../audio/music.dart';
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -23,7 +24,7 @@ import 'match.dart';
 /// egal ob man weitermacht oder rausgeht. Abbrechen geht nur, solange noch gesucht wird.
 /// Danach geht es automatisch zur Depot-Wahl, von dort in die Match-Ansicht.
 class MatchmakingScreen extends StatefulWidget {
-  final Future<({Player? opponent, String? matchId, String? error})> Function() start;
+  final Future<({Player? opponent, String? matchId, String? error})> Function({bool Function()? cancelled, Duration minSearch}) start;
   const MatchmakingScreen({super.key, required this.start});
   @override
   State<MatchmakingScreen> createState() => _MatchmakingScreenState();
@@ -49,13 +50,12 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with TickerProvid
   }
 
   Future<void> _run() async {
-    // Hinweise wechseln, solange gesucht wird (etwa 3 Sekunden). Wer hier abbricht, hat noch kein Match.
-    for (var i = 0; i < 4 && mounted; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 800));
+    // Hinweise wechseln, solange gesucht wird (mindestens etwa 3, höchstens etwa 15 Sekunden)
+    final hints = Timer.periodic(const Duration(milliseconds: 1600), (_) {
       if (mounted) setState(() => _hint++);
-    }
-    if (!mounted) return;
-    final res = await widget.start();
+    });
+    final res = await widget.start(cancelled: () => !mounted, minSearch: const Duration(milliseconds: 3200));
+    hints.cancel();
     if (!mounted) return;
     setState(() {
       _error = res.error;
