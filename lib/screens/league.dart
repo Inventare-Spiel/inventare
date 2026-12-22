@@ -481,8 +481,8 @@ class HowMatchesDialog extends StatelessWidget {
             const PointsTable(),
             sec(app.tr('Ablauf', 'Flow')),
             table([
-              (Icons.sports_kabaddi_rounded, app.tr('Pro Tag', 'Per day'), app.tr('bis zu $maxActiveMatches Matches', 'up to $maxActiveMatches matches'), null),
-              (Icons.calendar_month_rounded, app.tr('Dauer', 'Length'), app.tr('1 Tag (24 Std.)', '1 day (24 h)'), null),
+              (Icons.sports_kabaddi_rounded, app.tr('Gleichzeitig', 'At once'), app.tr('bis zu $maxActiveMatches Matches', 'up to $maxActiveMatches matches'), null),
+              (Icons.calendar_month_rounded, app.tr('Dauer', 'Length'), app.tr('24 Std., höchstens bis Liga-Ende', '24 h, at most until the league ends'), null),
               (
                 Icons.euro_rounded,
                 app.tr('Startkapital', 'Capital'),

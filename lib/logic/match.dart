@@ -2,11 +2,19 @@ import 'dart:math';
 
 import '../models.dart';
 import 'estate.dart';
+import 'league.dart';
 
-/// Matches: 1-gegen-1-Duelle über einen Tag (24 Stunden). Höchstens 5 neue Matches pro Tag.
+/// Matches: 1-gegen-1-Duelle über einen Tag (24 Stunden). Höchstens 5 Matches gleichzeitig.
+/// Mit der Liga (Sonntag um Mitternacht) enden alle laufenden Matches und zählen noch für diese Saison.
 /// Jeder Spieler hat pro Match ein eigenes Depot mit Startkapital zu aktuellen Kursen.
-const maxActiveMatches = 5; // Matches pro Kalendertag
+const maxActiveMatches = 5; // gleichzeitig laufende Matches
 const matchHours = 24;
+
+/// Ende eines Matches, das bei [start] beginnt: nach 24 Stunden, spätestens aber mit der Liga.
+DateTime matchEnd(DateTime start) {
+  final full = start.add(const Duration(hours: matchHours)), season = currentSeason(start).end;
+  return season.isBefore(full) ? season : full;
+}
 
 const matchCapital = 10000.0;
 const freeOrdersPerMatch = 3;
@@ -167,6 +175,7 @@ class Match {
   final bool opponentIsBot;
   final int opponentMatches; // Erfahrung des Gegners (gespielte Matches)
   final DateTime start;
+  final DateTime? endsAt; // siehe [matchEnd]; fehlt nur bei älteren Matches (feste 24 Stunden)
   final double capital; // Startkapital in EUR (ältere Matches: mit früherem Bonus der Konzernzentrale)
   /// Aktueller Bestand: je Wert Stückzahl × Kurs bei Match-Start / Startkapital (zum Start = Gewicht).
   final List<Holding> mine;
@@ -199,6 +208,7 @@ class Match {
     this.opponentIsBot = false,
     this.opponentMatches = 0,
     required this.start,
+    this.endsAt,
     this.capital = matchCapital,
     required this.mine,
     required this.theirs,
@@ -218,7 +228,13 @@ class Match {
     this.finalBench,
   }) : oppCapital = oppCapital ?? capital;
 
-  DateTime get end => start.add(const Duration(hours: matchHours));
+  DateTime get end => endsAt ?? start.add(const Duration(hours: matchHours));
+
+  /// Laufzeit in Minuten (mindestens 1).
+  int get minutes => max(1, end.difference(start).inMinutes);
+
+  /// Saison, für die das Match zählt. Ältere Matches konnten über das Liga-Ende laufen und zählen für die Woche, in der sie enden.
+  Season get season => currentSeason(endsAt == null ? end : start);
 
   /// Bargeld-Anteil am Startkapital.
   double get cash => cashShare ?? (1 - mine.fold<double>(0, (a, h) => a + h.weight)).clamp(0.0, 1.0);
@@ -248,9 +264,10 @@ class Match {
   bool isOver([DateTime? now]) => !(now ?? DateTime.now()).isBefore(end);
 
   /// Anteil der Laufzeit (0..1).
-  double progress([DateTime? now]) => ((now ?? DateTime.now()).difference(start).inMinutes / (matchHours * 60)).clamp(0.0, 1.0);
+  double progress([DateTime? now]) => ((now ?? DateTime.now()).difference(start).inMinutes / minutes).clamp(0.0, 1.0);
 
   Match copyWith({
+    DateTime? endsAt,
     List<Holding>? mine,
     MatchDepot? theirDepot,
     Map<String, dynamic>? rival,
@@ -269,6 +286,7 @@ class Match {
     opponentIsBot: opponentIsBot,
     opponentMatches: opponentMatches,
     start: start,
+    endsAt: endsAt ?? this.endsAt,
     capital: capital,
     mine: mine ?? this.mine,
     theirs: theirDepot?.holdings ?? theirs,
@@ -295,6 +313,7 @@ class Match {
     if (opponentIsBot) 'ob': true,
     if (opponentMatches > 0) 'om': opponentMatches,
     's': start.toIso8601String(),
+    if (endsAt != null) 'e': endsAt!.toIso8601String(),
     if (capital != matchCapital) 'c': capital,
     if (oppCapital != capital) 'oc': oppCapital,
     'm': mine.map((h) => h.toJson()).toList(),
@@ -320,6 +339,7 @@ class Match {
     opponentIsBot: j['ob'] == true,
     opponentMatches: (j['om'] as num?)?.toInt() ?? 0,
     start: DateTime.parse(j['s'] as String),
+    endsAt: j['e'] == null ? null : DateTime.parse(j['e'] as String),
     capital: (j['c'] as num?)?.toDouble() ?? matchCapital,
     mine: _h(j['m']),
     theirs: _h(j['t']),
