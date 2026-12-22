@@ -371,16 +371,11 @@ class IslandSky {
   // ---------- Bonus-Münze ----------
   /// Liegezeit des großen Containerschiffs im Hafen (Sekunden im 48-s-Zyklus).
   static const coinFrom = 15.0, coinTo = 26.0;
-  static int shipCycle(double t) => (t / 48).floor();
-
-  /// Bei jedem dritten Anlegen (im Schnitt) ploppt über dem Schiff eine Münze auf.
-  static bool coinCycle(int n) => hash(n, 1) % 3 == 0;
 
   /// Sichtbarkeit 0..1 der Münze (Aufploppen und Ausblenden) oder 0.
-  static double coinShow(double t, Set<int> collected) {
-    final n = shipCycle(t);
-    if (!coinCycle(n) || collected.contains(n)) return 0;
-    final u = t - n * 48;
+  /// Ob gerade eine Münze bereitliegt, entscheidet AppState.islandCoinReady.
+  static double coinShow(double t) {
+    final u = t % 48;
     if (u < coinFrom || u > coinTo) return 0;
     return math.min(_smooth(coinFrom, coinFrom + .35, u), 1 - _smooth(coinTo - .5, coinTo, u));
   }
@@ -657,8 +652,8 @@ class IslandSky {
   }
 
   /// Münze über dem Schiff, und nach dem Antippen ein aufsteigendes "+1".
-  static void drawCoin(Canvas c, double t, Set<int> collected, double? collectedAt) {
-    final show = coinShow(t, collected);
+  static void drawCoin(Canvas c, double t, {required bool ready, double? collectedAt}) {
+    final show = ready ? coinShow(t) : 0.0;
     if (show > 0) {
       final p = coinPos(t);
       final pulse = .5 + .5 * math.sin(t * 5);

@@ -93,8 +93,9 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   Daten, das Ergebnis ist darum auf beiden Seiten gleich. Fehlt die SQL-Datei auf dem Server, gibt es wie bisher nur Bots.
 - **Insel-Wetter und Überraschungen** (lib/widgets/island_sky.dart): Wolken, Nieselregen, Regen und Sturm mit höheren Wellen wechseln sich ab.
   Das Wetter folgt der Uhr: jede Lage hat 30 Minuten und geht in zwei bis drei Minuten fließend über;
-  der Leuchtturm leuchtet ab und zu (bei Regen durchgehend), selten springt ein Delfin. Ab und zu ploppt über dem Containerschiff
-  im Hafen eine Münze auf; Antippen gibt 1 Münze (höchstens 1 pro Tag).
+  der Leuchtturm leuchtet ab und zu (bei Regen durchgehend), selten springt ein Delfin. Nach je 15 Minuten im offenen Spiel
+  liegt über dem Containerschiff im Hafen eine Münze, bis man sie antippt (höchstens 5 pro Tag, danach kommt bis morgen keine mehr).
+  Die Minuten laufen nur, solange das Spiel zu sehen ist, und bleiben beim Schließen stehen (`AppState.addPlayTime`).
 - **Leben ums Meer** (lib/widgets/island_sea_life.dart): Der Leuchtturm steht auf einer eigenen Felsinsel, auf der Badeinsel
   liegen Leute am Strand. Ein Flugzeug zieht mit Kondensstreifen vorbei, Möwen kreisen, ein Wal taucht auf und bläst eine Fontäne,
   vom Steg springt ab und zu jemand ins Wasser, und ein Segelboot dreht seine Runden (und kentert manchmal kurz).
@@ -108,7 +109,7 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   einigen, bei Sturm aus allen. Trocken sind sie hell, höchstens ein paar etwas grauer.
 - **Währung:** goldene Münzen mit Säulen-Prägung (lib/widgets/coin.dart, im Code `bricks`). Alle Gebäude auf Stufe 3 kosten
   zusammen 2.190 Münzen. Die Quellen sind so bemessen, dass das erst um Level 30 herum reicht, mit etwas Überschuss:
-  30 zum Start, 1 je Sieg, Level, Saison-Pass (20 pro Saison), Saisonende, 1 Schiffsmünze pro Tag, Lektionen,
+  30 zum Start, 1 je Sieg, Level, Saison-Pass (20 pro Saison), Saisonende, bis zu 5 Schiffsmünzen pro Tag, Lektionen,
   einmalig 20 (Gold) und 40 (Episch) beim ersten Aufstieg. Wer eine Quelle ändert, prüft sie mit `test/coin_economy_test.dart`.
 - **Profilkarte:** Tipp auf einen Gegner oder Ligaspieler zeigt Bild, Rahmen, Titel, aktuelle und beste Liga sowie einen Vergleich mit dir.
 - **XP:** Prestige (Rang mit 10 Titeln × 3 Sternen, Profilbilder, Rahmen, Saison-Pass).

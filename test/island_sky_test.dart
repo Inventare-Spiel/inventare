@@ -4,7 +4,7 @@ import 'package:inventare/widgets/island.dart';
 import 'package:inventare/widgets/island_sea_life.dart';
 import 'package:inventare/widgets/island_sky.dart';
 
-Future<void> _render(WidgetTester tester, double t, String name, {VoidCallback? onCoin, double weather = 0}) async {
+Future<void> _render(WidgetTester tester, double t, String name, {VoidCallback? onCoin, bool coinReady = true, double weather = 0}) async {
   await tester.pumpWidget(
     MaterialApp(
       key: ValueKey(name),
@@ -18,6 +18,7 @@ Future<void> _render(WidgetTester tester, double t, String name, {VoidCallback? 
             selected: '',
             onSelect: (_) {},
             onCoin: onCoin,
+            coinReady: coinReady,
             clockOffset: t,
             weather: weather,
           ),
@@ -53,18 +54,16 @@ void main() {
     expect(full / 60, greaterThan(20)); // Minuten
   });
 
-  test('Delfin, Leuchtturm und Münze sind selten, kommen aber vor', () {
+  test('Delfin und Leuchtturm sind selten, eine bereite Münze liegt bei jedem Anlegen über dem Schiff', () {
     var dolphinSec = 0, coinSec = 0, beaconSec = 0;
     for (var t = 0.0; t < 1680; t += .5) {
       if (IslandSky.dolphin(t) != null) dolphinSec++;
-      if (IslandSky.coinShow(t, {}) > 0) coinSec++;
+      if (IslandSky.coinShow(t) > 0) coinSec++;
       if (IslandSky.beacon(t) > .5) beaconSec++;
     }
     expect(dolphinSec, inInclusiveRange(4, 80)); // ein paar Sprünge à 1,8 s
-    expect(coinSec / 2, inInclusiveRange(30, 400)); // Münze sichtbar in einem Bruchteil der Zeit
+    expect(coinSec / 2 / 35, inInclusiveRange(9, 12)); // Sekunden je Anlegen (alle 48 s)
     expect(beaconSec, greaterThan(0));
-    final n = List.generate(35, (i) => i).firstWhere(IslandSky.coinCycle);
-    expect(IslandSky.coinShow(n * 48 + 20, {n}), 0); // eingesammelt: weg
   });
 
   test('Tag und Nacht nach Uhrzeit, Sonnenzeiten je nach Jahreszeit', () {
@@ -154,7 +153,6 @@ void main() {
     tester.view.physicalSize = const Size(840, 600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final coinCycle = List.generate(35, (i) => i).firstWhere(IslandSky.coinCycle);
     var got = 0;
     await _render(tester, 450, 'niesel', weather: _at('drizzle'));
     await _render(tester, 750, 'regen', weather: _at('rain'));
@@ -162,9 +160,15 @@ void main() {
     final d = List.generate(4000, (i) => i * .5).firstWhere((t) => (IslandSky.dolphin(t)?.$2 ?? 0) > .45);
     await _render(tester, d, 'delfin');
     await _render(tester, 35, 'leuchtturm');
-    await _render(tester, coinCycle * 48 + 20.0, 'muenze', onCoin: () => got++);
-    final p = IslandSky.coinPos(coinCycle * 48 + 20.05) * 2;
+    await _render(tester, 20.0, 'muenze', onCoin: () => got++);
+    final p = IslandSky.coinPos(20.05) * 2;
     await tester.tapAt(p);
     expect(got, 1);
+    await tester.pump();
+    await tester.tapAt(p);
+    expect(got, 1, reason: 'eingesammelt: weg');
+    await _render(tester, 20.0, 'keine_muenze', coinReady: false, onCoin: () => got++);
+    await tester.tapAt(p);
+    expect(got, 1, reason: 'keine Münze bereit');
   });
 }

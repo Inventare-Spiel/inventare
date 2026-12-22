@@ -19,23 +19,50 @@ class Shell extends StatefulWidget {
   State<Shell> createState() => _ShellState();
 }
 
-class _ShellState extends State<Shell> {
+class _ShellState extends State<Shell> with WidgetsBindingObserver {
   // Matches-Tab: Match-Version der Musik, sonst die ruhige. Der Wechsel blendet im Takt über.
   void _music() => Music.instance.base(shellTab.value == 0 ? Track.match : Track.game);
 
   // Endet ein Match, während die App offen ist, wird es sofort abgerechnet (Tabelle, Profil, Auswertung).
   Timer? _settle;
 
+  // Zeit im sichtbaren Spiel, sie zählt für die nächste Schiffsmünze
+  final _visible = Stopwatch()..start();
+  void _countPlayTime() {
+    final d = _visible.elapsed;
+    if (d.inSeconds < 1) return;
+    _visible.reset();
+    // Mehr als ein Takt auf einmal heißt: das Gerät hat geschlafen
+    context.app.addPlayTime(d > _tick * 2 ? _tick : d);
+  }
+
+  static const _tick = Duration(seconds: 20);
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    if (s == AppLifecycleState.resumed) {
+      _visible.start();
+    } else if (s == AppLifecycleState.paused || s == AppLifecycleState.hidden) {
+      _countPlayTime();
+      _visible.stop();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     shellTab.addListener(_music);
     _music();
-    _settle = Timer.periodic(const Duration(seconds: 20), (_) => context.app.settleIfDue());
+    WidgetsBinding.instance.addObserver(this);
+    _settle = Timer.periodic(_tick, (_) {
+      _countPlayTime();
+      context.app.settleIfDue();
+    });
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _settle?.cancel();
     shellTab.removeListener(_music);
     super.dispose();
