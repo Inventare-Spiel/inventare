@@ -470,7 +470,7 @@ class SeaLife {
       }
     }
     for (var i = 0; i < 6; i++) {
-      final base = IslandView.tile(22.6 + (i % 2) * 1.7, 4.0 + i * 5.2);
+      final base = IslandView.tile(27.2 + (i % 2) * 1.7, 4.0 + i * 5.2);
       const h = 34.0;
       final hub = base + const Offset(0, -h);
       c.drawOval(Rect.fromCenter(center: base, width: 7, height: 2.6), _fill(Colors.black.withValues(alpha: .15)));
