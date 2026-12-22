@@ -403,7 +403,7 @@ class IslandSky {
 
   static bool isWater(Offset p) {
     final g = grid(p);
-    if (!(g.dx < -1.05 || g.dx > 6.05 || g.dy < -1.05 || g.dy > 4.05)) return false;
+    if (!(g.dx < -1.05 || g.dx > 6.4 || g.dy < -1.05 || g.dy > 4.3)) return false;
     if (g.dx < coastTL(g.dy) + 1.3 || g.dx > coastBR(g.dy) - 1.3) return false;
     for (final (c, rx, ry) in islets) {
       final d = p - c;
