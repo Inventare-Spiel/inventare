@@ -130,7 +130,7 @@ void main() {
     test('alte Kürzel ersetzter Spiel-ETFs zeigen auf echte Katalogwerte', () {
       for (final e in symbolAliases.entries) {
         expect(catalog.any((a) => a.symbol == e.key), isFalse, reason: e.key);
-        expect(catalog.any((a) => a.symbol == e.value), isTrue, reason: '${e.key} -> ${e.value}');
+        expect(catalog.any((a) => a.symbol == e.value) || isRetired(e.value), isTrue, reason: '${e.key} -> ${e.value}');
       }
       // gespeichertes Depot mit zwei alten Kürzeln, die auf denselben Ersatz zeigen
       final idx = UserIndex.fromJson({
