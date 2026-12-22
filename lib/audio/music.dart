@@ -111,6 +111,11 @@ class Music {
     await _apply();
   }
 
+  /// Hat der Browser den Start in [kick] noch abgelehnt, noch einmal versuchen.
+  Future<void> retry() async {
+    if (_unlocked && _playing == null) await _apply();
+  }
+
   /// Musik für mindestens [d] pausieren, mit [duck] nur deutlich leiser stellen. Weitere Aufrufe verlängern das,
   /// danach blendet sie sanft wieder ein. Eine laufende Pause bleibt still, auch wenn leiser gewünscht ist.
   void hush(Duration d, {bool duck = false}) {
