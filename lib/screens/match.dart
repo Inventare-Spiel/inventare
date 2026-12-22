@@ -93,7 +93,7 @@ class MatchScreen extends StatelessWidget {
                           ],
                         ),
                         Expanded(
-                          child: GestureDetector(onTap: () => showPlayerCard(context, opp), child: _side(context, opp, r.$2)),
+                          child: GestureDetector(onTap: () => showPlayerCard(context, opp, match: m), child: _side(context, opp, r.$2)),
                         ),
                       ],
                     ),
@@ -156,11 +156,12 @@ class MatchScreen extends StatelessWidget {
                               label: Text('+${experienceBonusXp(m.opponentMatches)} XP ${app.tr('erfahrener Gegner', 'experienced opponent')}'),
                               visualDensity: VisualDensity.compact,
                             ),
-                          Chip(
-                            avatar: const CoinIcon(size: 18),
-                            label: Text('+${sc.bricks} ${app.tr('Bausteine', 'bricks')}'),
-                            visualDensity: VisualDensity.compact,
-                          ),
+                          if (sc.bricks > 0)
+                            Chip(
+                              avatar: const CoinIcon(size: 18),
+                              label: Text('+${sc.bricks} ${sc.bricks == 1 ? app.tr('Münze', 'coin') : app.tr('Münzen', 'coins')}'),
+                              visualDensity: VisualDensity.compact,
+                            ),
                         ],
                       ),
                     ],
@@ -240,8 +241,8 @@ class MatchScreen extends StatelessWidget {
     final rows = <(String, int)>[
       if (lead) (app.tr('+0,1 %-P. Vorsprung', '+0.1 pp lead'), Lp.winPerStep),
       if (!lead) (app.tr('0,1 %-P. aufholen', 'Catch up 0.1 pp'), -Lp.lossPerStep),
-      if (!lead) (app.tr('Sieg', 'Win'), Lp.win + (r.$1 > r.$3 ? Lp.beatBenchmark : 0) - sc.total),
-      if (r.$1 <= r.$3) (app.tr('Welt-ETF schlagen', 'Beat the world ETF'), Lp.beatBenchmark),
+      if (!lead) (app.tr('Sieg', 'Win'), Lp.win + (r.$1 > r.$3 ? Lp.beatBenchmark + app.perks.benchBonus : 0) - sc.total),
+      if (r.$1 <= r.$3) (app.tr('Welt-ETF schlagen', 'Beat the world ETF'), Lp.beatBenchmark + app.perks.benchBonus),
     ];
     return Container(
       margin: const EdgeInsets.only(top: 12),
@@ -445,7 +446,15 @@ class _Portfolio extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          AllocationBar(m.mine),
+          if (m.noDepot)
+            Label(
+              app.tr(
+                'Kein Depot gesetzt: Dein Startkapital liegt als Bargeld im Match und bringt 0 %. Über „Handeln“ kannst du noch kaufen.',
+                'No portfolio set: your starting capital sits in the match as cash and returns 0%. You can still buy via “Trade”.',
+              ),
+            )
+          else
+            AllocationBar(m.mine),
           for (final h in m.mine)
             InkWell(
               borderRadius: BorderRadius.circular(12),

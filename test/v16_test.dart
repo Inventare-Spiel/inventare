@@ -53,8 +53,11 @@ void main() {
   });
 
   test('Gebäude-Boni sind ausbalanciert', () {
-    expect(const Perks({'corp': 3}).startCapitalBonus, lessThanOrEqualTo(600));
-    expect(const Perks({'corp': 1}).startCapitalBonus, inInclusiveRange(150, 200));
+    expect(const Perks({}).startCapitalBonus, 0);
+    for (final (lv, euro) in [(1, 5), (2, 10), (3, 15)]) {
+      expect(Perks({'corp': lv}).startCapitalBonus, euro);
+      expect(buildingEffect('corp', lv, 'de'), '+$euro € Startkapital pro Match');
+    }
   });
 
   test('Start: nur wenige schlichte Profilbilder, Freischaltbares seltener', () {

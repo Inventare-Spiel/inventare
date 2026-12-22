@@ -292,7 +292,7 @@ void main() {
       expect(sc.outcome, MatchOutcome.win);
       expect(sc.total, 100 + 20 + 40);
       expect(sc.xp, 26);
-      expect(sc.bricks, 4);
+      expect(sc.bricks, 1);
     });
 
     test('Niederlage kostet weniger als ein Sieg bringt, gedeckelt', () {
@@ -315,10 +315,19 @@ void main() {
       final loss = scoreMatch(myReturn: 0, oppReturn: .002, benchReturn: .02, perks: perks);
       expect(loss.total, -80 + 16); // -60 -20, davon 20 % abgesichert
       final win = scoreMatch(myReturn: .004, oppReturn: .002, benchReturn: .03, perks: perks, streakBefore: 2);
-      expect(win.total, 100 + 40 + 7 + 12); // Börse +5 %, Bullen-Platz 4 je Sieg der Serie
+      expect(win.total, 100 + 40 + 7 + 6); // Börse +5 %, Bullen-Platz 2 je Sieg der Serie
       final saved = scoreMatch(myReturn: 0, oppReturn: .05, benchReturn: .02, perks: perks, bailout: true);
       expect(saved.total, 0);
-      expect(const Perks({'hq': 2}).seasonStartBonus, 30);
+      expect(const Perks({'hq': 2}).seasonStartBonus, 80);
+      expect([for (var l = 0; l <= 3; l++) Perks({'cb': l}).bailoutsPerSeason], [0, 1, 2, 3]);
+    });
+
+    test('Handelshafen: Extra-LP nur, wenn der Welt-ETF geschlagen ist', () {
+      const port = Perks({'port': 3});
+      int lp(double me, double opp, double bench, Perks p) => scoreMatch(myReturn: me, oppReturn: opp, benchReturn: bench, perks: p).total;
+      expect(lp(.004, .002, .001, port) - lp(.004, .002, .001, const Perks({})), 15);
+      expect(lp(.002, .004, .001, port) - lp(.002, .004, .001, const Perks({})), 15, reason: 'auch bei einer Niederlage');
+      expect(lp(.004, .002, .03, port), lp(.004, .002, .03, const Perks({})));
     });
 
     test('Match speichern und laden', () {

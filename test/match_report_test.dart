@@ -59,7 +59,8 @@ void main() {
     final r = app.matchReport!;
     expect(r.matches.length, 3);
     expect(r.matches.fold<int>(0, (a, e) => a + e.lp), app.myLp - app.perks.seasonStartBonus);
-    expect(r.rankAfter, st.myRank);
+    // Die Auswertung zählt nur beendete Matches. Die Tabelle (st) rechnet laufende Bot-Matches live mit, ihr Platz schwankt mit der Uhrzeit.
+    expect(r.rankAfter, app.statusNow(live: false)!.myRank);
     expect(r.finished, 3);
     for (final e in r.matches) {
       expect(e.xpLines.fold<int>(0, (a, l) => a + l.points), e.xp, reason: 'XP-Zeilen ergeben die XP');
@@ -124,7 +125,7 @@ void main() {
     for (var i = 0; i < 3; i++) {
       await tester.pump(const Duration(seconds: 8));
       expect(find.text('XP'), findsWidgets);
-      expect(find.textContaining('Bausteine für die Insel'), findsOneWidget);
+      expect(find.textContaining('Münzen für die Insel'), findsOneWidget);
       await tester.tap(find.byKey(Key(i == 2 ? 'reportNextSummary' : 'reportNext')));
       await tester.pump(const Duration(milliseconds: 600));
     }

@@ -26,6 +26,7 @@ drop policy if exists "Eigenes Profil anlegen" on public.profiles;
 create policy "Eigenes Profil anlegen" on public.profiles for insert to authenticated with check (id = auth.uid());
 drop policy if exists "Eigenes Profil ändern" on public.profiles;
 create policy "Eigenes Profil ändern" on public.profiles for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
+grant select, insert, update on public.profiles to authenticated;
 
 -- ---------- Spielstand (nur für den eigenen Spieler) ----------
 create table if not exists public.saves (
@@ -39,6 +40,7 @@ alter table public.saves enable row level security;
 
 drop policy if exists "Eigener Spielstand" on public.saves;
 create policy "Eigener Spielstand" on public.saves for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+grant select, insert, update, delete on public.saves to authenticated;
 
 -- ---------- Freunde ----------
 create table if not exists public.friendships (
@@ -56,6 +58,7 @@ drop policy if exists "Eigene Freundschaften sehen" on public.friendships;
 create policy "Eigene Freundschaften sehen" on public.friendships for select to authenticated using (auth.uid() in (from_id, to_id));
 drop policy if exists "Eigene Freundschaften löschen" on public.friendships;
 create policy "Eigene Freundschaften löschen" on public.friendships for delete to authenticated using (auth.uid() in (from_id, to_id));
+grant select, delete on public.friendships to authenticated;
 -- Anlegen und Annehmen nur über die Funktionen unten.
 
 -- Anfrage per Freundescode (INV-A1B2C3) oder exaktem Spielernamen.

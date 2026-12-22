@@ -30,24 +30,26 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
 - **Liga:** Monatssaison in Gruppen zu 20, Bronze bis Legendär. Die Besten steigen auf, die Letzten ab.
   Aufsteigen kann nur, wer mindestens 3 Matches beendet hat. Jede Liga schaltet neue Anlageklassen frei,
   bringt eine Belohnung beim Erreichen, einen XP-Bonus pro Match (Silber +5 % bis Legendär +30 %)
-  und Bausteine am Saisonende (10 bis 150). Die Übersicht "Alle Ligen" öffnet sich per Tipp auf die eigene Liga.
+  und Münzen am Saisonende (2 bis 10, nach Platz bis zum Doppelten). Die Übersicht "Alle Ligen" öffnet sich per Tipp auf die eigene Liga.
 - **Insel:**
-  - Bausteine aus Matches kaufen Gebäude.
-  - Fondshaus: +75 LP Saison-Startbonus je Stufe.
+  - Münzen kaufen Gebäude.
+  - Fondshaus: +40 LP Saison-Startbonus je Stufe.
   - Handelssaal: −20 % Gebühren und +1 Gratis-Order je Stufe.
   - Tresorbank: −10 % Minuspunkte je Stufe.
-  - Bullen-Platz: +20 LP je Sieg in Folge und Stufe (bis zur 5er-Serie).
+  - Bullen-Platz: +2 LP je Sieg in Folge und Stufe (bis zur 5er-Serie).
   - Börse: +5 % auf Siegpunkte je Stufe.
-  - Zentralbank: 1 Niederlage pro Monat ohne Minuspunkte, auf Stufe 3 zwei.
+  - Zentralbank: 1 Niederlage pro Saison und Stufe ohne Minuspunkte.
+  - Handelshafen: +5 LP je Stufe für jedes Match, in dem man den Welt-ETF schlägt.
   - Bankturm ermöglicht Scouting: Stufe 1 zeigt die größte Position des Gegnerdepots, Stufe 2 die zwei größten, Stufe 3 die drei größten.
-  Das gilt auch für fremde Profile in der Liga: ohne Scouting ist das aktuelle Depot verborgen. Sichtbar ist für alle nur die
+  Das gilt auch im Profil, aber nur beim eigenen Gegner: gezeigt wird das Depot aus dem laufenden Match gegen ihn (jeder kann
+  mehrere Matches mit verschiedenen Depots spielen). Alle anderen Profile zeigen kein Depot. Sichtbar ist für alle nur die
   **ewige Top-Position** (der Wert mit dem meisten investierten Kapital über alle Matches) und der Anlegertyp, der sich daraus
   ergibt (z. B. Welt-ETF-Fan, Aktienliebhaber, Krypto-Fan, Goldgräber, Hebel-Held).
-  - Konzernzentrale: +150 € Startkapital pro Stufe in neuen Matches (ändert nur das Gebühren-Gewicht, nicht die Rendite-Wertung).
-  - Parlament: +1 Baustein pro beendetem Match und Stufe.
+  - Konzernzentrale: +5 € Startkapital pro Stufe in neuen Matches (ändert nur das Gebühren-Gewicht, nicht die Rendite-Wertung).
+  - Parlament: +2 Münzen je Stufe zum Saisonende.
   - Jedes Gebäude hat 3 Stufen mit eigenem Design (klein, ausgebaut, prachtvoll).
   - Freischaltung nach Spieler-Level: zum Start 4 Gebäude (Handelssaal, Bullen-Platz, Tresorbank, Akademie),
-    dann Fondshaus (Lv 3), Konzernzentrale (5), Bankturm (6), Welthafen (8), Parlament (10), Zentralbank (12), Börse (15).
+    dann Fondshaus (Lv 3), Konzernzentrale (5), Bankturm (6), Handelshafen (8), Parlament (10), Zentralbank (12), Börse (15).
   - Die Insel ist eine kleine Stadt (6 x 4 Kacheln): Häuser, Schule, Park, Teich, Einkaufszentrum mit Parkplatz und Sportplatz;
     die Spielgebäude sind darin eingebettet. Containerschiffe legen am Hafen an, Autos fahren und parken, Leute gehen spazieren.
     Alles Bewegliche wird mit den Gebäuden nach Tiefe sortiert (lib/widgets/island.dart, gleiche Wege wie tools/art/island.js).
@@ -58,8 +60,8 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   gerundet auf 10. Level 2 nach 150 XP, Level 10 nach 2.130 XP, Level 30 nach rund 26.800 XP (lib/logic/progression.dart).
   Tipp auf den Titel im Profil öffnet das Rang-Popup: erreichte Titel, "Du bist hier" mit XP bis zum nächsten Stern und Titel,
   kommende Titel abgedunkelt mit ihren großen Belohnungen.
-- **Level-Belohnungen** (lib/logic/level_rewards.dart): Münzen wachsen mit dem Rang (15 am Anfang, 60 im letzten Rang),
-  jeder neue Titel gibt einen großen Batzen (40 bis 220). Jeder dritte Stern bringt reihum ein Extra: Doppel-XP für 3 Matches,
+- **Level-Belohnungen** (lib/logic/level_rewards.dart): Münzen wachsen mit dem Rang (3 am Anfang, 12 im letzten Rang),
+  jeder neue Titel gibt einen Batzen (16 bis 64). Jeder dritte Stern bringt reihum ein Extra: Doppel-XP für 3 Matches,
   einen Bauplan (nächster Ausbau −50 %) oder 2 Gratis-Orders fürs nächste Match. Dazu Gebäude, Profilbilder und Rahmen.
   Die Karte "Nächste Belohnung" im Profil zeigt nur das nächste Level groß; Tipp öffnet ein Popup mit "Als Nächstes" und allem,
   was danach kommt (vergangene Level werden nicht gezeigt).
@@ -73,11 +75,13 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
 - **Saisonhistorie und Punkte-Analyse:** alle beendeten Matches mit Punkten (Tipp öffnet die Analyse); im Profil die Aufteilung der Punkte, absolut oder relativ.
 - **Insel-Hinweise:** Bezahlbare, freigeschaltete Gebäude leuchten beim Öffnen der Insel und nach einem Ausbau kräftig auf, danach sanfter Schimmer. Zoom per Fingern oder Knöpfen.
 - **Gegnersuche:** "Gegner suchen" öffnet einen Ladeschirm mit Radar-Animation, danach die Zuteilung im VS-Stil
-  (lib/screens/matchmaking.dart). Gesucht wird zuerst in der eigenen Liga mit möglichst ähnlichen LP.
+  (lib/screens/matchmaking.dart). Sobald ein Gegner gefunden ist, steht das Match und zählt fürs Tageslimit, auch wenn man
+  rausgeht: Ohne Depot-Wahl bleibt das Startkapital Bargeld (0 %), handeln geht im Match weiter. Abbrechen geht nur während der Suche.
+  Das gewählte Depot zählt ab dem Moment der Wahl (AppState.setMatchDepot). Gesucht wird zuerst in der eigenen Liga mit möglichst ähnlichen LP.
   Erfahrene Gegner bringen extra XP: ab 100 gespielten Matches +15 XP, ab 300 Matches +30 XP.
 - **Insel-Wetter und Überraschungen** (lib/widgets/island_sky.dart): Wolken, Regen und Sturm mit höheren Wellen wechseln sich ab,
   der Leuchtturm leuchtet ab und zu (bei Regen durchgehend), selten springt ein Delfin. Ab und zu ploppt über dem Containerschiff
-  im Hafen eine Münze auf; Antippen gibt 1 Münze (höchstens 5 pro Tag).
+  im Hafen eine Münze auf; Antippen gibt 1 Münze (höchstens 1 pro Tag).
 - **Leben ums Meer** (lib/widgets/island_sea_life.dart): Der Leuchtturm steht auf einer eigenen Felsinsel, auf der Badeinsel
   liegen Leute am Strand. Ein Flugzeug zieht mit Kondensstreifen vorbei, Möwen kreisen, ein Wal taucht auf und bläst eine Fontäne,
   vom Steg springt ab und zu jemand ins Wasser, und ein Segelboot dreht seine Runden (und kentert manchmal kurz).
@@ -85,7 +89,10 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   erscheint Festland (Städtchen mit Steilküste oben links, Felder mit Windrädern unten rechts; tools/art/island.js: mainland).
 - **Tag und Nacht** nach Uhrzeit des Geräts (Sonnenzeiten grob für Mitteleuropa je nach Jahreszeit): Morgen- und Abendrot, nachts
   dunkler mit Mond auf dem Wasser, leuchtenden Fenstern, Straßenlaternen, Autoscheinwerfern und dauerhaftem Leuchtturm.
-- **Währung:** Bausteine werden als goldene Münze mit Säulen-Prägung gezeigt (lib/widgets/coin.dart).
+- **Währung:** goldene Münzen mit Säulen-Prägung (lib/widgets/coin.dart, im Code `bricks`). Alle Gebäude auf Stufe 3 kosten
+  zusammen 2.190 Münzen. Die Quellen sind so bemessen, dass das erst um Level 30 herum reicht, mit etwas Überschuss:
+  30 zum Start, 1 je Sieg, Level, Saison-Pass (20 pro Saison), Saisonende, 1 Schiffsmünze pro Tag, Lektionen,
+  einmalig 20 (Gold) und 40 (Episch) beim ersten Aufstieg. Wer eine Quelle ändert, prüft sie mit `test/coin_economy_test.dart`.
 - **Profilkarte:** Tipp auf einen Gegner oder Ligaspieler zeigt Bild, Rahmen, Titel, aktuelle und beste Liga sowie einen Vergleich mit dir.
 - **XP:** Prestige (Rang mit 10 Titeln × 3 Sternen, Profilbilder, Rahmen, Saison-Pass).
 - **Testlabor:** Depot bauen, Backtest über 1, 5 oder 10 Jahre, dann als Startdepot ins Match.
@@ -118,6 +125,7 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   es muss nicht alles investiert sein. Das gewählte Startdepot wird beim Match-Start immer frisch geladen.
 - **Erfolge:** 13 Erfolge in vier Seltenheiten (Bronze, Silber, Gold, Legende), jeder gibt einmalig XP (lib/logic/achievements.dart).
 - **Profil:** Farben der eigenen Liga, Liga-Weg mit allen Abzeichen und dem nächsten Aufstieg samt Belohnung.
+  Die Siegesquote im eigenen Profil zählt alle beendeten Matches über alle Saisons (AppState.lifeWinRate).
 - **Titan-Krone:** 5 Matches in Folge vor Gegner und Welt-ETF.
 - **v1.11:** Erfolge im Profil als kompaktes Feld, Tipp öffnet alle Erfolge, Tipp auf einen Erfolg zeigt Anforderung und Fortschritt.
   XP nach Schwierigkeit (Bronze 40–60, Silber 70–100, Gold 120–200, Legende 350–600).
