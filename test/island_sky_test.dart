@@ -80,11 +80,19 @@ void main() {
     });
   }
 
-  test('Regen fällt nur aus einem Teil der Wolken', () {
-    final wet = [for (var i = 0; i < 26; i++) IslandSky.cloudRain(i, 1, 0)].where((x) => x > 0).length;
-    final stormy = [for (var i = 0; i < 26; i++) IslandSky.cloudRain(i, 1, 1)].where((x) => x > 0).length;
-    expect(wet, inInclusiveRange(5, 10));
-    expect(stormy, inInclusiveRange(wet + 1, 20));
+  test('Regen: alle Wolken grau, es regnet aus einigen, im Sturm aus allen', () {
+    int wet(double rain, double storm) => [for (var i = 0; i < 26; i++) IslandSky.cloudRain(i, rain, storm)].where((x) => x > 0).length;
+    expect(wet(1, 0), inInclusiveRange(5, 10));
+    expect(wet(1, 1), 26);
+    expect(wet(0, 0), 0);
+    for (var r = .01; r <= 1; r += .01) {
+      final grey = {for (var i = 0; i < 26; i++) IslandSky.cloudGrey(i, r)};
+      expect(grey.length, 1, reason: 'nie helle und graue Wolken gemischt, wenn Regen aufzieht');
+      if (wet(r, r) > 0) expect(grey.single, 1, reason: 'es regnet nur aus grauen Wolken');
+    }
+    // trocken: meist hell, ein paar etwas grauer
+    final dry = [for (var i = 0; i < 26; i++) IslandSky.cloudGrey(i, 0)];
+    expect(dry.where((x) => x > 0).length, inInclusiveRange(1, 10));
   });
 
   test('Flugzeug, Wal und kenterndes Segelboot kommen regelmäßig vor', () {

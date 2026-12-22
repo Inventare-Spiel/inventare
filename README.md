@@ -100,7 +100,8 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
 - **Tag und Nacht** nach Uhrzeit des Geräts (Sonnenzeiten grob für Mitteleuropa je nach Jahreszeit): rund zwei Stunden
   Abendrot, danach wird es über zwei Stunden dunkel und morgens ebenso langsam hell. Sonne und Mond sind nie zu sehen, nur ihr
   Licht, das flach von der Seite übers Wasser zur Insel fällt und dessen Richtung langsam wandert. Nachts leuchten Fenster,
-  Straßenlaternen, Autoscheinwerfer, Welthafen und Leuchtturm. Regen fällt nur aus einzelnen, graueren Wolken.
+  Straßenlaternen, Autoscheinwerfer, Welthafen und Leuchtturm. Bei Regen sind alle Wolken grau, und es regnet aus
+  einigen, bei Sturm aus allen. Trocken sind sie hell, höchstens ein paar etwas grauer.
 - **Währung:** goldene Münzen mit Säulen-Prägung (lib/widgets/coin.dart, im Code `bricks`). Alle Gebäude auf Stufe 3 kosten
   zusammen 2.190 Münzen. Die Quellen sind so bemessen, dass das erst um Level 30 herum reicht, mit etwas Überschuss:
   30 zum Start, 1 je Sieg, Level, Saison-Pass (20 pro Saison), Saisonende, 1 Schiffsmünze pro Tag, Lektionen,

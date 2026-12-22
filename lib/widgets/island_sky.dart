@@ -560,12 +560,12 @@ class IslandSky {
     'assets/island/mainland_br.svg': Rect.fromLTWH(-300, 370, 1020, 800),
   };
 
-  /// Wie stark es aus Wolke [i] regnet (0..1): bei Regen aus jeder dritten, im Sturm kommen nach und nach weitere dazu.
-  static double cloudRain(int i, double rain, double storm) => switch (i % 3) {
-    1 => rain,
-    2 => _smooth(.3, 1, storm),
-    _ => 0,
-  };
+  /// Wie stark es aus Wolke [i] regnet (0..1): bei Regen aus jeder dritten, im Sturm nach und nach aus allen.
+  /// Es regnet erst, wenn alle Wolken grau sind ([cloudGrey]).
+  static double cloudRain(int i, double rain, double storm) => _smooth(.4, 1, i % 3 == 1 ? rain : storm);
+
+  /// Wie grau Wolke [i] ist (0..1): bei Regen und Sturm alle gleich, bei trockenem Wetter sind nur ein paar etwas grauer.
+  static double cloudGrey(int i, double rain) => rain > 0 ? _smooth(0, .4, rain) : (i % 4 == 1 ? .5 : 0);
 
   static void drawWeather(Canvas c, double t, {bool dim = true}) {
     final cl = clouds(t), r = rain(t), s = storm(t), fl = lightning(t);
@@ -574,19 +574,19 @@ class IslandSky {
     c.drawRect(area, Paint()..color = Color.lerp(const Color(0xFF1E293B), const Color(0xFF0F172A), s)!.withValues(alpha: .08 * cl + .03 * r + .2 * s));
     // Wolken nehmen das Licht der Tageszeit an
     Color lit(Color col) => Color.lerp(Color.lerp(col, const Color(0xFFFFC2A0), .45 * light.glow)!, const Color(0xFF33436E), .72 * night)!;
-    final white = lit(Color.lerp(Colors.white, const Color(0xFF94A3B8), .15 * r + .45 * s)!);
+    final white = lit(Colors.white);
     final grey = lit(Color.lerp(const Color(0xFF8793A5), const Color(0xFF566377), s)!);
     final drops = Paint()
       ..strokeWidth = 1.1
       ..strokeCap = StrokeCap.round;
     // Wolken und ihre Schatten ziehen langsam von links nach rechts
-    final nClouds = (8 * area.width * area.height / (defaultArea.width * defaultArea.height)).round().clamp(8, 26);
+    final nClouds = (6 * area.width * area.height / (defaultArea.width * defaultArea.height)).round().clamp(6, 20);
     for (var i = 0; i < nClouds; i++) {
       final speed = 4 + (i % 5) * 1.3;
       final x = (i * 97 + t * speed) % (area.width + 160) + area.left - 80;
-      final y = i >= 8
+      final y = i >= 6
           ? area.top + (i * 173) % area.height
-          : i < 5
+          : i < 4
           ? 16.0 + (i * 53) % 120
           : (i.isEven ? area.top + 30 + i * 6 : IslandView.vh + 40 + i * 9);
       final wet = cloudRain(i, r, s);
@@ -595,7 +595,7 @@ class IslandSky {
         Rect.fromCenter(center: Offset(x + 18, y + 70), width: 70 * sz, height: 22 * sz),
         Paint()..color = Colors.black.withValues(alpha: (.07 + .07 * wet) * cl),
       );
-      // Regen fällt nur aus den grauen Wolken, vom Wolkenrand bis auf den Schatten darunter
+      // Regen fällt vom Wolkenrand bis auf den Schatten darunter
       if (wet > 0) {
         final slant = 5 + 9 * s, n = (44 + 22 * s).round();
         for (var j = 0; j < n; j++) {
@@ -615,7 +615,7 @@ class IslandSky {
           }
         }
       }
-      final p = Paint()..color = Color.lerp(white, grey, wet)!.withValues(alpha: (.82 + .1 * wet) * cl);
+      final p = Paint()..color = Color.lerp(white, grey, cloudGrey(i, r))!.withValues(alpha: (.82 + .1 * wet) * cl);
       for (final (dx, dy, rr) in [(-16.0, 3.0, 10.0), (-4.0, -4.0, 13.0), (10.0, -1.0, 11.0), (21.0, 4.0, 8.0), (2.0, 6.0, 11.0)]) {
         c.drawCircle(Offset(x + dx * sz, y + dy * sz), rr * sz, p);
       }
