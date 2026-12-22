@@ -46,6 +46,8 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   ergibt (z. B. Welt-ETF-Fan, Aktienliebhaber, Krypto-Fan, Goldgräber, Hebel-Held).
   - Konzernzentrale: +5 € Startkapital pro Stufe in neuen Matches (ändert nur das Gebühren-Gewicht, nicht die Rendite-Wertung).
   - Parlament: +2 Münzen je Stufe zum Saisonende.
+  - Handelshafen (Festland gegenüber der Insel, lib/screens/harbor.dart, Grafik tools/art/harbor.js): offen, sobald einmal Liga
+    Legendär erreicht ist. Tauscht 20 Münzen gegen +10 € Startkapital im nächsten Match, höchstens einmal pro Match.
   - Jedes Gebäude hat 3 Stufen mit eigenem Design (klein, ausgebaut, prachtvoll).
   - Freischaltung nach Spieler-Level: zum Start 4 Gebäude (Handelssaal, Bullen-Platz, Tresorbank, Akademie),
     dann Fondshaus (Lv 3), Konzernzentrale (5), Bankturm (6), Welthafen (8), Parlament (10), Zentralbank (12), Börse (15).

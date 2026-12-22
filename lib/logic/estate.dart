@@ -159,6 +159,12 @@ class Bricks {
   static const starter = 30; // Startguthaben, damit man sofort bauen kann
 }
 
+/// Handelshafen auf dem Festland, offen ab Liga Legendär: Münzen gegen Startkapital fürs nächste Match.
+class Harbor {
+  static const cost = 20; // Münzen
+  static const bonus = 10; // EUR
+}
+
 /// Fähigkeiten, die sich aus den Gebäudestufen ergeben.
 class Perks {
   final Map<String, int> levels;

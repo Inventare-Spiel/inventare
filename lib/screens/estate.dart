@@ -9,6 +9,7 @@ import '../logic/progression.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/coin.dart';
+import 'harbor.dart';
 import '../widgets/common.dart';
 import '../widgets/island.dart';
 import 'levels.dart';
@@ -147,6 +148,7 @@ class _EstateScreenState extends State<EstateScreen> {
                                             width: IslandView.vw * px,
                                             child: IslandView(
                                               seaArea: seaArea,
+                                              harborOpen: app.harborOpen,
                                               levels: app.estate,
                                               playerLevel: app.level,
                                               selected: _sel,
@@ -176,6 +178,20 @@ class _EstateScreenState extends State<EstateScreen> {
                                                   if (app.level >= b.levelReq && (app.estate[b.id] ?? 0) < maxBuildingLevel && app.bricks >= app.costFor(b))
                                                     b.id,
                                               },
+                                            ),
+                                          ),
+                                          // Das Festland liegt außerhalb der Insel-Ansicht, darum ein eigenes Tippfeld
+                                          Positioned.fromRect(
+                                            rect: Rect.fromLTWH(
+                                              (IslandView.harborRect.left - seaArea.left) * px,
+                                              (IslandView.harborRect.top - seaArea.top) * px,
+                                              IslandView.harborRect.width * px,
+                                              IslandView.harborRect.height * px,
+                                            ),
+                                            child: GestureDetector(
+                                              key: const Key('harborTap'),
+                                              behavior: HitTestBehavior.opaque,
+                                              onTap: () => showHarbor(context),
                                             ),
                                           ),
                                         ],
@@ -579,6 +595,8 @@ class _EstateScreenState extends State<EstateScreen> {
                     ),
                     const SizedBox(height: 4),
                     for (final (i, x) in buildings.indexed) ...[if (i > 0) Divider(height: 1, color: p.line), _buildingRow(context, x)],
+                    Divider(height: 1, color: p.line),
+                    const HarborRow(),
                     const SizedBox(height: 6),
                     Label(
                       app.tr(

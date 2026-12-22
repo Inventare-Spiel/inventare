@@ -440,6 +440,7 @@ class AppState extends ChangeNotifier {
     streak = _prefs!.getInt('streak') ?? 0;
     lastActiveDay = _prefs!.getString('lastDay');
     bricks = _prefs!.getInt('bricks') ?? Bricks.starter;
+    harborBooked = _prefs!.getBool('harborBooked') ?? false;
     final es = _prefs!.getString('estate');
     estate = es != null ? Map<String, int>.from(jsonDecode(es) as Map) : {'trade': 1};
     doneMissions = (_prefs!.getStringList('missions') ?? []).toSet();
@@ -882,6 +883,26 @@ class AppState extends ChangeNotifier {
     return Player(id: b.id, name: b.name, lp: pick.lp, tier: tier, isBot: true, strategy: b.strategy, matchesPlayed: b.matchesPlayed);
   }
 
+  /// Handelshafen: offen, sobald einmal Liga Legendär erreicht wurde (auch nach einem Abstieg).
+  bool get harborOpen => tier == Tier.legendary || seasonHistory.any((s) => s.tier == Tier.legendary);
+
+  /// Getauschtes Startkapital wartet auf das nächste Match.
+  bool harborBooked = false;
+
+  /// Startkapital des nächsten Matches mit allen Boni.
+  double get nextMatchCapital => matchCapital + perks.startCapitalBonus + (harborBooked ? Harbor.bonus : 0);
+
+  /// Tauscht Münzen gegen Startkapital fürs nächste Match. false, wenn zu, schon gebucht oder zu wenig Münzen.
+  Future<bool> tradeAtHarbor() async {
+    if (!harborOpen || harborBooked || bricks < Harbor.cost) return false;
+    harborBooked = true;
+    bricks -= Harbor.cost;
+    await _prefs?.setBool('harborBooked', true);
+    await _prefs?.setInt('bricks', bricks);
+    notifyListeners();
+    return true;
+  }
+
   Future<String?> startMatch(List<Holding> holdings) async {
     if (!canStartMatch) return _dailyLimitText;
     final opp = pendingOpponent ?? findOpponent(_meAsPlayer, const []);
@@ -893,13 +914,15 @@ class AppState extends ChangeNotifier {
       opponentIsBot: opp.isBot,
       opponentMatches: opp.matchesPlayed,
       start: DateTime.now(),
-      capital: matchCapital + perks.startCapitalBonus,
+      capital: nextMatchCapital,
       mine: holdings,
       theirs: opp.isBot ? _botPortfolio(opp) : const [],
       freeOrdersLeft: freeOrdersPerMatch + perks.extraFreeOrders + bonusOrders,
     );
     bonusOrders = 0;
     await _prefs?.setInt('bonusOrders', 0);
+    harborBooked = false;
+    await _prefs?.setBool('harborBooked', false);
     matches.insert(0, m);
     await _saveMatches();
     track('match-gestartet', 'Match gestartet');

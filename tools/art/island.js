@@ -287,7 +287,7 @@ function mainland(side) {
     { const gy = 10, c0 = coastG(side, gy); const a = P(c0 + .2, gy - .12), b = P(c0 - 1.4, gy - .12), cc = P(c0 - 1.4, gy + .12), d = P(c0 + .2, gy + .12);
       add(c0 - .8, gy, `<path d="M${f(a[0])} ${f(a[1])}L${f(b[0])} ${f(b[1])}L${f(cc[0])} ${f(cc[1])}L${f(d[0])} ${f(d[1])}Z" fill="#a3abb5" stroke="#5b6470" stroke-width=".6"/>` + boat(...P(c0 - 1, gy + .55), .6) + boat(...P(c0 - .4, gy + .5), .5));
       for (let i = 0; i < 3; i++) add(c0 + .45, gy - .45 + i * .3, isoBox(c0 + .35, gy - .55 + i * .3, c0 + .55, gy - .35 + i * .3, 0, 5, ["#ef4444", "#2563eb", "#f59e0b"][i], ["#f87171", "#3b82f6", "#fbbf24"][i], ["#b91c1c", "#1e40af", "#b45309"][i])) }
-    for (let gy = 0; gy < 45; gy += 2.6) { if (Math.abs(gy - 10) < 1.4) continue; const k = Math.round(gy * 7 + 50); const cg = coastG(side, gy) + .4; if (rnd(k) < .5) add(cg, gy, umbrella(...P(cg, gy), ["#ef4444", "#3b82f6", "#f59e0b"][k % 3]) + sunbather(...P(cg + .1, gy + .3), cols[(k + 1) % 7], "#dc2626", k % 2 ? 1 : -1)); else add(cg + .2, gy, palm(...P(cg + .2, gy), .8, k % 2 ? 1 : -1)) }
+    for (let gy = 0; gy < 45; gy += 2.6) { if (Math.abs(gy - 10) < 1.4) continue; if (gy > 10.6 && gy < 15.6) continue; /* Handelshafen */ const k = Math.round(gy * 7 + 50); const cg = coastG(side, gy) + .4; if (rnd(k) < .5) add(cg, gy, umbrella(...P(cg, gy), ["#ef4444", "#3b82f6", "#f59e0b"][k % 3]) + sunbather(...P(cg + .1, gy + .3), cols[(k + 1) % 7], "#dc2626", k % 2 ? 1 : -1)); else add(cg + .2, gy, palm(...P(cg + .2, gy), .8, k % 2 ? 1 : -1)) }
     // Felder in Streifen, Bauernhöfe, Heuballen
     const fc = [["#d9c36a", "#b89a3c"], ["#8fcf6e", "#6aa84f"], ["#c9a86a", "#9c7a3e"], ["#a3d977", "#7cb85a"]];
     for (let gy = -2; gy < 45; gy += 2.2) for (let gx = 19; gx < 26; gx += 2.4) { const k = Math.round(gy * 11 + gx * 3); const [c, st] = fc[k % 4]; s += field(gx, gy, gx + 2.2, gy + 2, c, st) }
@@ -301,4 +301,4 @@ function mainland(side) {
   s += items.map(i => i[1]).join("");
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vx} ${vy} ${vw} ${vh}" width="${vw}" height="${vh}"><defs><clipPath id="c${side}"><rect x="${vx}" y="${vy}" width="${vw}" height="${vh}"/></clipPath></defs><g clip-path="url(#c${side})">${s}</g></svg>`;
 }
-if (typeof module !== "undefined") module.exports = { mainland, MAIN, coastG, islandBase, lifeObjects, lifeSvg, P, DECO, VW, VH, SC, GX, GY };
+if (typeof module !== "undefined") module.exports = { isoBox, shade, mainland, MAIN, coastG, islandBase, lifeObjects, lifeSvg, P, DECO, VW, VH, SC, GX, GY };

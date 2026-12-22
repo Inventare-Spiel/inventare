@@ -7,6 +7,7 @@ import 'avatar.dart';
 import 'backtest.dart';
 import 'estate.dart';
 import 'friends.dart';
+import 'harbor.dart';
 import 'league.dart';
 import 'leagues_overview.dart';
 import 'learn.dart';
@@ -154,6 +155,16 @@ final helpTopics = <HelpTopic>[
       'upgrade',
     ],
     const HelpTarget(2),
+  ),
+  HelpTopic(
+    'harbor',
+    Icons.anchor,
+    'Handelshafen',
+    'Trading harbor',
+    'Tab „Insel“, unter den Gebäuden oder weit herausgezoomt auf dem Festland. Tauscht Münzen gegen Startkapital, offen ab Liga Legendär.',
+    '“Island” tab, below the buildings or on the mainland when zoomed out. Trades coins for starting capital, opens in the Legendary league.',
+    ['handelshafen', 'hafen', 'tauschen', 'umtauschen', 'muenzen', 'startkapital', 'festland', 'harbor', 'trade', 'exchange', 'capital'],
+    HelpTarget(2, sheet: (c) => showHarbor(c)),
   ),
   HelpTopic(
     'bricks',
