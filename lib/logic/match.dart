@@ -92,6 +92,9 @@ MatchScore scoreMatch({
         ),
       );
     }
+    if (perks.winPoints > 0) {
+      lines.add(ScoreLine('Konzernzentrale: Siegprämie', 'Corporate HQ: win bonus', perks.winPoints, fromBuilding: true));
+    }
     if (perks.streakBonus > 0 && streakBefore > 0) {
       final s = min(Lp.maxStreak, streakBefore + 1);
       lines.add(ScoreLine('Bullen-Platz: ${s}er-Serie', 'Bull plaza: $s-win streak', perks.streakBonus * s, fromBuilding: true));
@@ -161,7 +164,7 @@ class Match {
   final bool opponentIsBot;
   final int opponentMatches; // Erfahrung des Gegners (gespielte Matches)
   final DateTime start;
-  final double capital; // Startkapital in EUR (Basis plus Bonus der Konzernzentrale)
+  final double capital; // Startkapital in EUR (ältere Matches: mit früherem Bonus der Konzernzentrale)
   /// Aktueller Bestand: je Wert Stückzahl × Kurs bei Match-Start / Startkapital (zum Start = Gewicht).
   final List<Holding> mine;
   final List<Holding> theirs;

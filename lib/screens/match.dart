@@ -241,7 +241,7 @@ class MatchScreen extends StatelessWidget {
     final rows = <(String, int)>[
       if (lead) (app.tr('+0,1 %-P. Vorsprung', '+0.1 pp lead'), Lp.winPerStep),
       if (!lead) (app.tr('0,1 %-P. aufholen', 'Catch up 0.1 pp'), -Lp.lossPerStep),
-      if (!lead) (app.tr('Sieg', 'Win'), Lp.win + (r.$1 > r.$3 ? Lp.beatBenchmark + app.perks.benchBonus : 0) - sc.total),
+      if (!lead) (app.tr('Sieg', 'Win'), Lp.win + app.perks.winPoints + (r.$1 > r.$3 ? Lp.beatBenchmark + app.perks.benchBonus : 0) - sc.total),
       if (r.$1 <= r.$3) (app.tr('Welt-ETF schlagen', 'Beat the world ETF'), Lp.beatBenchmark + app.perks.benchBonus),
     ];
     return Container(
