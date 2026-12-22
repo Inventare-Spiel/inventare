@@ -458,7 +458,7 @@ class HowMatchesDialog extends StatelessWidget {
       ),
     );
     // Reihenfolge wie auf der Insel: nach Freischalt-Level und Kosten
-    const boosts = ['trade', 'bull', 'tower', 'corp', 'hq', 'port', 'bourse', 'vault', 'cb'];
+    const boosts = ['trade', 'bull', 'tower', 'corp', 'hq', 'port', 'bourse', 'parl', 'vault', 'cb'];
     return Dialog(
       backgroundColor: p.card,
       insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 40),
