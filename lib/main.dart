@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'audio/music.dart';
+import 'audio/splash_music.dart';
 
 import 'screens/onboarding.dart';
 import 'screens/shell.dart';
@@ -26,7 +27,12 @@ Future<void> main() async {
   }
   runApp(InventareApp(state: state));
   // Nach dem ersten Bild: von der Lademusik fließend in die Insel-Saga
-  WidgetsBinding.instance.addPostFrameCallback((_) => Music.instance.takeOverSplash());
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    // Musik-Symbol im Ladebildschirm angetippt, nachdem die Einstellungen schon gelesen waren
+    final wanted = splashMusicWanted();
+    if (wanted != null && wanted != state.music) state.setMusic(wanted);
+    Music.instance.takeOverSplash();
+  });
 }
 
 class InventareApp extends StatelessWidget {
@@ -105,6 +111,7 @@ class _MusicStarterState extends State<_MusicStarter> with WidgetsBindingObserve
     },
     // Kurzes Tippen ohne Wischen: leises Klicken
     onPointerUp: (e) {
+      Music.instance.retry(); // auf Touch-Geräten erlaubt erst das Loslassen Ton
       final d = _down;
       if (d != null && (e.position - d).distance < 12 && DateTime.now().difference(_downAt).inMilliseconds < 400) Music.instance.click();
       _down = null;

@@ -5,6 +5,7 @@ external _SplashMusic? get _music;
 
 extension type _SplashMusic(JSObject _) implements JSObject {
   external JSBoolean playing();
+  external JSBoolean wanted();
   external void handOver(JSNumber ms);
 }
 
@@ -14,6 +15,15 @@ bool splashMusicPlaying() {
     return _music?.playing().toDart ?? false;
   } catch (_) {
     return false;
+  }
+}
+
+/// Musik an oder aus laut Musik-Symbol im Ladebildschirm (null: kein Ladebildschirm).
+bool? splashMusicWanted() {
+  try {
+    return _music?.wanted().toDart;
+  } catch (_) {
+    return null;
   }
 }
 
