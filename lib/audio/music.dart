@@ -20,7 +20,7 @@ enum Track {
 }
 
 /// Hintergrundmusik in Dauerschleife und leise Klick-Geräusche.
-/// Browser erlauben Ton erst nach der ersten Berührung, darum startet [kick] beim ersten Tippen.
+/// Browser erlauben Ton erst nach der ersten Berührung, darum startet [kick] dort beim ersten Tippen.
 class Music {
   Music._();
   static final Music instance = Music._();
@@ -42,6 +42,16 @@ class Music {
   final List<AudioPlayer> _sfx = [];
   int _sfxNext = 0;
   DateTime _lastClick = DateTime(2000);
+
+  bool _background = false; // App im Hintergrund: nichts starten
+
+  // Pause für Geräusche (Match-Auswertung, Feiern): Musik blendet aus und danach sanft wieder ein
+  static const _hushOut = Duration(milliseconds: 350), _hushIn = Duration(milliseconds: 1600);
+  Timer? _hushTimer;
+  DateTime _hushUntil = DateTime(2000);
+  bool _faded = false; // Musik wurde ausgeblendet, beim Weiterspielen wieder einblenden
+
+  bool get _hushed => _hushTimer != null;
 
   bool get enabled => _enabled;
 
@@ -84,9 +94,10 @@ class Music {
     await play(_stack.removeLast());
   }
 
-  /// Beim Start: Spielt schon die Lademusik, ist Ton erlaubt und die Insel-Saga übernimmt gleich.
+  /// Beim Start: Außerhalb des Browsers ist Ton immer erlaubt. Im Browser nur, wenn schon die Lademusik spielt,
+  /// dann übernimmt die Insel-Saga gleich.
   Future<void> takeOverSplash() async {
-    if (active && !_unlocked && splashMusicPlaying()) await kick();
+    if (!kIsWeb || splashMusicPlaying()) await kick();
   }
 
   /// Erste Berührung: Ton ist jetzt erlaubt.
@@ -97,8 +108,36 @@ class Music {
     await _apply();
   }
 
+  /// Musik für mindestens [d] pausieren. Weitere Aufrufe verlängern die Pause, danach blendet sie sanft wieder ein.
+  void hush(Duration d) {
+    if (!active) return;
+    final until = DateTime.now().add(d);
+    if (until.isBefore(_hushUntil)) return;
+    _hushUntil = until;
+    final first = !_hushed;
+    _hushTimer?.cancel();
+    _hushTimer = Timer(d, () {
+      _hushTimer = null;
+      _apply();
+    });
+    if (!first) return;
+    if (splashMusicPlaying()) splashMusicHandOver(_hushOut.inMilliseconds);
+    final p = _player;
+    if (p == null || p.state != PlayerState.playing) return;
+    _faded = true;
+    unawaited(
+      _fade(p, p.volume, 0, _hushOut).then((done) async {
+        if (done && _hushed) await p.pause();
+      }),
+    );
+  }
+
   Future<void> _apply() async {
-    if (!active || !_unlocked || !_enabled) return;
+    if (!active || !_unlocked || !_enabled || _background) return;
+    if (_hushed) {
+      playing.value = true; // Musik ist an und kommt nach den Geräuschen von selbst wieder
+      return;
+    }
     try {
       if (_playing?.asset != _want.asset) {
         final old = _player;
@@ -124,7 +163,14 @@ class Music {
         final fromSplash = old == null && splashMusicPlaying();
         if (fromSplash) splashMusicHandOver(4000);
         final d = Duration(milliseconds: fromSplash ? 4000 : (sameFamily ? 2400 : 1400));
-        unawaited(_fade(next, 0, _want.volume, d));
+        if (_hushed) {
+          // Pause kam, während das Stück noch geladen hat
+          _faded = true;
+          await next.pause();
+        } else {
+          _faded = false;
+          unawaited(_fade(next, 0, _want.volume, d));
+        }
         if (old != null) {
           unawaited(
             _fade(old, old.volume, 0, d).then((done) {
@@ -132,6 +178,13 @@ class Music {
             }),
           );
         }
+      } else if (_faded) {
+        _faded = false;
+        _playing = _want;
+        final p = _player!;
+        await p.resume();
+        playing.value = true;
+        unawaited(_fade(p, p.volume, _want.volume, _hushIn));
       } else if (_playing != _want) {
         _playing = _want; // gleiches Stück (Menü -> Spiel): einfach weiterlaufen lassen
         unawaited(_fade(_player!, _player!.volume, _want.volume, const Duration(milliseconds: 600)));
@@ -151,12 +204,15 @@ class Music {
   Future<bool> _fade(AudioPlayer p, double from, double to, Duration d) async {
     final gen = (_fadeGen[p] ?? 0) + 1;
     _fadeGen[p] = gen;
-    const steps = 20;
-    for (var i = 1; i <= steps; i++) {
-      await Future<void>.delayed(d ~/ steps);
+    // Nach echter Zeit statt fester Schritte: dauert auch auf langsamen Handys nicht länger
+    final clock = Stopwatch()..start();
+    var k = 0.0;
+    while (k < 1) {
+      await Future<void>.delayed(d ~/ 20);
       if (_fadeGen[p] != gen) return false;
+      k = (clock.elapsedMilliseconds / d.inMilliseconds).clamp(0.0, 1.0);
       try {
-        await p.setVolume(from + (to - from) * i / steps);
+        await p.setVolume(from + (to - from) * k);
       } catch (_) {
         return false;
       }
@@ -188,47 +244,27 @@ class Music {
   /// Leises Klicken beim Tippen. Höchstens alle 60 ms, damit schnelles Tippen nicht rattert.
   Future<void> click() => _effect('audio/klick.mp3', 0.12, throttle: true);
 
-  /// Level-up: helles Glitzern. Musik wird kurz leiser.
-  Future<void> levelUp() async {
-    _duck(const Duration(milliseconds: 1800));
-    await _effect('audio/levelup.mp3', 0.7);
-  }
+  /// Level-up: helles Glitzern.
+  Future<void> levelUp() => _solo('audio/levelup.mp3', 0.7, 1830);
 
-  /// Liga-Aufstieg: Pauken und Fanfare. Musik wird kurz leiser.
-  Future<void> promotion() async {
-    _duck(const Duration(milliseconds: 3400));
-    await _effect('audio/aufstieg.mp3', 0.8);
-  }
-
-  void _duck(Duration d) {
-    final p = _player;
-    if (p == null || !playing.value) return;
-    final v = _want.volume;
-    unawaited(
-      _fade(
-        p,
-        v,
-        v * 0.25,
-        const Duration(milliseconds: 250),
-      ).then((_) => Future<void>.delayed(d)).then((_) => _fade(p, v * 0.25, v, const Duration(milliseconds: 800))),
-    );
-  }
+  /// Liga-Aufstieg: Pauken und Fanfare.
+  Future<void> promotion() => _solo('audio/aufstieg.mp3', 0.8, 3450);
 
   /// Match-Auswertung: weicher Blubb je LP-Zeile, Glitzer je XP-Zeile, Aufsteigen der XP-Leiste,
   /// Münzklang für Bausteine, zwei tiefe Töne bei einer Niederlage.
-  Future<void> lpPop() => _effect('audio/lp-pop.mp3', 0.45);
-  Future<void> xpGain() => _effect('audio/xp.mp3', 0.45);
-  Future<void> xpFill() => _effect('audio/fuellen.mp3', 0.35);
-  Future<void> bricksGain() => _effect('audio/bausteine.mp3', 0.45);
-  Future<void> defeat() {
-    _duck(const Duration(milliseconds: 1400));
-    return _effect('audio/niederlage.mp3', 0.5);
-  }
+  Future<void> lpPop() => _solo('audio/lp-pop.mp3', 0.45, 1650);
+  Future<void> xpGain() => _solo('audio/xp.mp3', 0.45, 3240);
+  Future<void> xpFill() => _solo('audio/fuellen.mp3', 0.35, 1340);
+  Future<void> bricksGain() => _solo('audio/bausteine.mp3', 0.45, 2430);
+  Future<void> defeat() => _solo('audio/niederlage.mp3', 0.5, 3840);
 
   /// Sieg in der Match-Auswertung: Pauke, Bläser-Akkord und Becken.
-  Future<void> victory() {
-    _duck(const Duration(milliseconds: 1800));
-    return _effect('audio/sieg.mp3', 0.55);
+  Future<void> victory() => _solo('audio/sieg.mp3', 0.55, 4440);
+
+  /// Geräusch ohne Musik darunter: Sie pausiert, bis es nach [ms] (Länge der Datei) verklungen ist.
+  Future<void> _solo(String asset, double volume, int ms) {
+    hush(Duration(milliseconds: ms));
+    return _effect(asset, volume);
   }
 
   /// Kurze Fanfare, z. B. wenn ein Gegner gefunden ist.
@@ -250,9 +286,13 @@ class Music {
 
   /// Pause, solange die App im Hintergrund ist.
   Future<void> pause() async {
+    _background = true;
     await _player?.pause();
     playing.value = false;
   }
 
-  Future<void> resume() async => _apply();
+  Future<void> resume() async {
+    _background = false;
+    await _apply();
+  }
 }

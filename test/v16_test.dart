@@ -53,11 +53,21 @@ void main() {
   });
 
   test('Gebäude-Boni sind ausbalanciert', () {
-    expect(const Perks({}).startCapitalBonus, 0);
-    for (final (lv, euro) in [(1, 5), (2, 10), (3, 15)]) {
-      expect(Perks({'corp': lv}).startCapitalBonus, euro);
-      expect(buildingEffect('corp', lv, 'de'), '+$euro € Startkapital pro Match');
+    expect(const Perks({}).winPoints, 0);
+    for (final (lv, lp) in [(1, 3), (2, 6), (3, 9)]) {
+      final p = Perks({'corp': lv});
+      expect(p.winPoints, lp);
+      expect(buildingEffect('corp', lv, 'de'), '+$lp LP je Sieg');
+      int total(double me, Perks x) => scoreMatch(myReturn: me, oppReturn: .01, benchReturn: .05, perks: x).total;
+      expect(total(.02, p) - total(.02, const Perks({})), lp, reason: 'Sieg');
+      expect(total(0, p), total(0, const Perks({})), reason: 'Niederlage: kein Bonus');
+      expect(total(.01, p), total(.01, const Perks({})), reason: 'Unentschieden: kein Bonus');
     }
+  });
+
+  test('Laufendes Match behält sein früheres Startkapital', () {
+    final m = Match(id: 'x', opponent: 'Jonas', start: DateTime(2026, 12, 1), mine: const [], theirs: const [], capital: 10015);
+    expect(Match.fromJson(m.toJson()).capital, 10015);
   });
 
   test('Start: nur wenige schlichte Profilbilder, Freischaltbares seltener', () {
