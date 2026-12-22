@@ -29,7 +29,7 @@ import 'package:inventare/state/app_state.dart';
     if (weeks > 0 && weeks % 4 == 0 && weeks ~/ 4 <= topTier.index) coins += tier.promotionCoins;
     coins += 7 * .3 * AppState.islandCoinsPerDay;
     final parl = level < 12 ? 0 : (level < 15 ? 1 : (level < 18 ? 2 : 3));
-    coins += Perks({'parl': parl}).seasonEndBonusCoins;
+    coins += Perks({'parl': parl}).seasonEndBonusCoins((weekly * winRate).round());
     final now = levelForXp(xp.round());
     for (var l = level + 1; l <= now; l++) {
       coins += levelBricks(l);
@@ -49,7 +49,7 @@ void main() {
       final r = simulate(matchesPerDay: m, winRate: w, topTier: t);
       // ignore: avoid_print
       print('$name: ${r.coins.round()} Münzen in ${r.weeks} Wochen, Level 5: ${r.atLevel5.round()}, Kosten $allMaxed');
-      expect(r.coins, inInclusiveRange(allMaxed * 1.05, allMaxed * 1.4), reason: name);
+      expect(r.coins, inInclusiveRange(allMaxed * 1.05, allMaxed * 1.45), reason: name);
       expect(r.atLevel5, lessThan(allMaxed * .08), reason: '$name: früh darf noch nicht alles bezahlbar sein');
     }
   });

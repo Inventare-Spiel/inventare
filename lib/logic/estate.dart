@@ -119,8 +119,8 @@ const buildings = [
     'parl',
     'Parlament',
     'Parliament',
-    'Fördermittel: +4 LP je Stufe für jedes beendete Match, dazu +2 Münzen je Stufe zum Saisonende',
-    'Subsidies: +4 LP per level for every finished match, plus +2 coins per level at season end',
+    'Fördermittel: +1 Münze je Stufe für je 2 Siege, ausgezahlt zum Saisonende',
+    'Subsidies: +1 coin per level for every 2 wins, paid at season end',
     45,
     4,
     0,
@@ -216,11 +216,8 @@ class Perks {
   /// Feste LP für jeden Sieg (Konzernzentrale).
   int get winPoints => 3 * _l('corp');
 
-  /// Zusätzliche Münzen am Saisonende (mindestens ein beendetes Match).
-  int get seasonEndBonusCoins => 2 * _l('parl');
-
-  /// Feste LP für jedes beendete Match, egal wie es ausgeht (Parlament).
-  int get matchPoints => 4 * _l('parl');
+  /// Zusätzliche Münzen am Saisonende: 1 je Stufe für je 2 Siege in der Saison (Parlament).
+  int seasonEndBonusCoins(int wins) => (wins ~/ 2) * _l('parl');
   int get estateValue => buildings.fold(0, (a, b) => a + _l(b.id) * b.baseCost * 10);
 }
 
@@ -264,7 +261,7 @@ String buildingEffect(String id, int lv, String lang) {
     'cb' => de ? '$lv ${pl('Niederlage', 'Niederlagen')} pro Saison ohne Minuspunkte' : '$lv ${pl('loss', 'losses')} per season without minus points',
     'bourse' => de ? '+${5 * lv} % auf alle Siegpunkte' : '+${5 * lv} % on all win points',
     'corp' => de ? '+${3 * lv} LP je Sieg' : '+${3 * lv} LP per win',
-    'parl' => de ? '+${4 * lv} LP pro Match · +${2 * lv} Münzen zum Saisonende' : '+${4 * lv} LP per match · +${2 * lv} coins at season end',
+    'parl' => de ? '+$lv ${pl('Münze', 'Münzen')} je 2 Siege, zum Saisonende' : '+$lv ${pl('coin', 'coins')} per 2 wins, at season end',
     _ => '',
   };
 }
