@@ -17,8 +17,10 @@ class CelebrationLayer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.app;
-    // Erst die Match-Auswertung, danach die Feier (z. B. Aufstieg)
-    if (app.celebrations.isEmpty || (app.matchReport != null && app.introDone && app.disclaimerAccepted)) return const SizedBox.shrink();
+    // Erst die Match-Auswertung oder der abgeholte Erfolg, danach die Feier (z. B. Aufstieg)
+    if (app.celebrations.isEmpty || app.achReward != null || (app.matchReport != null && app.introDone && app.disclaimerAccepted)) {
+      return const SizedBox.shrink();
+    }
     final c = app.celebrations.first;
     return Positioned.fill(
       // Liegt über dem Navigator (auch über geöffneten Seiten): eigenes Material für Schrift ohne Unterstreichung

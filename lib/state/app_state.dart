@@ -112,7 +112,8 @@ class AppState extends ChangeNotifier {
   int contrarianCount = 0; // so oft im Plus, während Gegner und Welt-ETF im Minus lagen
   int titanCount = 0; // so oft vor Gegner und Welt-ETF (insgesamt)
   Set<String> achClaimed = {}; // Erfolge, deren XP schon gutgeschrieben sind
-  List<Achievement> newAchievements = []; // frisch erreicht, für die Anzeige
+  Set<String> achReady = {}; // geschafft, XP noch nicht abgeholt: diese Erfolge leuchten
+  AchReward? achReward; // gerade abgeholt, für die Anzeige (siehe widgets/ach_reward.dart)
   int xpBoostLeft = 0; // Matches mit Doppel-XP (Level-Extra)
   int blueprints = 0; // Baupläne: nächster Ausbau −50 %
   int bonusOrders = 0; // Gratis-Orders fürs nächste Match
@@ -483,6 +484,8 @@ class AppState extends ChangeNotifier {
     contrarianCount = _prefs!.getInt('contrarianCount') ?? (contrarianWin ? 1 : 0);
     titanCount = _prefs!.getInt('titanCount') ?? titanStreak;
     achClaimed = (_prefs!.getStringList('achClaimed') ?? []).toSet();
+    // Ältere App-Versionen auf einem anderen Gerät schreiben die XP noch sofort gut: nicht noch einmal anbieten
+    achReady = (_prefs!.getStringList('achReady') ?? []).toSet().difference(achClaimed);
     xpBoostLeft = _prefs!.getInt('xpBoost') ?? 0;
     blueprints = _prefs!.getInt('blueprints') ?? 0;
     bonusOrders = _prefs!.getInt('bonusOrders') ?? 0;
@@ -551,28 +554,45 @@ class AppState extends ChangeNotifier {
     );
   }
 
-  /// Neu erreichte Erfolge einmalig mit XP belohnen.
-  void _claimAchievements() {
+  /// Neu geschaffte Erfolge vormerken. Sie leuchten, bis man sie antippt; erst dann kommen die XP
+  /// (siehe [collectAchievement]). Vorgemerkte bleiben, auch wenn z. B. die Tages-Serie danach reißt.
+  void _noteAchievements() {
     if (_prefs == null) return;
     final st = achStats;
     final fresh = [
       for (final a in achievements)
-        if (!achClaimed.contains(a.id) && a.done(st)) a,
+        if (!achClaimed.contains(a.id) && !achReady.contains(a.id) && a.done(st)) a.id,
     ];
     if (fresh.isEmpty) return;
-    for (final a in fresh) {
-      achClaimed.add(a.id);
-      _gainXp(a.xp);
-    }
-    newAchievements = [...newAchievements, ...fresh];
-    _prefs!.setStringList('achClaimed', achClaimed.toList());
-    _prefs!.setInt('xp', xp);
-    _prefs!.setInt('bricks', bricks);
+    achReady.addAll(fresh);
+    _prefs!.setStringList('achReady', achReady.toList());
+  }
+
+  /// Geschafft, auch wenn die Bedingung heute nicht mehr erfüllt ist (z. B. Serie gerissen).
+  bool achDone(Achievement a) => achClaimed.contains(a.id) || achReady.contains(a.id) || a.done(achStats);
+
+  /// Holt die XP eines leuchtenden Erfolgs genau einmal ab und zeigt die Belohnung ([achReward]).
+  void collectAchievement(Achievement a) {
+    if (achReward != null || achClaimed.contains(a.id) || !achReady.remove(a.id)) return;
+    achClaimed.add(a.id);
+    achReward = AchReward(a, xp);
+    _gainXp(a.xp);
+    _prefs?.setStringList('achClaimed', achClaimed.toList());
+    _prefs?.setStringList('achReady', achReady.toList());
+    _prefs?.setInt('xp', xp);
+    _prefs?.setInt('bricks', bricks);
+    notifyListeners();
+  }
+
+  void dismissAchReward() {
+    if (achReward == null) return;
+    achReward = null;
+    notifyListeners();
   }
 
   @override
   void notifyListeners() {
-    _claimAchievements();
+    _noteAchievements();
     super.notifyListeners();
     _scheduleSync();
   }

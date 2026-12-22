@@ -57,7 +57,12 @@ class _ShellState extends State<Shell> {
             NavigationDestination(icon: const Icon(Icons.emoji_events_outlined), selectedIcon: const Icon(Icons.emoji_events), label: app.tr('Liga', 'League')),
             NavigationDestination(icon: const Icon(Icons.cottage_outlined), selectedIcon: const Icon(Icons.cottage), label: app.tr('Insel', 'Island')),
             NavigationDestination(icon: const Icon(Icons.science_outlined), selectedIcon: const Icon(Icons.science), label: app.tr('Testlabor', 'Test lab')),
-            NavigationDestination(icon: const Icon(Icons.person_outline), selectedIcon: const Icon(Icons.person), label: app.tr('Profil', 'Profile')),
+            NavigationDestination(
+              // Punkt, solange ein geschaffter Erfolg auf das Antippen wartet
+              icon: Badge(isLabelVisible: app.achReady.isNotEmpty, child: const Icon(Icons.person_outline)),
+              selectedIcon: Badge(isLabelVisible: app.achReady.isNotEmpty, child: const Icon(Icons.person)),
+              label: app.tr('Profil', 'Profile'),
+            ),
           ],
         ),
       ),
