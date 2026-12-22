@@ -40,7 +40,8 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   - Börse: +5 % auf Siegpunkte je Stufe.
   - Zentralbank: 1 Niederlage pro Monat ohne Minuspunkte, auf Stufe 3 zwei.
   - Bankturm ermöglicht Scouting: Stufe 1 zeigt die größte Position des Gegnerdepots, Stufe 2 die zwei größten, Stufe 3 die drei größten.
-  Das gilt auch für fremde Profile in der Liga: ohne Scouting ist das aktuelle Depot verborgen. Sichtbar ist für alle nur die
+  Das gilt auch im Profil, aber nur beim eigenen Gegner: gezeigt wird das Depot aus dem laufenden Match gegen ihn (jeder kann
+  mehrere Matches mit verschiedenen Depots spielen). Alle anderen Profile zeigen kein Depot. Sichtbar ist für alle nur die
   **ewige Top-Position** (der Wert mit dem meisten investierten Kapital über alle Matches) und der Anlegertyp, der sich daraus
   ergibt (z. B. Welt-ETF-Fan, Aktienliebhaber, Krypto-Fan, Goldgräber, Hebel-Held).
   - Konzernzentrale: +150 € Startkapital pro Stufe in neuen Matches (ändert nur das Gebühren-Gewicht, nicht die Rendite-Wertung).

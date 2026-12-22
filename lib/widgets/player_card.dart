@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../logic/match.dart';
 import '../logic/matchmaking.dart';
 
 import '../data/catalog.dart';
@@ -23,6 +24,7 @@ class PlayerInfo {
   final Tier tier, bestTier;
   final int lp, bestStreak;
   final List<int> record; // [S, U, N]
+  /// Nur beim eigenen Profil gesetzt. Depots anderer kommen aus dem laufenden Match gegen sie (siehe [PlayerCard]).
   final List<Holding> holdings;
   final String? styleDe, styleEn;
 
@@ -83,13 +85,14 @@ class PlayerInfo {
 
   /// Andere Spieler und Bots. Bis der Server Profile liefert, werden Profilbild,
   /// Rahmen, Titel und beste Liga stabil aus dem Namen abgeleitet.
+  /// [strategy] (feste Bot-Strategie) bestimmt nur die ewige Top-Position, das Profil zeigt sie nicht als Depot.
   factory PlayerInfo.other({
     required String name,
     required bool isBot,
     required Tier tier,
     required int lp,
     required List<int> record,
-    List<Holding> holdings = const [],
+    List<Holding> strategy = const [],
     String? styleDe,
     String? styleEn,
   }) {
@@ -106,10 +109,9 @@ class PlayerInfo {
       lp: lp,
       bestStreak: 1 + h % 6,
       record: record,
-      holdings: holdings,
       styleDe: styleDe,
       styleEn: styleEn,
-      topSymbol: fallbackTopSymbol(name, holdings),
+      topSymbol: fallbackTopSymbol(name, strategy),
     );
   }
 }
@@ -147,7 +149,8 @@ PlayerInfo friendInfo(String name) {
   return PlayerInfo.other(name: name, isBot: false, tier: Tier.values[h % 6], lp: 300 + h % 2400, record: [w, d, l]);
 }
 
-Future<void> showPlayerCard(BuildContext context, PlayerInfo pl) {
+/// [match]: aus diesem Match geöffnet, dann zählt nur dessen Depot. Sonst alle laufenden Matches gegen den Spieler.
+Future<void> showPlayerCard(BuildContext context, PlayerInfo pl, {Match? match}) {
   final app = context.app;
   final me = PlayerInfo.me(app);
   return showModalBottomSheet<void>(
@@ -158,7 +161,7 @@ Future<void> showPlayerCard(BuildContext context, PlayerInfo pl) {
     builder: (ctx) => SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
-        child: PlayerCard(pl: pl, me: me),
+        child: PlayerCard(pl: pl, me: me, match: match),
       ),
     ),
   );
@@ -166,12 +169,23 @@ Future<void> showPlayerCard(BuildContext context, PlayerInfo pl) {
 
 class PlayerCard extends StatelessWidget {
   final PlayerInfo pl, me;
-  const PlayerCard({super.key, required this.pl, required this.me});
+  final Match? match;
+  const PlayerCard({super.key, required this.pl, required this.me, this.match});
+
+  /// Laufende Matches gegen diesen Spieler. Nur deren Depots sind per Scouting sichtbar:
+  /// Jeder kann mehrere Matches mit verschiedenen Depots gleichzeitig spielen.
+  List<Match> _duels(AppState app) => pl.isMe
+      ? const []
+      : [
+          for (final m in app.activeMatches)
+            if (m.opponent == pl.name && m.opponentIsBot == pl.isBot && m.theirs.isNotEmpty && (match == null || m.id == match!.id)) m,
+        ];
 
   @override
   Widget build(BuildContext context) {
     final app = context.app;
     final p = context.pal;
+    final duels = _duels(app);
     final portrait = portraits.firstWhere((x) => x.id == pl.portraitId, orElse: () => portraits.first);
     final frame = frames.firstWhere((x) => x.id == pl.frameId, orElse: () => frames.first);
     Widget league(String label, Tier t) => Expanded(
@@ -306,7 +320,19 @@ class PlayerCard extends StatelessWidget {
           ),
         ],
         if (pl.topSymbol != null) ...[const SizedBox(height: 14), _TopPosition(symbol: pl.topSymbol!)],
-        if (pl.holdings.isNotEmpty) ...[const SizedBox(height: 14), _CurrentHoldings(pl: pl)],
+        if (pl.isMe && pl.holdings.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          _CurrentHoldings(title: app.tr('Aktuelles Depot', 'Current portfolio'), holdings: pl.holdings, isMe: true),
+        ],
+        for (final m in duels) ...[
+          const SizedBox(height: 14),
+          _CurrentHoldings(
+            title: duels.length == 1
+                ? app.tr('Depot im Match gegen dich', 'Portfolio in the match against you')
+                : app.tr('Depot im Match gegen dich (noch ${m.timeLeftLabel('de')})', 'Portfolio in the match against you (${m.timeLeftLabel('en')} left)'),
+            holdings: m.theirs,
+          ),
+        ],
       ],
     );
   }
@@ -356,25 +382,27 @@ class _TopPosition extends StatelessWidget {
   }
 }
 
-/// Aktuelles Depot: das eigene ganz, bei anderen nur so viele größte Positionen, wie der Bankturm (Scouting) erlaubt.
+/// Ein Depot: das eigene ganz, das des Gegners im Match nur so viele größte Positionen, wie der Bankturm (Scouting) erlaubt.
 class _CurrentHoldings extends StatelessWidget {
-  final PlayerInfo pl;
-  const _CurrentHoldings({required this.pl});
+  final String title;
+  final List<Holding> holdings;
+  final bool isMe;
+  const _CurrentHoldings({required this.title, required this.holdings, this.isMe = false});
 
   @override
   Widget build(BuildContext context) {
     final app = context.app;
     final p = context.pal;
-    final sorted = [...pl.holdings]..sort((a, b) => b.weight.compareTo(a.weight));
-    final n = pl.isMe ? sorted.length : app.perks.scoutPositions.clamp(0, sorted.length);
+    final sorted = [...holdings]..sort((a, b) => b.weight.compareTo(a.weight));
+    final n = isMe ? sorted.length : app.perks.scoutPositions.clamp(0, sorted.length);
     final hidden = sorted.length - n;
     return Column(
       key: const Key('currentHoldings'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(app.tr('Aktuelles Depot', 'Current portfolio'), style: const TextStyle(fontWeight: FontWeight.w600)),
+        Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
         const SizedBox(height: 6),
-        if (pl.isMe) AllocationBar(pl.holdings),
+        if (isMe) AllocationBar(holdings),
         for (var i = 0; i < n; i++)
           ListTile(
             dense: true,
@@ -397,8 +425,8 @@ class _CurrentHoldings extends StatelessWidget {
                   child: Text(
                     n == 0
                         ? app.tr(
-                            'Die aktuellen Positionen siehst du nur mit Scouting. Bau den Bankturm aus: Stufe 1 zeigt die größte Position, Stufe 2 die zwei größten, Stufe 3 die drei größten.',
-                            'Current positions are only visible with scouting. Upgrade the bank tower: level 1 shows the largest position, level 2 the two largest, level 3 the three largest.',
+                            'Die Positionen deines Gegners siehst du nur mit Scouting. Bau den Bankturm aus: Stufe 1 zeigt die größte Position, Stufe 2 die zwei größten, Stufe 3 die drei größten.',
+                            'Your opponent\'s positions are only visible with scouting. Upgrade the bank tower: level 1 shows the largest position, level 2 the two largest, level 3 the three largest.',
                           )
                         : app.tr(
                             '$hidden weitere ${hidden == 1 ? 'Position' : 'Positionen'} verborgen. ${n < 3 ? 'Mehr Scouting mit dem nächsten Bankturm-Ausbau.' : ''}',
