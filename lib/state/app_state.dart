@@ -18,6 +18,7 @@ import '../data/league.dart';
 import '../data/learn_content.dart';
 import '../logic/fees.dart';
 import '../logic/league.dart';
+import '../logic/bot_portfolio.dart';
 import '../logic/cohort.dart';
 import '../logic/intraday.dart';
 import '../logic/match.dart';
@@ -374,7 +375,7 @@ class AppState extends ChangeNotifier {
             points: b.lp + l,
             live: l,
             excessReturn: 0,
-            holdings: botPortfolio(b.bot.strategy!, (s) => assetBySymbol(s).assetClass, unlockedHere),
+            holdings: botPortfolio(b.bot.strategy!, unlockedHere, seed: botSeed(b.bot.id)),
             record: b.record,
             isBot: true,
             botStyleDe: b.bot.strategy!.name2('de'),
@@ -764,8 +765,8 @@ class AppState extends ChangeNotifier {
   List<int> get myRecord => seasonRecord[seasonId] ?? [0, 0, 0];
   int get finishedThisSeason => myRecord.fold(0, (a, b) => a + b);
 
-  /// Gegner-Depot eines Bots: feste Strategie, nur erlaubte Anlageklassen.
-  List<Holding> _botPortfolio(Player bot) => botPortfolio(bot.strategy!, (s) => assetBySymbol(s).assetClass, unlocked);
+  /// Gegner-Depot eines Bots: fester Stil, nur erlaubte Anlageklassen, für jedes Match neu zusammengestellt.
+  List<Holding> _botPortfolio(Player bot, DateTime start) => botPortfolio(bot.strategy!, unlocked, seed: botSeed('${bot.id}|${start.microsecondsSinceEpoch}'));
 
   Player get _meAsPlayer => Player(id: 'me', name: displayName, lp: myLp, tier: tier);
 
@@ -777,14 +778,15 @@ class AppState extends ChangeNotifier {
       for (final (i, ago) in [(0, 18), (1, 11), (2, 5), (3, 31)]) // Stunden
         (() {
           final bot = makeBot(r, tier, 2500);
+          final start = now.subtract(Duration(hours: ago));
           return Match(
             id: 'seed$i',
             opponent: bot.name,
             opponentIsBot: true,
             opponentMatches: bot.matchesPlayed,
-            start: now.subtract(Duration(hours: ago)),
+            start: start,
             mine: mine,
-            theirs: _botPortfolio(bot),
+            theirs: _botPortfolio(bot, start),
           );
         })(),
     ];
@@ -1069,20 +1071,21 @@ class AppState extends ChangeNotifier {
 
   /// Legt ein Match an. [server]: Match gegen einen echten Spieler, das auf dem Server schon steht.
   Future<Match> _createMatch(Player opp, List<Holding> holdings, {ServerMatch? server}) async {
+    final start = server?.start ?? DateTime.now();
     final capital = server?.myCapital ?? matchCapital;
     final m = Match(
-      id: server?.id ?? 'm${DateTime.now().microsecondsSinceEpoch}',
+      id: server?.id ?? 'm${start.microsecondsSinceEpoch}',
       opponent: opp.name,
       opponentId: opp.id,
       opponentIsBot: opp.isBot,
       opponentMatches: opp.matchesPlayed,
-      start: server?.start ?? DateTime.now(),
+      start: start,
       capital: capital,
       mine: server?.mine.holdings ?? holdings,
       cashShare: server?.mine.cash,
       legs: server?.mine.legs ?? const [],
       feesPaid: (server?.mine.fee ?? 0) * capital,
-      theirs: server?.theirs.holdings ?? _botPortfolio(opp),
+      theirs: server?.theirs.holdings ?? _botPortfolio(opp, start),
       oppCapital: server?.theirCapital ?? matchCapital,
       theirCash: server?.theirs.cash ?? 0,
       theirFee: server?.theirs.fee ?? 0,
