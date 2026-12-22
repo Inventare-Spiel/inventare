@@ -6,9 +6,9 @@ import '../models.dart';
 ///
 /// Zum Start gibt es kaum echte Spieler. Deshalb gilt überall dieselbe Regel:
 /// echte Spieler zuerst, alles, was fehlt, füllen Bots auf.
-/// Bots sind in der App immer als Bot gekennzeichnet. Sie halten feste,
-/// nachvollziehbare Strategie-Depots und bewegen sich mit echten Kursen,
-/// es wird also nichts zufällig gewürfelt.
+/// Bots sind in der App immer als Bot gekennzeichnet. Jeder hat einen festen Stil und
+/// stellt danach für jedes Match ein gestreutes Depot zusammen (siehe bot_portfolio.dart).
+/// Es bewegt sich mit denselben Kursen wie das Depot der Spieler.
 /// Der Server muss dieselben Regeln umsetzen (Gruppen auffüllen, Gegner suchen).
 
 class Player {
@@ -31,18 +31,6 @@ extension BotStrategyInfo on BotStrategy {
   String name2(String lang) => (lang == 'en'
       ? const ['World ETF fan', 'Tech hunter', 'Dividend collector', 'All-weather', 'Crypto fan', 'Gold bunker', 'Emerging markets', 'Quality stocks']
       : const ['Welt-ETF-Fan', 'Tech-Jäger', 'Dividenden-Sammler', 'Allwetter', 'Krypto-Fan', 'Gold-Bunker', 'Schwellenländer', 'Qualitätsaktien'])[index];
-
-  /// Wunsch-Depot (Symbol, Gewicht). Gesperrte Anlageklassen werden beim Bauen entfernt.
-  List<(String, double)> get wish => switch (this) {
-    BotStrategy.world => const [('IWDA', .7), ('EIMI', .15), ('SXR8', .15)],
-    BotStrategy.tech => const [('EQQQ', .4), ('NVDA', .2), ('MSFT', .2), ('ASML', .2)],
-    BotStrategy.dividend => const [('IWDA', .4), ('ALV', .2), ('SAP', .2), ('NOVO', .2)],
-    BotStrategy.allWeather => const [('IWDA', .4), ('EUNA', .25), ('SGLD', .15), ('XEON', .2)],
-    BotStrategy.crypto => const [('IWDA', .6), ('BTC', .25), ('ETH', .15)],
-    BotStrategy.gold => const [('IWDA', .5), ('SGLD', .3), ('XGLE', .2)],
-    BotStrategy.emerging => const [('EIMI', .5), ('IWDA', .3), ('ASML', .2)],
-    BotStrategy.quality => const [('MSFT', .25), ('AAPL', .25), ('NOVO', .25), ('IWDA', .25)],
-  };
 }
 
 const botNames = [
@@ -77,17 +65,6 @@ const botNames = [
   'Norma',
   'Pyxis',
 ];
-
-/// Baut das Depot eines Bots. Nur Anlageklassen, die in der Liga erlaubt sind,
-/// der Rest geht in den Welt-ETF. Gewichte summieren sich auf 1.
-List<Holding> botPortfolio(BotStrategy s, AssetClass Function(String) classOf, Set<AssetClass> unlocked, {String fallback = 'IWDA'}) {
-  final out = <String, double>{};
-  for (final (sym, w) in s.wish) {
-    final key = unlocked.contains(classOf(sym)) ? sym : fallback;
-    out[key] = (out[key] ?? 0) + w;
-  }
-  return [for (final e in out.entries) Holding(e.key, e.value)];
-}
 
 Player makeBot(Random r, Tier tier, int lpAround, {int spread = 120, Set<String> taken = const {}}) {
   final free = botNames.where((n) => !taken.contains('bot_$n')).toList();
