@@ -40,7 +40,7 @@ void main() {
       tier: Tier.legendary,
       bestStreak: 99,
       hasBourse: true,
-      crisisWin: true,
+      crisisCount: 99,
       contrarianCount: 99,
       titanCount: 99,
       seasonTitles: 3,

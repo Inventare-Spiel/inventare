@@ -22,6 +22,11 @@ const contrarianNeeded = 25; // Gegen den Strom: im Plus, Gegner und Welt-ETF im
 const titanMatchesNeeded = 50; // Titan-Krone: Matches vor Gegner und Welt-ETF (insgesamt)
 const rubyWinsNeeded = 25; // Rubin-Krone: Siege in einer Saison
 const championTitlesNeeded = 3; // Champion: Saisons auf Platz 1
+const crisisWinsNeeded = 10; // Krisen-Veteran: Siege, während der Welt-ETF fällt
+const bullStreakNeeded = 8; // Bullenmarkt: Siege in Folge
+const leagueSeasonsNeeded = 3; // Smaragd, Saphir, Legendär: beendete Saisons in dieser Liga oder höher
+const seasonFrameMatches = 10; // Saison-Rahmen: so viele Matches in der Saison
+const neonBuildings = ['trade', 'bull', 'tower']; // Neon-Trader: alle drei auf Stufe 3
 
 class PortraitDef {
   final String id, de, en;
@@ -88,23 +93,23 @@ const frames = [
   FrameDef('bronze', 'Bronze-Rahmen', 'Bronze frame', 'ab Rang 2', 'from rank 2', rank: 2),
   FrameDef('silver', 'Silber-Orden', 'Silver order', 'ab Rang 4', 'from rank 4', rarity: Rarity.rare, rank: 4),
   FrameDef('bell', 'Börsenglocke', 'Opening bell', 'Börse auf der Insel', 'Exchange on your island', rarity: Rarity.rare),
-  FrameDef('veteran', 'Krisen-Veteran', 'Crisis veteran', 'Sieg, obwohl der Welt-ETF fällt', 'Win while the world ETF falls', rarity: Rarity.rare),
+  FrameDef('veteran', 'Krisen-Veteran', 'Crisis veteran', '10 Siege bei fallendem Welt-ETF', '10 wins while the world ETF falls', rarity: Rarity.rare),
   FrameDef('scholar', 'Gelehrter', 'Scholar', 'Alle Lektionen abgeschlossen', 'All lessons completed', glow: 0xFFE9C46A, rarity: Rarity.epic),
-  FrameDef('bull', 'Bullenmarkt', 'Bull market', '5 Siege in Folge', '5 wins in a row', glow: 0xFFF59E0B, rarity: Rarity.epic),
-  FrameDef('neon', 'Neon-Trader', 'Neon trader', 'Handelssaal Stufe 3', 'Trading hall level 3', glow: 0xFF22D3EE, shape: FrameShape.oct, rarity: Rarity.epic),
-  FrameDef('emerald', 'Smaragd-Orden', 'Emerald order', 'Liga Platin', 'Platinum league', glow: 0xFF10B981, shape: FrameShape.hex, rarity: Rarity.epic),
+  FrameDef('bull', 'Bullenmarkt', 'Bull market', '8 Siege in Folge', '8 wins in a row', glow: 0xFFF59E0B, rarity: Rarity.epic),
+  FrameDef('neon', 'Neon-Trader', 'Neon trader', 'Handelssaal, Bullen-Platz und Bankturm Stufe 3', 'Trading floor, bull plaza and bank tower level 3', glow: 0xFF22D3EE, shape: FrameShape.oct, rarity: Rarity.epic),
+  FrameDef('emerald', 'Smaragd-Orden', 'Emerald order', '3 Saisons in Platin oder höher', '3 seasons in Platinum or higher', glow: 0xFF10B981, shape: FrameShape.hex, rarity: Rarity.epic),
   FrameDef(
     'winter',
     'Winter 2026',
     'Winter 2026',
-    'Saison-Pass Dez. 2026, Stufe 8',
-    'Season pass Dec 2026, tier 8',
+    'Saison-Pass Dez. 2026, Stufe 20',
+    'Season pass Dec 2026, tier 20',
     limited: true,
     glow: 0xFFBFE6FF,
     rarity: Rarity.epic,
   ),
   FrameDef('gold', 'Gold-Ehrenrahmen', 'Gold honour frame', 'ab Rang 8', 'from rank 8', glow: 0xFFFFD36B, rarity: Rarity.epic, rank: 8),
-  FrameDef('diamond', 'Saphir-Orden', 'Sapphire order', 'Liga Diamant', 'Diamond league', glow: 0xFF60A5FA, rarity: Rarity.epic),
+  FrameDef('diamond', 'Saphir-Orden', 'Sapphire order', '3 Saisons in Diamant oder höher', '3 seasons in Diamond or higher', glow: 0xFF60A5FA, rarity: Rarity.epic),
   FrameDef(
     'ruby',
     'Rubin-Krone',
@@ -125,7 +130,7 @@ const frames = [
     shape: FrameShape.shield,
     rarity: Rarity.legendary,
   ),
-  FrameDef('legend', 'Legendär', 'Legendary', 'Liga Legendär', 'Legendary league', glow: 0xFFFF4F6D, rarity: Rarity.legendary),
+  FrameDef('legend', 'Legendär', 'Legendary', '3 Saisons in Legendär', '3 seasons in Legendary', glow: 0xFFFF4F6D, rarity: Rarity.legendary),
   FrameDef('obsidian', 'Obsidian', 'Obsidian', 'ab Rang 10', 'from rank 10', glow: 0xFFF5C35B, shape: FrameShape.circle, rarity: Rarity.legendary, rank: 10),
   FrameDef(
     'champion',
@@ -167,16 +172,16 @@ const frames = [
     shape: FrameShape.circle,
     rarity: Rarity.elite,
   ),
-  // Liga-Belohnung: beim ersten Saisonabschluss in einer Liga.
-  FrameDef('season_bronze', 'Saison Bronze', 'Bronze season', 'Saison in Bronze abgeschlossen', 'Season finished in Bronze'),
-  FrameDef('season_silver', 'Saison Silber', 'Silver season', 'Saison in Silber abgeschlossen', 'Season finished in Silver', rarity: Rarity.rare),
-  FrameDef('season_gold', 'Saison Gold', 'Gold season', 'Saison in Gold abgeschlossen', 'Season finished in Gold', glow: 0xFFF2C14E, rarity: Rarity.rare),
+  // Liga-Belohnung: beim ersten Saisonabschluss in einer Liga mit [seasonFrameMatches] Matches.
+  FrameDef('season_bronze', 'Saison Bronze', 'Bronze season', 'Saison in Bronze mit 10 Matches', 'Season in Bronze with 10 matches'),
+  FrameDef('season_silver', 'Saison Silber', 'Silver season', 'Saison in Silber mit 10 Matches', 'Season in Silver with 10 matches', rarity: Rarity.rare),
+  FrameDef('season_gold', 'Saison Gold', 'Gold season', 'Saison in Gold mit 10 Matches', 'Season in Gold with 10 matches', glow: 0xFFF2C14E, rarity: Rarity.rare),
   FrameDef(
     'season_platinum',
     'Saison Platin',
     'Platinum season',
-    'Saison in Platin abgeschlossen',
-    'Season finished in Platinum',
+    'Saison in Platin mit 10 Matches',
+    'Season in Platinum with 10 matches',
     glow: 0xFF34D399,
     rarity: Rarity.epic,
   ),
@@ -184,8 +189,8 @@ const frames = [
     'season_diamond',
     'Saison Diamant',
     'Diamond season',
-    'Saison in Diamant abgeschlossen',
-    'Season finished in Diamond',
+    'Saison in Diamant mit 10 Matches',
+    'Season in Diamond with 10 matches',
     glow: 0xFF93C5FD,
     rarity: Rarity.epic,
   ),
@@ -193,8 +198,8 @@ const frames = [
     'season_epic',
     'Saison Episch',
     'Epic season',
-    'Saison in Episch abgeschlossen',
-    'Season finished in Epic',
+    'Saison in Episch mit 10 Matches',
+    'Season in Epic with 10 matches',
     glow: 0xFFC084FC,
     rarity: Rarity.legendary,
   ),
@@ -202,15 +207,16 @@ const frames = [
     'season_legendary',
     'Saison Legendär',
     'Legendary season',
-    'Saison in Legendär abgeschlossen',
-    'Season finished in Legendary',
+    'Saison in Legendär mit 10 Matches',
+    'Season in Legendary with 10 matches',
     glow: 0xFFFFCF3A,
     rarity: Rarity.legendary,
   ),
 ];
 
 /// Freischalt-Regeln. [rank] 1..10, [bestStreak] längste Siegesserie,
-/// [hasBourse] Börse gebaut, [crisisWin] Sieg bei fallendem Welt-ETF.
+/// [hasBourse] Börse gebaut, [crisisCount] Siege bei fallendem Welt-ETF,
+/// [seasonTiers] Liga jeder beendeten Saison, in der man gespielt hat.
 bool portraitUnlocked(PortraitDef p, {required int rank, required Tier tier}) => switch (p.id) {
   'tycoon' => tier.index >= Tier.silver.index,
   'macro' => rank >= 10,
@@ -224,7 +230,7 @@ bool frameUnlocked(
   required Tier tier,
   required int bestStreak,
   required bool hasBourse,
-  required bool crisisWin,
+  int crisisCount = 0,
   int contrarianCount = 0,
   int titanCount = 0,
   Map<String, int> estate = const {},
@@ -233,19 +239,21 @@ bool frameUnlocked(
   Set<String> titleTiers = const {},
   bool allLessons = false,
   Set<String> seasonsDone = const {},
+  List<Tier> seasonTiers = const [],
   DateTime? now,
 }) {
+  bool seasonsIn(Tier t) => seasonTiers.where((x) => x.index >= t.index).length >= leagueSeasonsNeeded;
   return switch (f.id) {
     'plain' => true,
     'bronze' || 'silver' || 'gold' || 'obsidian' => rank >= f.rank,
-    'bull' => bestStreak >= 5,
-    'winter' => false, // nur über den Saison-Pass Dezember 2026 (Stufe 8)
+    'bull' => bestStreak >= bullStreakNeeded,
+    'winter' => false, // nur über den Saison-Pass Dezember 2026 (letzte Stufe)
     'bell' => hasBourse,
-    'veteran' => crisisWin,
-    'diamond' => tier.index >= Tier.diamond.index,
-    'legend' => tier == Tier.legendary,
-    'neon' => (estate['trade'] ?? 0) >= 3,
-    'emerald' => tier.index >= Tier.platinum.index,
+    'veteran' => crisisCount >= crisisWinsNeeded,
+    'diamond' => seasonsIn(Tier.diamond),
+    'legend' => seasonsIn(Tier.legendary),
+    'neon' => neonBuildings.every((b) => (estate[b] ?? 0) >= 3),
+    'emerald' => seasonsIn(Tier.platinum),
     'ruby' => seasonWins >= rubyWinsNeeded,
     'champion' => seasonTitles >= championTitlesNeeded,
     'contrarian' => contrarianCount >= contrarianNeeded,
@@ -257,3 +265,14 @@ bool frameUnlocked(
     _ => false,
   };
 }
+
+/// Bedingungen vor dem 22.12.2026 für die Rahmen, die seitdem schwerer sind. Wer sie damals
+/// selbst erfüllt hat, behält den Rahmen (siehe AppState.keptFrames).
+Set<String> framesEarnedByOldRules({required Tier tier, required int bestStreak, required bool crisisWin, required Map<String, int> estate}) => {
+  if (bestStreak >= 5) 'bull',
+  if (crisisWin) 'veteran',
+  if ((estate['trade'] ?? 0) >= 3) 'neon',
+  if (tier.index >= Tier.platinum.index) 'emerald',
+  if (tier.index >= Tier.diamond.index) 'diamond',
+  if (tier == Tier.legendary) 'legend',
+};

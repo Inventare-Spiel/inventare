@@ -109,6 +109,7 @@ class AppState extends ChangeNotifier {
   bool crisisWin = false;
   bool contrarianWin = false; // 3 Matches in Folge im Plus, Gegner und Welt-ETF im Minus (früher reichte eins)
   int contrarianStreak = 0; // aktuelle Serie dafür
+  int crisisCount = 0; // Siege, während der Welt-ETF fiel (Rahmen Krisen-Veteran)
   bool titanWin = false; // 5 Matches in Folge vor Gegner und Welt-ETF
   int titanStreak = 0; // aktuelle Serie vor Gegner und Welt-ETF
   int contrarianCount = 0; // so oft im Plus, während Gegner und Welt-ETF im Minus lagen
@@ -120,7 +121,9 @@ class AppState extends ChangeNotifier {
   int blueprints = 0; // Baupläne: nächster Ausbau −50 %
   int bonusOrders = 0; // Gratis-Orders fürs nächste Match
   Map<String, int> seasonXp = {}; // XP je Saison für den Saison-Pass
-  Set<String> passItems = {}; // dauerhaft freigeschaltet über den Pass (p:quant, f:winter)
+  Map<String, int> passGot = {}; // je Saison die höchste Stufe, deren Belohnung schon gutgeschrieben ist
+  Set<String> keptFrames = {}; // nach den alten, leichteren Bedingungen verdiente Rahmen
+  Set<String> passItems = {}; // dauerhaft freigeschaltet über den Pass (f:winter; p:quant usw. aus dem alten Pass)
   int seasonTitles = 0; // Saisons auf Platz 1 beendet (wird vom Server gesetzt)
   Set<String> seasonTitleTiers = {}; // Ligen, in denen man eine Saison auf Platz 1 beendet hat (Server)
   Set<String> seasonsDone = {}; // Ligen, in denen man schon eine Saison abgeschlossen hat (Saison-Rahmen)
@@ -227,12 +230,12 @@ class AppState extends ChangeNotifier {
     seasonHistory = [lastSeason!, ...seasonHistory.where((s) => s.season != seen)];
     await _prefs!.setString('seasonHistory', jsonEncode([for (final s in seasonHistory) s.toJson()]));
     // Liga-Belohnung: wer mitgespielt hat, bekommt Münzen nach Liga und Platz,
-    // beim ersten Abschluss in dieser Liga dazu ihren Saison-Rahmen.
+    // beim ersten Abschluss in dieser Liga mit genug Matches dazu ihren Saison-Rahmen.
     if (finished > 0) {
       final coins = before.seasonCoins(rank) + perks.seasonEndBonusCoins(rec[0]);
       bricks += coins;
       await _prefs!.setInt('bricks', bricks);
-      final first = seasonsDone.add(before.name);
+      final first = finished >= seasonFrameMatches && seasonsDone.add(before.name);
       if (first) await _prefs!.setStringList('seasonsDone', seasonsDone.toList());
       celebrations.add(Celebration.season(lastSeason!, bricks: coins, frameId: first ? before.seasonFrameId : null));
     }
@@ -480,6 +483,7 @@ class AppState extends ChangeNotifier {
       }
     }
     crisisWin = _prefs!.getBool('crisisWin') ?? false;
+    crisisCount = _prefs!.getInt('crisisCount') ?? (crisisWin ? 1 : 0);
     contrarianWin = _prefs!.getBool('contrarianWin') ?? false;
     contrarianStreak = _prefs!.getInt('contrarianStreak') ?? 0;
     titanWin = _prefs!.getBool('titanWin') ?? false;
@@ -500,6 +504,7 @@ class AppState extends ChangeNotifier {
     passItems = (_prefs!.getStringList('passItems') ?? const []).toSet();
     portraitId = _prefs!.getString('portrait') ?? 'broker';
     frameId = _prefs!.getString('frame') ?? 'plain';
+    await _loadRewardRules();
     friends = _prefs!.getStringList('friends') ?? [];
     friendIn = _prefs!.getStringList('friendIn') ?? (hasBackend ? [] : ['Mara_Invest', 'Kai.Dividende']); // Demo ohne Server
     friendOut = _prefs!.getStringList('friendOut') ?? [];
@@ -511,21 +516,43 @@ class AppState extends ChangeNotifier {
 
   // ---------------- Profilbild & Rahmen ----------------
 
+  /// Umstellung auf die strengeren Regeln vom 22.12.2026, einmal je Spielstand: Schon verdiente Rahmen bleiben,
+  /// und schon gutgeschriebene Pass-Stufen (damals 30 XP je Stufe) zahlen nicht noch einmal aus.
+  Future<void> _loadRewardRules() async {
+    passGot = Map<String, int>.from(jsonDecode(_prefs!.getString('passGot') ?? '{}') as Map);
+    keptFrames = (_prefs!.getStringList('keptFrames') ?? const []).toSet();
+    if ((_prefs!.getInt('rewardRules') ?? 1) >= 2) return;
+    keptFrames = framesEarnedByOldRules(tier: tier, bestStreak: bestStreak, crisisWin: crisisWin, estate: estate);
+    passGot = {seasonId: (passXp ~/ 30).clamp(0, passTiers)};
+    // Rang- und Serien-Rahmen aus dem alten Pass sind wieder gesperrt, bis die Bedingung erfüllt ist
+    if (passItems.contains('f:$frameId') && !isFrameUnlocked(frame)) {
+      frameId = 'plain';
+      await _prefs!.setString('frame', frameId);
+    }
+    await _prefs!.setStringList('keptFrames', keptFrames.toList());
+    await _prefs!.setString('passGot', jsonEncode(passGot));
+    await _prefs!.setInt('rewardRules', 2);
+  }
+
   int get rank => rankIndex(level) + 1;
   PortraitDef get portrait => portraits.firstWhere((p) => p.id == portraitId, orElse: () => portraits[1]);
   FrameDef get frame => frames.firstWhere((f) => f.id == frameId, orElse: () => frames.first);
   bool isPortraitUnlocked(PortraitDef p) => passItems.contains('p:${p.id}') || portraitUnlocked(p, rank: rank, tier: tier);
   int get passXp => seasonXp[seasonId] ?? 0;
   int get passTier => passTierForXp(passXp);
+
+  /// Bis zu dieser Stufe sind die Belohnungen da (nach der Umstellung kann das mehr sein als [passTier]).
+  int get passReceived => max(passTier, passGot[seasonId] ?? 0);
   bool isFrameUnlocked(FrameDef f) =>
-      passItems.contains('f:${f.id}') ||
+      keptFrames.contains(f.id) ||
+      (passItems.contains('f:${f.id}') && passRewards.any((r) => r.key == 'f:${f.id}')) ||
       frameUnlocked(
         f,
         rank: rank,
         tier: tier,
         bestStreak: bestStreak,
         hasBourse: (estate['bourse'] ?? 0) > 0,
-        crisisWin: crisisWin,
+        crisisCount: crisisCount,
         contrarianCount: contrarianCount,
         titanCount: titanCount,
         estate: estate,
@@ -533,6 +560,10 @@ class AppState extends ChangeNotifier {
         seasonTitles: seasonTitles,
         titleTiers: seasonTitleTiers,
         seasonsDone: seasonsDone,
+        seasonTiers: [
+          for (final s in seasonHistory)
+            if (seasonRecord[s.season]?.any((n) => n > 0) ?? false) s.tier,
+        ],
         allLessons: lessons.every((l) => readLessons.contains(l.id)),
       );
 
@@ -580,7 +611,7 @@ class AppState extends ChangeNotifier {
     if (achReward != null || achClaimed.contains(a.id) || !achReady.remove(a.id)) return;
     achClaimed.add(a.id);
     achReward = AchReward(a, xp);
-    _gainXp(a.xp);
+    _gainXp(a.xp, pass: false);
     _prefs?.setStringList('achClaimed', achClaimed.toList());
     _prefs?.setStringList('achReady', achReady.toList());
     _prefs?.setInt('xp', xp);
@@ -1264,7 +1295,10 @@ class AppState extends ChangeNotifier {
       }
       winStreak = sc.outcome == MatchOutcome.win ? winStreak + 1 : 0;
       if (winStreak > bestStreak) bestStreak = winStreak;
-      if (sc.outcome == MatchOutcome.win && bench < 0) crisisWin = true;
+      if (sc.outcome == MatchOutcome.win && bench < 0) {
+        crisisWin = true;
+        crisisCount++;
+      }
       if (me > 0 && opp < 0 && bench < 0) {
         contrarianCount++;
         contrarianStreak++;
@@ -1344,6 +1378,7 @@ class AppState extends ChangeNotifier {
       await _prefs?.setDouble('lifeRetSum', lifeReturnSum);
       await _prefs?.setInt('lifeMatches', lifeMatches);
       await _prefs?.setBool('crisisWin', crisisWin);
+      await _prefs?.setInt('crisisCount', crisisCount);
       await _prefs?.setBool('contrarianWin', contrarianWin);
       await _prefs?.setInt('contrarianStreak', contrarianStreak);
       await _prefs?.setBool('titanWin', titanWin);
@@ -1393,8 +1428,9 @@ class AppState extends ChangeNotifier {
   }
 
   /// XP gutschreiben; jedes neu erreichte Level bringt seine Bausteine (siehe level_rewards.dart).
-  void _gainXp(int amount) {
-    final before = level, passBefore = passTier;
+  /// Mit [pass] zählen sie auch für den Saison-Pass (alles außer Erfolgen).
+  void _gainXp(int amount, {bool pass = true}) {
+    final before = level;
     xp += amount;
     if (level > before && _prefs != null && !_loading) celebrations.add(Celebration.level(level, from: before));
     for (var l = before + 1; l <= level; l++) {
@@ -1413,15 +1449,23 @@ class AppState extends ChangeNotifier {
     _prefs?.setInt('xpBoost', xpBoostLeft);
     _prefs?.setInt('blueprints', blueprints);
     _prefs?.setInt('bonusOrders', bonusOrders);
+    if (!pass) return;
     // Saison-Pass: neue Stufen geben ihre Belohnung sofort
+    final got = passReceived;
     seasonXp[seasonId] = passXp + amount;
-    for (final r in passRewards.where((r) => r.tier > passBefore && r.tier <= passTier)) {
-      if (r.kind == PassKind.bricks) {
-        bricks += r.bricks;
-      } else {
-        passItems.add(r.key);
+    for (final r in passRewards.where((r) => r.tier > got && r.tier <= passTier)) {
+      switch (r.kind) {
+        case PassKind.bricks:
+          bricks += r.amount;
+        case PassKind.orders:
+          bonusOrders += r.amount;
+        case PassKind.frame:
+          passItems.add(r.key);
       }
     }
+    _prefs?.setInt('bonusOrders', bonusOrders);
+    passGot[seasonId] = passReceived;
+    _prefs?.setString('passGot', jsonEncode(passGot));
     _prefs?.setString('seasonXp', jsonEncode(seasonXp));
     _prefs?.setStringList('passItems', passItems.toList());
   }
