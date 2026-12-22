@@ -63,8 +63,8 @@ const buildings = [
     'corp',
     'Konzernzentrale',
     'Corporate HQ',
-    'Mehr Startkapital: +150 € je Stufe in jedem neuen Match. Gebühren fallen dadurch etwas weniger ins Gewicht',
-    'More starting capital: +€150 per level in every new match, so fees weigh a little less',
+    'Etwas mehr Startkapital: +5 € je Stufe in jedem neuen Match',
+    'A little more starting capital: +€5 per level in every new match',
     25,
     2,
     2,
@@ -187,7 +187,7 @@ class Perks {
   int get bailoutsPerSeason => _l('cb') >= 3 ? 2 : (_l('cb') > 0 ? 1 : 0);
 
   /// Zusätzliches Startkapital in EUR für jedes neue Match.
-  double get startCapitalBonus => 150.0 * _l('corp');
+  double get startCapitalBonus => 5.0 * _l('corp');
 
   /// Zusätzliche Münzen am Saisonende (mindestens ein beendetes Match).
   int get seasonEndBonusCoins => 2 * _l('parl');
@@ -236,7 +236,7 @@ String buildingEffect(String id, int lv, String lang) {
           ? (lv >= 3 ? '2 Niederlagen pro Saison ohne Minuspunkte' : '1 Niederlage pro Saison ohne Minuspunkte')
           : (lv >= 3 ? '2 losses per season without minus points' : '1 loss per season without minus points'),
     'bourse' => de ? '+${5 * lv} % auf alle Siegpunkte' : '+${5 * lv} % on all win points',
-    'corp' => de ? '+${150 * lv} € Startkapital pro Match' : '+€${150 * lv} starting capital per match',
+    'corp' => de ? '+${5 * lv} € Startkapital pro Match' : '+€${5 * lv} starting capital per match',
     'parl' => de ? '+${2 * lv} Münzen zum Saisonende' : '+${2 * lv} coins at season end',
     _ => '',
   };

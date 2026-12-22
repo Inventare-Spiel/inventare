@@ -238,8 +238,12 @@ class AppState extends ChangeNotifier {
   double lifeReturnSum = 0;
   int lifeMatches = 0;
 
-  /// Durchschnittliche Rendite pro Match über die ganze Spielzeit (null ohne Matches).
-  double? get eternalReturn => lifeMatches == 0 ? null : lifeReturnSum / lifeMatches;
+  /// Ewige Siegesquote: Siege geteilt durch alle beendeten Matches aller Saisons, Unentschieden zählen mit
+  /// (null ohne Matches). Aus den Saison-Bilanzen, weil [matches] nur die letzten 20 beendeten behält.
+  double? get lifeWinRate {
+    final n = seasonRecord.values.fold(0, (a, r) => a + r[0] + r[1] + r[2]);
+    return n == 0 ? null : seasonRecord.values.fold(0, (a, r) => a + r[0]) / n;
+  }
 
   // ---------------- Liga-Gruppe ----------------
 
@@ -1258,13 +1262,20 @@ class AppState extends ChangeNotifier {
     final name = raw.trim();
     if (name.isEmpty) return 'empty';
     if (cloud != null) {
+      final String r;
       try {
-        final r = await cloud!.sendFriendRequest(name);
-        await refreshFriends();
-        return r;
+        r = await cloud!.sendFriendRequest(name);
       } catch (e) {
+        cloudError = '$e';
         return 'error';
       }
+      // Die Anfrage ist raus. Klappt nur das Nachladen der Liste nicht, ist das kein Fehler beim Senden.
+      try {
+        await refreshFriends();
+      } catch (e) {
+        cloudError = '$e';
+      }
+      return r;
     }
     if (name == displayName || name.toUpperCase() == friendCode) return 'self';
     if (friends.contains(name) || friendOut.contains(name)) return 'already';

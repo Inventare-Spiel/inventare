@@ -43,7 +43,7 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   Das gilt auch für fremde Profile in der Liga: ohne Scouting ist das aktuelle Depot verborgen. Sichtbar ist für alle nur die
   **ewige Top-Position** (der Wert mit dem meisten investierten Kapital über alle Matches) und der Anlegertyp, der sich daraus
   ergibt (z. B. Welt-ETF-Fan, Aktienliebhaber, Krypto-Fan, Goldgräber, Hebel-Held).
-  - Konzernzentrale: +150 € Startkapital pro Stufe in neuen Matches (ändert nur das Gebühren-Gewicht, nicht die Rendite-Wertung).
+  - Konzernzentrale: +5 € Startkapital pro Stufe in neuen Matches (ändert nur das Gebühren-Gewicht, nicht die Rendite-Wertung).
   - Parlament: +2 Münzen je Stufe zum Saisonende.
   - Jedes Gebäude hat 3 Stufen mit eigenem Design (klein, ausgebaut, prachtvoll).
   - Freischaltung nach Spieler-Level: zum Start 4 Gebäude (Handelssaal, Bullen-Platz, Tresorbank, Akademie),
@@ -117,6 +117,7 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   es muss nicht alles investiert sein. Das gewählte Startdepot wird beim Match-Start immer frisch geladen.
 - **Erfolge:** 13 Erfolge in vier Seltenheiten (Bronze, Silber, Gold, Legende), jeder gibt einmalig XP (lib/logic/achievements.dart).
 - **Profil:** Farben der eigenen Liga, Liga-Weg mit allen Abzeichen und dem nächsten Aufstieg samt Belohnung.
+  Die Siegesquote im eigenen Profil zählt alle beendeten Matches über alle Saisons (AppState.lifeWinRate).
 - **Titan-Krone:** 5 Matches in Folge vor Gegner und Welt-ETF.
 - **v1.11:** Erfolge im Profil als kompaktes Feld, Tipp öffnet alle Erfolge, Tipp auf einen Erfolg zeigt Anforderung und Fortschritt.
   XP nach Schwierigkeit (Bronze 40–60, Silber 70–100, Gold 120–200, Legende 350–600).

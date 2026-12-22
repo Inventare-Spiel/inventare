@@ -173,9 +173,9 @@ class ProfileScreen extends StatelessWidget {
             children: [
               _tile(
                 context,
-                app.tr('Ewige Rendite', 'All-time return'),
-                app.eternalReturn == null ? '–' : pct(app.eternalReturn!, sign: true),
-                (app.eternalReturn ?? 0) >= 0 ? p.up : p.down,
+                app.tr('Siegesquote', 'Win rate'),
+                app.lifeWinRate == null ? '–' : '${(app.lifeWinRate! * 100).round()} %',
+                (app.lifeWinRate ?? 1) >= .5 ? p.up : p.down,
               ),
               _tile(context, app.tr('Inselwert', 'Island value'), '${app.perks.estateValue}', const Color(0xFFFF8A5B)),
               _tile(context, app.tr('Serie', 'Streak'), '${app.streak} ${app.tr('Tage', 'days')}', const Color(0xFFFFB020)),
