@@ -74,7 +74,7 @@ class SeasonPassCard extends StatelessWidget {
     final app = context.app;
     final p = context.pal;
     final tier = app.passTier;
-    final next = passRewards.where((r) => r.tier > tier).take(4).toList();
+    final next = passRewards.where((r) => r.tier > app.passReceived).take(4).toList();
     return AppCard(
       child: InkWell(
         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SeasonPassScreen())),
@@ -151,6 +151,7 @@ class SeasonPassScreen extends StatelessWidget {
                 const SizedBox(height: 8),
                 Progress(passProgress(app.passXp)),
                 const SizedBox(height: 8),
+                Label(app.tr('XP aus Erfolgen zählen hier nicht.', 'XP from achievements do not count here.')),
               ],
             ),
           ),
@@ -174,11 +175,11 @@ class SeasonPassScreen extends StatelessWidget {
                       child: Text(
                         '${r.tier}',
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: r.tier <= tier ? p.up : p.sub),
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: r.tier <= app.passReceived ? p.up : p.sub),
                       ),
                     ),
                     const SizedBox(width: 6),
-                    PassRewardIcon(r, size: 64, dim: r.tier > tier),
+                    PassRewardIcon(r, size: 64, dim: r.tier > app.passReceived),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -187,7 +188,7 @@ class SeasonPassScreen extends StatelessWidget {
                           Text(passRewardName(app, r), style: const TextStyle(fontWeight: FontWeight.w600)),
                           const SizedBox(height: 2),
                           Label(
-                            r.tier <= tier
+                            r.tier <= app.passReceived
                                 ? app.tr('✓ erhalten', '✓ received')
                                 : r.tier == tier + 1
                                 ? app.tr('Als Nächstes', 'Up next')
@@ -211,7 +212,7 @@ class SeasonPassScreen extends StatelessWidget {
 Future<void> showPassReward(BuildContext context, PassReward r) {
   final app = context.app;
   final p = context.pal;
-  final got = r.tier <= app.passTier;
+  final got = r.tier <= app.passReceived;
   final Rarity? rarity = switch (r.kind) {
     PassKind.portrait => portraits.firstWhere((x) => x.id == r.id).rarity,
     PassKind.frame => frames.firstWhere((x) => x.id == r.id).rarity,

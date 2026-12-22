@@ -91,7 +91,7 @@ void main() {
     expect(t.rarity, Rarity.legendary);
     expect(c.rarity, Rarity.legendary);
     bool un(FrameDef f, {int c = 0, int t = 0}) =>
-        frameUnlocked(f, rank: 1, tier: Tier.bronze, bestStreak: 0, hasBourse: false, crisisWin: false, contrarianCount: c, titanCount: t);
+        frameUnlocked(f, rank: 1, tier: Tier.bronze, bestStreak: 0, hasBourse: false, contrarianCount: c, titanCount: t);
     // Legendär: nicht nach einem Glückstreffer, sondern erst nach langem Spielen.
     expect(un(c), isFalse);
     expect(un(c, c: 1), isFalse);

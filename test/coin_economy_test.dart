@@ -19,11 +19,12 @@ import 'package:inventare/state/app_state.dart';
   while (level < maxLevel && weeks < 1000) {
     final tier = Tier.values[(weeks ~/ 4).clamp(0, topTier.index)];
     final perMatch = (winRate * MatchRewards.xpWin + (1 - winRate) * MatchRewards.xpLoss + .5 * MatchRewards.xpBench) * (100 + tier.xpBonus) / 100 + 2;
-    var gain = weekly * perMatch + 7 * Xp.dailyLogin;
+    final passGain = weekly * perMatch + 7 * Xp.dailyLogin; // Erfolge zählen nicht für den Saison-Pass
+    var gain = passGain;
     if (weeks < 20) gain += 100; // Erfolge und Lektionen, rund 2.000 XP über die ersten Monate
     xp += gain;
     coins += weekly * (winRate * MatchRewards.bricksWin + .5 * MatchRewards.bricksBench);
-    final passTier = passTierForXp(gain.round());
+    final passTier = passTierForXp(passGain.round());
     coins += passRewards.where((r) => r.tier <= passTier).fold(0, (a, r) => a + r.bricks);
     coins += .75 * tier.seasonCoins(20) + .25 * tier.seasonCoins(3);
     if (weeks > 0 && weeks % 4 == 0 && weeks ~/ 4 <= topTier.index) coins += tier.promotionCoins;

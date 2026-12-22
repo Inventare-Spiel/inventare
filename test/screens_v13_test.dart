@@ -84,8 +84,8 @@ void main() {
     await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 300)));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.textContaining('Profilbild: Quant'), findsOneWidget);
-    await tester.scrollUntilVisible(find.textContaining('Rahmen: Gold'), 300, scrollable: find.byType(Scrollable).first);
-    expect(find.textContaining('Rahmen: Gold'), findsOneWidget);
+    await tester.scrollUntilVisible(find.textContaining('Rahmen: Winter'), 300, scrollable: find.byType(Scrollable).first);
+    expect(find.textContaining('Rahmen: Winter'), findsOneWidget);
   });
 
   testWidgets('Saisonhistorie und Punkte-Analyse', (tester) async {
