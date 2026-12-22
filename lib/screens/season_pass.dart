@@ -12,7 +12,7 @@ import '../widgets/common.dart';
 String _month(AppState app) => currentSeason().label(app.lang);
 
 String passRewardName(AppState app, PassReward r) => switch (r.kind) {
-  PassKind.bricks => '${r.bricks} ${app.tr('Bausteine', 'bricks')}',
+  PassKind.bricks => '${r.bricks} ${r.bricks == 1 ? app.tr('Münze', 'coin') : app.tr('Münzen', 'coins')}',
   PassKind.portrait =>
     '${app.tr('Profilbild', 'Avatar')}: ${app.tr(portraits.firstWhere((p) => p.id == r.id).de, portraits.firstWhere((p) => p.id == r.id).en)}',
   PassKind.frame => '${app.tr('Rahmen', 'Frame')}: ${app.tr(frames.firstWhere((f) => f.id == r.id).de, frames.firstWhere((f) => f.id == r.id).en)}',

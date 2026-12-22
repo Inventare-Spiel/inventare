@@ -157,7 +157,9 @@ class _CelebrationViewState extends State<_CelebrationView> with TickerProviderS
                         padding: const EdgeInsets.symmetric(horizontal: 32),
                         child: Text(
                           _promo
-                              ? app.tr('Belohnung: ${c.tier!.reward(app.lang)}', 'Reward: ${c.tier!.reward(app.lang)}')
+                              ? c.tier!.promotionCoins > 0 && c.bricks == 0
+                                    ? '' // Münzen gab es schon beim ersten Aufstieg
+                                    : app.tr('Belohnung: ${c.tier!.reward(app.lang)}', 'Reward: ${c.tier!.reward(app.lang)}')
                               : _season
                               ? app.tr('+${c.bricks} Münzen', '+${c.bricks} coins') +
                                     (c.frameId == null
@@ -166,7 +168,7 @@ class _CelebrationViewState extends State<_CelebrationView> with TickerProviderS
                                             ' und Rahmen „${frames.firstWhere((f) => f.id == c.frameId).de}“',
                                             ' and the “${frames.firstWhere((f) => f.id == c.frameId).en}” frame',
                                           ))
-                              : (c.bricks > 0 ? app.tr('+${c.bricks} Bausteine', '+${c.bricks} bricks') : ''),
+                              : (c.bricks > 0 ? app.tr('+${c.bricks} Münzen', '+${c.bricks} coins') : ''),
                           textAlign: TextAlign.center,
                           style: TextStyle(fontSize: 16, color: Colors.white.withValues(alpha: 0.85), fontWeight: FontWeight.w600),
                         ),

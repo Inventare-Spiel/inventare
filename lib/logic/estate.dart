@@ -106,8 +106,8 @@ const buildings = [
     'parl',
     'Parlament',
     'Parliament',
-    'Fördermittel: +1 Baustein je Stufe nach jedem Match',
-    'Subsidies: +1 brick per level after every match',
+    'Fördermittel: +2 Münzen je Stufe zum Saisonende, wenn du mitgespielt hast',
+    'Subsidies: +2 coins per level at season end if you played',
     45,
     4,
     0,
@@ -154,10 +154,9 @@ int upgradeCost(Building b, int currentLevel) => b.baseCost * (currentLevel + 1)
 int bricksForMonth(double excessReturn) => excessReturn <= 0 ? 0 : (excessReturn * 1000).floor();
 
 class Bricks {
-  static const promotion = 40;
-  static const mission = 5;
+  static const mission = 5; // einmalig je Aufgabe
   static const lesson = 3;
-  static const starter = 60; // Startguthaben, damit man sofort bauen kann
+  static const starter = 30; // Startguthaben, damit man sofort bauen kann
 }
 
 /// Fähigkeiten, die sich aus den Gebäudestufen ergeben.
@@ -190,8 +189,8 @@ class Perks {
   /// Zusätzliches Startkapital in EUR für jedes neue Match.
   double get startCapitalBonus => 150.0 * _l('corp');
 
-  /// Zusätzliche Bausteine nach jedem Match.
-  int get extraBricksPerMatch => _l('parl');
+  /// Zusätzliche Münzen am Saisonende (mindestens ein beendetes Match).
+  int get seasonEndBonusCoins => 2 * _l('parl');
   int get estateValue => buildings.fold(0, (a, b) => a + _l(b.id) * b.baseCost * 10);
 }
 
@@ -238,7 +237,7 @@ String buildingEffect(String id, int lv, String lang) {
           : (lv >= 3 ? '2 losses per season without minus points' : '1 loss per season without minus points'),
     'bourse' => de ? '+${5 * lv} % auf alle Siegpunkte' : '+${5 * lv} % on all win points',
     'corp' => de ? '+${150 * lv} € Startkapital pro Match' : '+€${150 * lv} starting capital per match',
-    'parl' => de ? '+$lv ${pl('Baustein', 'Bausteine')} nach jedem Match' : '+$lv ${pl('brick', 'bricks')} after every match',
+    'parl' => de ? '+${2 * lv} Münzen zum Saisonende' : '+${2 * lv} coins at season end',
     _ => '',
   };
 }

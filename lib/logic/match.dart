@@ -30,10 +30,11 @@ class Lp {
   static const maxStreak = 5;
 }
 
-/// XP (Prestige) und Bausteine (Insel) pro Match.
+/// XP (Prestige) und Münzen (Insel) pro Match. Münzen gibt es nur für Siege: Bei bis zu 5 Matches
+/// am Tag wäre sonst schon nach wenigen Wochen alles ausgebaut (siehe test/coin_economy_test.dart).
 class MatchRewards {
   static const xpWin = 20, xpDraw = 10, xpLoss = 6, xpBench = 6;
-  static const bricksWin = 3, bricksDraw = 2, bricksLoss = 1, bricksBench = 1;
+  static const bricksWin = 1, bricksDraw = 0, bricksLoss = 0, bricksBench = 0;
 }
 
 enum MatchOutcome { win, draw, loss }
@@ -137,9 +138,8 @@ class MatchLeg {
   const MatchLeg(this.until, this.holdings, this.cash);
 
   Map<String, dynamic> toJson() => {'u': until.toIso8601String(), 'h': holdings.map((h) => h.toJson()).toList(), 'c': cash};
-  factory MatchLeg.fromJson(Map<String, dynamic> j) => MatchLeg(DateTime.parse(j['u'] as String), [
-    ...Holding.listFromJson(j['h']),
-  ], (j['c'] as num).toDouble());
+  factory MatchLeg.fromJson(Map<String, dynamic> j) =>
+      MatchLeg(DateTime.parse(j['u'] as String), [...Holding.listFromJson(j['h'])], (j['c'] as num).toDouble());
 }
 
 class Match {

@@ -213,14 +213,24 @@ class AppState extends ChangeNotifier {
     // Liga-Belohnung: wer mitgespielt hat, bekommt Münzen nach Liga und Platz,
     // beim ersten Abschluss in dieser Liga dazu ihren Saison-Rahmen.
     if (finished > 0) {
-      final coins = before.seasonCoins(rank);
+      final coins = before.seasonCoins(rank) + perks.seasonEndBonusCoins;
       bricks += coins;
       await _prefs!.setInt('bricks', bricks);
       final first = seasonsDone.add(before.name);
       if (first) await _prefs!.setStringList('seasonsDone', seasonsDone.toList());
       celebrations.add(Celebration.season(lastSeason!, bricks: coins, frameId: first ? before.seasonFrameId : null));
     }
-    if (o != Outcome.stayed) await setTier(nextTier(tier, o));
+    if (o != Outcome.stayed) {
+      final next = nextTier(tier, o);
+      // Aufstiegs-Münzen nur einmal je Liga, sonst lohnt sich Auf- und Absteigen
+      final first = o == Outcome.promoted && !seasonHistory.any((s) => s.tier.index >= next.index);
+      final coins = first ? next.promotionCoins : 0;
+      if (coins > 0) {
+        bricks += coins;
+        await _prefs!.setInt('bricks', bricks);
+      }
+      await setTier(next, coins: coins);
+    }
     return lastSeason;
   }
 
@@ -1025,7 +1035,7 @@ class AppState extends ChangeNotifier {
       }
       final xpBefore = xp;
       _gainXp(gain);
-      final brickGain = sc.bricks + perks.extraBricksPerMatch;
+      final brickGain = sc.bricks;
       bricks += brickGain;
       matches[i] = m.copyWith(settledLp: sc.total, finalMine: me, finalTheirs: opp, finalBench: bench);
       lifeReturnSum += me;
@@ -1162,9 +1172,10 @@ class AppState extends ChangeNotifier {
   Future<void> completeMission(String id, int reward) async {
     final key = '$today:$id';
     if (doneMissions.contains(key)) return;
+    final firstTime = !doneMissions.any((k) => k.endsWith(':$id'));
     doneMissions.add(key);
     await _prefs?.setStringList('missions', doneMissions.toList());
-    bricks += Bricks.mission;
+    if (firstTime) bricks += Bricks.mission; // Münzen nur beim ersten Mal, XP täglich
     await _prefs?.setInt('bricks', bricks);
     await addXp(reward);
   }
@@ -1174,7 +1185,7 @@ class AppState extends ChangeNotifier {
   Perks get perks => Perks(estate);
 
   /// Höchstens so viele Bonus-Münzen vom Containerschiff pro Tag.
-  static const islandCoinsPerDay = 5;
+  static const islandCoinsPerDay = 1;
   int get islandCoinsToday => _prefs?.getString('islandCoinDay') == today ? (_prefs?.getInt('islandCoins') ?? 0) : _islandCoinsMem;
   int _islandCoinsMem = 0;
 
@@ -1316,8 +1327,8 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> setTier(Tier t) async {
-    if (t.index > tier.index) celebrations.add(Celebration.promotion(t));
+  Future<void> setTier(Tier t, {int coins = 0}) async {
+    if (t.index > tier.index) celebrations.add(Celebration.promotion(t, bricks: coins));
     tier = t;
     await _prefs?.setString('tier', t.name);
     notifyListeners();

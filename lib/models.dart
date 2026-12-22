@@ -62,6 +62,7 @@ class Holding {
   const Holding(this.symbol, this.weight);
 
   Map<String, dynamic> toJson() => {'s': symbol, 'w': weight};
+
   /// Alte Kürzel (ersetzte Spiel-ETFs) werden dabei auf ihren echten Ersatz umgestellt.
   factory Holding.fromJson(Map<String, dynamic> j) {
     final s = j['s'] as String;
@@ -133,21 +134,21 @@ extension TierInfo on Tier {
   /// Belohnung beim Erreichen der Liga (passt zu den Freischalt-Regeln in cosmetics.dart).
   String reward(String lang) => (lang == 'en'
       ? const [
-          '50 bricks',
+          '30 coins to start',
           '“Tycoon” avatar',
-          '100 bricks',
+          '20 coins',
           '“Emerald order” frame',
           '“Sapphire order” frame',
-          '150 bricks',
+          '40 coins',
           '“Legendary” frame and “Market Monarch” avatar',
         ]
       : const [
-          '50 Bausteine',
+          '30 Münzen zum Start',
           'Profilbild „Tycoon“',
-          '100 Bausteine',
+          '20 Münzen',
           'Rahmen „Smaragd-Orden“',
           'Rahmen „Saphir-Orden“',
-          '150 Bausteine',
+          '40 Münzen',
           'Rahmen „Legendär“ und Profilbild „Marktkönig“',
         ])[index];
 
@@ -157,7 +158,10 @@ extension TierInfo on Tier {
   /// Liga-Belohnung zum Saisonende: Grund-Münzen für jeden, der in dieser Liga
   /// mitgespielt hat (mindestens ein beendetes Match). Der Platz legt noch etwas drauf,
   /// siehe [seasonCoins].
-  int get seasonEndCoins => const [40, 60, 90, 130, 180, 240, 320][index];
+  int get seasonEndCoins => const [2, 3, 4, 5, 6, 8, 10][index];
+
+  /// Münzen beim allerersten Aufstieg in diese Liga.
+  int get promotionCoins => const [0, 0, 20, 0, 0, 40, 0][index];
 
   /// Saison-Rahmen dieser Liga: gibt es beim ersten Saisonabschluss in der Liga.
   String get seasonFrameId => 'season_$name';
