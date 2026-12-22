@@ -71,7 +71,7 @@ class MatchScreen extends StatelessWidget {
           final total = m.settledLp ?? sc!.total;
           final margin = r.$1 - r.$2;
           final opp = opponentInfo(
-            Player(id: m.opponent, name: m.opponent, lp: app.myLp, tier: app.tier, isBot: m.opponentIsBot, matchesPlayed: m.opponentMatches),
+            Player(id: m.opponentId ?? m.opponent, name: m.opponent, lp: app.myLp, tier: app.tier, isBot: m.opponentIsBot, matchesPlayed: m.opponentMatches),
             app,
           );
           return ListView(
@@ -401,12 +401,22 @@ class _Portfolio extends StatelessWidget {
     );
   }
 
+  Future<void> _order(BuildContext context, String sym, int d) async {
+    final app = context.app;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final cost = await app.tradeMatch(m, sym, d);
+      if (context.mounted) await _done(context, sym, d, cost);
+    } on DepotNotSaved {
+      messenger.showSnackBar(SnackBar(content: Text(app.depotNotSavedText)));
+    }
+  }
+
   Future<void> _tradeOne(BuildContext context, String sym) async {
     final app = context.app;
     final d = await showTradeSheet(context, assetBySymbol(sym), held: app.matchHeld(m, sym), free: app.matchCash(m), feeNote: _feeNote(app));
     if (d == null || d == 0 || !context.mounted) return;
-    final cost = await app.tradeMatch(m, sym, d);
-    if (context.mounted) await _done(context, sym, d, cost);
+    await _order(context, sym, d);
   }
 
   Future<void> _trade(BuildContext context) async {
@@ -424,8 +434,7 @@ class _Portfolio extends StatelessWidget {
       ),
     );
     if (res == null || res.$2 == 0 || !context.mounted) return;
-    final cost = await app.tradeMatch(m, res.$1, res.$2);
-    if (context.mounted) await _done(context, res.$1, res.$2, cost);
+    await _order(context, res.$1, res.$2);
   }
 
   @override
