@@ -32,6 +32,19 @@ class CloudProfile {
       for (final v in (r['record'] as List? ?? const [0, 0, 0])) (v as num).toInt(),
     ],
   );
+
+  Map<String, dynamic> toRow() => {
+    'id': id,
+    'name': name,
+    'friend_code': friendCode,
+    'portrait': portrait,
+    'frame': frame,
+    'tier': tier,
+    'title_index': titleIndex,
+    'lp': lp,
+    'best_streak': bestStreak,
+    'record': record,
+  };
 }
 
 /// Freundesliste vom Server: befreundet, eingegangene und gesendete Anfragen.

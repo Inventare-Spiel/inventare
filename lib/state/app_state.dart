@@ -13,6 +13,7 @@ import '../analytics/track.dart';
 import '../audio/music.dart';
 import '../data/catalog.dart';
 import '../data/cloud.dart';
+import '../data/duels.dart';
 import '../data/league.dart';
 import '../data/learn_content.dart';
 import '../logic/fees.dart';
@@ -63,12 +64,18 @@ class Celebration {
   const Celebration.season(SeasonResult this.season, {this.bricks = 0, this.frameId}) : level = null, tier = null;
 }
 
+/// Ein Kauf oder die Depot-Wahl gegen einen echten Spieler kam nicht beim Server an und gilt darum nicht.
+class DepotNotSaved implements Exception {
+  const DepotNotSaved();
+}
+
 class AppState extends ChangeNotifier {
   /// Nur für Tests: neue Spieler starten mit Beispiel-Matches.
   static bool demoSeed = false;
 
   late final PriceRepository prices;
   late LeagueService league;
+  DuelService? duelService; // echte Gegner, nur mit Server
   SharedPreferences? _prefs;
   Cloud? cloud; // nur mit Server
   String? cloudError; // letzte Fehlermeldung vom Server, für die Einstellungen
@@ -155,6 +162,7 @@ class AppState extends ChangeNotifier {
     }
     // Liga-Gruppen laufen über den Server, sobald einer da ist (sonst nur auf dem Gerät).
     league = hasBackend && !isPortal ? SupabaseLeagueService(Supabase.instance.client) : LocalLeagueService();
+    if (hasBackend && !isPortal) duelService = SupabaseDuelService(Supabase.instance.client);
     _prefs = await SharedPreferences.getInstance();
     if (cloud != null) {
       try {
@@ -169,6 +177,7 @@ class AppState extends ChangeNotifier {
     }
     await _load();
     if (cloud != null) unawaited(_afterLoadSync());
+    unawaited(syncDuels()); // vielleicht wurde man zugelost, während die App zuging
     unawaited(ensureGroup().then((_) {}, onError: (_) {}));
   }
 
@@ -794,25 +803,27 @@ class AppState extends ChangeNotifier {
   List<double> _rel(Match m, String sym, int n) => [for (final r in Intraday.path(sym, _cls(sym), m.start, n)) 1 + r];
 
   /// Depot-Abschnitt, der im Schritt [k] galt: (Bestände, Bargeld).
-  (List<Holding>, double) _legAt(Match m, int k) {
+  (List<Holding>, double) _legAt(Match m, MatchDepot d, int k) {
     final t = m.start.add(Duration(minutes: k * Intraday.stepMinutes));
-    for (final l in m.legs) {
+    for (final l in d.legs) {
       if (t.isBefore(l.until)) return (l.holdings, l.cash);
     }
-    return (m.mine, m.cash);
+    return (d.holdings, d.cash);
   }
 
   /// Eigene Wertentwicklung je 5 Minuten seit Start. Jeder Wert zählt erst ab seinem Kauf,
   /// Verluste und Gewinne bis zu einem Verkauf bleiben im Bargeld. Gebühren sind abgezogen.
-  List<double> _myPath(Match m, int n) {
-    final syms = {for (final l in m.legs) ...l.holdings.map((h) => h.symbol), ...m.mine.map((h) => h.symbol)};
+  List<double> _myPath(Match m, int n) => _depotPath(m, MatchDepot(holdings: m.mine, cash: m.cash, fee: m.feesPaid / m.capital, legs: m.legs), n);
+
+  /// Wertentwicklung eines Depots (meins oder das eines echten Gegners), für beide gleich gerechnet.
+  List<double> _depotPath(Match m, MatchDepot d, int n) {
+    final syms = {for (final l in d.legs) ...l.holdings.map((h) => h.symbol), ...d.holdings.map((h) => h.symbol)};
     final px = {for (final s in syms) s: _rel(m, s, n)};
-    final fee = m.feesPaid / m.capital;
     return [
       for (var k = 0; k <= n; k++)
         (() {
-          final (h, cash) = _legAt(m, k);
-          return cash + h.fold<double>(0, (a, x) => a + x.weight * px[x.symbol]![k]) - 1 - (k > 0 ? fee : 0);
+          final (h, cash) = _legAt(m, d, k);
+          return cash + h.fold<double>(0, (a, x) => a + x.weight * px[x.symbol]![k]) - 1 - (k > 0 ? d.fee : 0);
         })(),
     ];
   }
@@ -821,7 +832,8 @@ class AppState extends ChangeNotifier {
   /// aus den simulierten Tageskursen (logic/intraday.dart).
   (List<double>, List<double>, List<double>) matchPaths(Match m, [DateTime? now]) {
     final n = _steps(m, now);
-    return (_myPath(m, n), Intraday.portfolio(m.theirs, _cls, m.start, n), Intraday.path(benchmarkSymbol, _cls(benchmarkSymbol), m.start, n));
+    final theirs = m.isDuel ? _depotPath(m, m.theirDepot, n) : Intraday.portfolio(m.theirs, _cls, m.start, n);
+    return (_myPath(m, n), theirs, Intraday.path(benchmarkSymbol, _cls(benchmarkSymbol), m.start, n));
   }
 
   Future<(double, double, double)> matchReturns(Match m) async {
@@ -857,16 +869,133 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// So lange wird nach einem echten Gegner gesucht, danach kommt ein Bot.
+  static const humanSearchTime = Duration(seconds: 15);
+
   /// Gegnersuche: Sobald ein Gegner gefunden ist, steht das Match und die 24 Stunden laufen,
   /// egal ob danach ein Depot gewählt wird. Bis dahin liegt alles als Bargeld im Depot (0 % Rendite).
-  /// Liefert den Gegner und die ID des neuen Matches oder einen Fehlertext.
-  Future<({Player? opponent, String? matchId, String? error})> findMatchOpponent() async {
+  /// Erst echte Spieler über den Server (höchstens [humanSearchTime]), dann ein Bot mit ähnlicher Stärke.
+  /// [cancelled]: Suche abgebrochen, dann entsteht kein Match (außer der Server hat im selben Moment gelost).
+  /// Liefert den Gegner und die ID des neuen Matches oder einen Fehlertext, nach Abbruch nichts davon.
+  Future<({Player? opponent, String? matchId, String? error})> findMatchOpponent({bool Function()? cancelled, Duration minSearch = Duration.zero}) async {
     if (!canStartMatch) return (opponent: null, matchId: null, error: _dailyLimitText);
-    // Echte Spieler zuerst. Solange der Server fehlt, ist die Warteschlange leer,
-    // also gibt es einen Bot mit ähnlicher Stärke.
+    final min = Future<void>.delayed(minSearch);
+    final duel = await _searchHuman(cancelled);
+    if (minSearch > Duration.zero) await min;
+    if (duel != null) {
+      final m = matches.firstWhere((x) => x.id == duel);
+      return (opponent: Player(id: m.opponentId!, name: m.opponent, lp: (m.rival!['lp'] as num).toInt(), tier: tier), matchId: m.id, error: null);
+    }
+    if (cancelled?.call() ?? false) return (opponent: null, matchId: null, error: null);
     final opp = _groupOpponent() ?? findOpponent(_meAsPlayer, const []);
     final m = await _createMatch(opp, const []);
     return (opponent: opp, matchId: m.id, error: null);
+  }
+
+  /// Fragt den Server alle 1 bis 2 Sekunden nach einem echten Gegner. Liefert die ID des Matches oder null.
+  Future<String?> _searchHuman(bool Function()? cancelled) async {
+    final s = duelService;
+    if (s == null) return null;
+    final id = newSearchId();
+    var timeUp = false;
+    final timer = Timer(humanSearchTime, () => timeUp = true);
+    String? found;
+    var fails = 0;
+    while (found == null && !timeUp && !(cancelled?.call() ?? false)) {
+      try {
+        found = await s.search(id, tier, myLp, matchCapital + perks.startCapitalBonus);
+        fails = 0;
+      } catch (_) {
+        if (++fails >= 2) break; // Server nicht erreichbar oder noch nicht eingerichtet: gleich ein Bot
+      }
+      if (found == null) await Future<void>.delayed(Duration(milliseconds: 1200 + Random().nextInt(600)));
+    }
+    timer.cancel();
+    if (found == null) {
+      try {
+        found = await s.cancel(id);
+      } catch (_) {}
+    }
+    if (found == null) return null;
+    // Das Match steht auf dem Server. Klappt das Laden gerade nicht, holt es der nächste Abgleich.
+    for (var i = 0; i < 3; i++) {
+      if (await syncDuels(force: true) && matches.any((m) => m.id == found)) return found;
+    }
+    return null;
+  }
+
+  // ---------------- Matches gegen echte Spieler ----------------
+
+  Future<bool>? _duelSync;
+  DateTime? _duelSyncAt;
+
+  /// Beim letzten Abgleich laut Server beendet (oder dort nicht mehr vorhanden): darf abgerechnet werden.
+  final Set<String> _duelsOver = {};
+
+  /// Holt die Matches gegen echte Spieler vom Server: neue Zulosungen, Depot und Käufe des Gegners, Ende.
+  /// Ohne [force] höchstens alle 15 Sekunden. Liefert true, wenn der Abgleich geklappt hat.
+  Future<bool> syncDuels({bool force = false}) async {
+    if (duelService == null) return false;
+    if (_duelSync != null) {
+      final ok = await _duelSync!;
+      if (!force) return ok;
+    }
+    final last = _duelSyncAt;
+    if (!force && last != null && DateTime.now().difference(last) < const Duration(seconds: 15)) return false;
+    _duelSyncAt = DateTime.now();
+    final run = _syncDuels(duelService!);
+    _duelSync = run;
+    try {
+      return await run;
+    } finally {
+      _duelSync = null;
+    }
+  }
+
+  Future<bool> _syncDuels(DuelService s) async {
+    final List<ServerMatch> rows;
+    final user = cloud?.uid;
+    try {
+      rows = await s.mine();
+    } catch (_) {
+      return false;
+    }
+    if (cloud?.uid != user) return false; // inzwischen ein anderes Konto
+    var changed = false;
+    for (final r in rows) {
+      final i = matches.indexWhere((m) => m.id == r.id);
+      if (i >= 0 && matches[i].settled) {
+        unawaited(s.finish(r.id).then((_) {}, onError: (_) {}));
+        continue;
+      }
+      if (r.isOver) _duelsOver.add(r.id);
+      if (i < 0) {
+        await _createMatch(Player(id: r.opponent.id, name: r.opponent.name, lp: r.opponent.lp, tier: tier), const [], server: r);
+        changed = true;
+        continue;
+      }
+      final m = matches[i];
+      // Eigene Käufe, die der Server beim Abruf noch nicht kannte, nicht zurückdrehen
+      final own = r.mine.legs.length >= m.legs.length;
+      matches[i] = m.copyWith(
+        mine: own ? r.mine.holdings : null,
+        cashShare: own ? r.mine.cash : null,
+        legs: own ? r.mine.legs : null,
+        feesPaid: own ? r.mine.fee * m.capital : null,
+        theirDepot: r.theirs,
+        rival: r.opponent.toRow(),
+      );
+      changed = true;
+    }
+    final known = {for (final r in rows) r.id};
+    for (final m in matches) {
+      if (m.isDuel && !m.settled && m.isOver() && !known.contains(m.id)) _duelsOver.add(m.id);
+    }
+    if (changed) {
+      await _saveMatches();
+      notifyListeners();
+    }
+    return true;
   }
 
   /// Gegner aus der eigenen Liga-Gruppe: ein Bot mit ähnlichen Punkten (zufällig unter den fünf nächsten).
@@ -896,27 +1025,69 @@ class AppState extends ChangeNotifier {
     if (i < 0 || matches[i].settled || matches[i].isOver()) return tr('Dieses Match ist schon beendet.', 'This match is already over.');
     final m = matches[i];
     if (!m.noDepot) return tr('Für dieses Match steht dein Depot schon.', 'Your portfolio for this match is already set.');
-    matches[i] = m.copyWith(
-      mine: [for (final h in holdings) Holding(h.symbol, h.weight / _relNow(m, h.symbol))],
-      cashShare: max(0.0, 1 - holdings.fold<double>(0, (a, h) => a + h.weight)),
-      legs: [MatchLeg(DateTime.now(), const [], 1)],
-    );
-    await _saveMatches();
-    notifyListeners();
+    try {
+      await _changeDepot(
+        m,
+        mine: [for (final h in holdings) Holding(h.symbol, h.weight / _relNow(m, h.symbol))],
+        cash: max(0.0, 1 - holdings.fold<double>(0, (a, h) => a + h.weight)),
+      );
+    } on DepotNotSaved {
+      return depotNotSavedText;
+    }
     return null;
   }
 
-  Future<Match> _createMatch(Player opp, List<Holding> holdings) async {
+  String get depotNotSavedText =>
+      tr('Keine Verbindung zum Server. Bitte versuch es gleich noch einmal.', 'No connection to the server. Please try again in a moment.');
+
+  /// Neuer Depotstand ab jetzt. Gegen echte Spieler zählt er erst, wenn der Server ihn gespeichert hat
+  /// (mit Serverzeit), sonst sähen beide Spieler verschiedene Ergebnisse. Wirft dann [DepotNotSaved].
+  Future<void> _changeDepot(Match m, {required List<Holding> mine, required double cash, int freeUsed = 0, double fee = 0}) async {
+    final feesPaid = m.feesPaid + fee;
+    var at = DateTime.now();
+    if (m.isDuel) {
+      try {
+        at = await duelService!.setDepot(m.id, m.legs.length, mine, cash, feesPaid / m.capital);
+      } catch (_) {
+        unawaited(syncDuels(force: true)); // vielleicht kam der Stand an und nur die Antwort nicht
+        throw const DepotNotSaved();
+      }
+    }
+    final i = matches.indexWhere((x) => x.id == m.id);
+    // Hat ein Abgleich den neuen Stand schon mitgebracht, kommt er nicht doppelt dazu
+    final synced = matches[i].legs.length > m.legs.length;
+    matches[i] = matches[i].copyWith(
+      mine: synced ? null : mine,
+      cashShare: synced ? null : cash,
+      legs: synced ? null : [...m.legs, MatchLeg(at, m.mine, m.cash)],
+      freeOrdersLeft: m.freeOrdersLeft - freeUsed,
+      feesPaid: feesPaid,
+    );
+    await _saveMatches();
+    notifyListeners();
+  }
+
+  /// Legt ein Match an. [server]: Match gegen einen echten Spieler, das auf dem Server schon steht.
+  Future<Match> _createMatch(Player opp, List<Holding> holdings, {ServerMatch? server}) async {
+    final capital = server?.myCapital ?? matchCapital + perks.startCapitalBonus;
     final m = Match(
-      id: 'm${DateTime.now().microsecondsSinceEpoch}',
+      id: server?.id ?? 'm${DateTime.now().microsecondsSinceEpoch}',
       opponent: opp.name,
       opponentId: opp.id,
       opponentIsBot: opp.isBot,
       opponentMatches: opp.matchesPlayed,
-      start: DateTime.now(),
-      capital: matchCapital + perks.startCapitalBonus,
-      mine: holdings,
-      theirs: opp.isBot ? _botPortfolio(opp) : const [],
+      start: server?.start ?? DateTime.now(),
+      capital: capital,
+      mine: server?.mine.holdings ?? holdings,
+      cashShare: server?.mine.cash,
+      legs: server?.mine.legs ?? const [],
+      feesPaid: (server?.mine.fee ?? 0) * capital,
+      theirs: server?.theirs.holdings ?? _botPortfolio(opp),
+      oppCapital: server?.theirCapital ?? matchCapital,
+      theirCash: server?.theirs.cash ?? 0,
+      theirFee: server?.theirs.fee ?? 0,
+      theirLegs: server?.theirs.legs ?? const [],
+      rival: server?.opponent.toRow(),
       freeOrdersLeft: freeOrdersPerMatch + perks.extraFreeOrders + bonusOrders,
     );
     bonusOrders = 0;
@@ -960,24 +1131,13 @@ class AppState extends ChangeNotifier {
       freeLeft: m.freeOrdersLeft,
       discount: perks.feeDiscount,
     );
-    final now = DateTime.now();
-    final p = _relNow(m, sym);
-    final units = next / (m.capital * p);
+    final units = next / (m.capital * _relNow(m, sym));
     final h = [
       for (final x in m.mine)
         if (x.symbol != sym) x,
       if (next > 0) Holding(sym, units),
     ];
-    final i = matches.indexWhere((x) => x.id == m.id);
-    matches[i] = m.copyWith(
-      mine: h,
-      cashShare: max(0.0, m.cash - d / m.capital),
-      legs: [...m.legs, MatchLeg(now, m.mine, m.cash)],
-      freeOrdersLeft: m.freeOrdersLeft - plan.freeUsed,
-      feesPaid: m.feesPaid + plan.total,
-    );
-    await _saveMatches();
-    notifyListeners();
+    await _changeDepot(m, mine: h, cash: max(0.0, m.cash - d / m.capital), freeUsed: plan.freeUsed, fee: plan.total);
     return plan.total;
   }
 
@@ -994,6 +1154,9 @@ class AppState extends ChangeNotifier {
 
   /// Läuft ein Match gerade ab, während die App offen ist? Dann gleich abrechnen.
   Future<void> settleIfDue() async {
+    // Gegen echte Spieler: Käufe des Gegners etwa jede Minute nachladen
+    final last = _duelSyncAt;
+    if (matches.any((m) => m.isDuel && !m.settled) && (last == null || DateTime.now().difference(last) > const Duration(seconds: 55))) await syncDuels();
     if (matches.any((m) => !m.settled && m.isOver())) await settleMatches();
   }
 
@@ -1011,19 +1174,23 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _settleMatches() async {
+    // Echte Duelle erst abrechnen, wenn der letzte Stand beider Depots vom Server da ist
+    bool waiting(Match m) => m.isDuel && !_duelsOver.contains(m.id);
+    if (matches.any((m) => !m.settled && m.isOver() && waiting(m))) await syncDuels();
     final due = [
-      for (var i = 0; i < matches.length; i++)
-        if (!matches[i].settled && matches[i].isOver()) i,
+      for (final m in matches)
+        if (!m.settled && m.isOver() && !waiting(m)) m,
     ];
     final g = group;
     // Platz vorher und nachher nur, wenn alle Matches zur Saison der Gruppe gehören
-    final sameSeason = g != null && due.every((i) => currentSeason(matches[i].end).id == g.season);
+    final sameSeason = g != null && due.every((m) => currentSeason(m.end).id == g.season);
     final before = sameSeason && due.isNotEmpty ? statusNow(live: false) : null;
     final entries = <ReportEntry>[];
-    for (final i in due.reversed) {
+    final finished = <String>[];
+    for (final m in due.reversed) {
       // älteste zuerst (neue Matches stehen vorne in der Liste)
-      final m = matches[i];
       final (me, opp, bench) = await matchReturns(m);
+      final i = matches.indexWhere((x) => x.id == m.id); // ein Abgleich kann inzwischen ein Match eingefügt haben
       final sid = currentSeason(m.end).id;
       final bailout = (bailoutsUsed[sid] ?? 0) < perks.bailoutsPerSeason && me < opp - Lp.drawBand;
       final sc = scoreMatch(myReturn: me, oppReturn: opp, benchReturn: bench, perks: perks, streakBefore: winStreak, bailout: bailout);
@@ -1072,6 +1239,7 @@ class AppState extends ChangeNotifier {
       lifeReturnSum += me;
       lifeMatches++;
       track('match-beendet', 'Match beendet');
+      if (m.isDuel) finished.add(m.id);
       entries.add(
         ReportEntry(
           opponent: m.opponent,
@@ -1124,6 +1292,9 @@ class AppState extends ChangeNotifier {
       await _prefs?.setInt('titanCount', titanCount);
       await _prefs?.setInt('xp', xp);
       await _prefs?.setInt('bricks', bricks);
+    }
+    for (final id in finished) {
+      unawaited(duelService?.finish(id).then((_) {}, onError: (_) {})); // klappt es nicht, meldet es der nächste Abgleich
     }
     // Saisonende erst jetzt: die eben abgerechneten Matches zählen noch für die alte Woche
     final season = _prefs != null ? await _rollSeason() : null;

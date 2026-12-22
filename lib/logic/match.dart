@@ -145,6 +145,15 @@ class MatchLeg {
       MatchLeg(DateTime.parse(j['u'] as String), [...Holding.listFromJson(j['h'])], (j['c'] as num).toDouble());
 }
 
+/// Depot eines Spielers im Match: aktueller Bestand, Bargeld und Gebühren (Anteile am Startkapital)
+/// und die früheren Abschnitte. Ohne Angaben: kein Depot gesetzt, alles Bargeld.
+class MatchDepot {
+  final List<Holding> holdings;
+  final double cash, fee;
+  final List<MatchLeg> legs;
+  const MatchDepot({this.holdings = const [], this.cash = 1, this.fee = 0, this.legs = const []});
+}
+
 class Match {
   final String id;
   final String opponent;
@@ -156,6 +165,15 @@ class Match {
   /// Aktueller Bestand: je Wert Stückzahl × Kurs bei Match-Start / Startkapital (zum Start = Gewicht).
   final List<Holding> mine;
   final List<Holding> theirs;
+
+  /// Nur gegen echte Spieler: Bargeld, Gebühren (Anteile am Startkapital) und frühere Abschnitte des Gegners
+  /// sowie sein Profil (Zeile aus my_matches), damit Bild, Rahmen und Punkte stimmen.
+  final double theirCash, theirFee;
+
+  /// Startkapital des Gegners in Euro (Bots: die Basis; ältere Matches ohne Angabe: wie meins).
+  final double oppCapital;
+  final List<MatchLeg> theirLegs;
+  final Map<String, dynamic>? rival;
 
   /// Bargeld als Anteil am Startkapital (null: alles, was zum Start nicht investiert war).
   final double? cashShare;
@@ -177,6 +195,11 @@ class Match {
     this.capital = matchCapital,
     required this.mine,
     required this.theirs,
+    double? oppCapital,
+    this.theirCash = 0,
+    this.theirFee = 0,
+    this.theirLegs = const [],
+    this.rival,
     this.cashShare,
     this.legs = const [],
     this.freeOrdersLeft = freeOrdersPerMatch,
@@ -185,13 +208,17 @@ class Match {
     this.finalMine,
     this.finalTheirs,
     this.finalBench,
-  });
+  }) : oppCapital = oppCapital ?? capital;
 
   DateTime get end => start.add(const Duration(hours: matchHours));
 
   /// Bargeld-Anteil am Startkapital.
   double get cash => cashShare ?? (1 - mine.fold<double>(0, (a, h) => a + h.weight)).clamp(0.0, 1.0);
   bool get settled => settledLp != null;
+
+  /// Match gegen einen echten Spieler: liegt auf dem Server, beide Seiten rechnen mit denselben Depots.
+  bool get isDuel => rival != null;
+  MatchDepot get theirDepot => MatchDepot(holdings: theirs, cash: theirCash, fee: theirFee, legs: theirLegs);
 
   /// Seit dem Match-Start wurde noch nie etwas gekauft: alles liegt als Bargeld im Depot.
   bool get noDepot => mine.isEmpty && legs.isEmpty;
@@ -217,6 +244,8 @@ class Match {
 
   Match copyWith({
     List<Holding>? mine,
+    MatchDepot? theirDepot,
+    Map<String, dynamic>? rival,
     double? cashShare,
     List<MatchLeg>? legs,
     int? freeOrdersLeft,
@@ -234,7 +263,12 @@ class Match {
     start: start,
     capital: capital,
     mine: mine ?? this.mine,
-    theirs: theirs,
+    theirs: theirDepot?.holdings ?? theirs,
+    oppCapital: oppCapital,
+    theirCash: theirDepot?.cash ?? theirCash,
+    theirFee: theirDepot?.fee ?? theirFee,
+    theirLegs: theirDepot?.legs ?? theirLegs,
+    rival: rival ?? this.rival,
     cashShare: cashShare ?? this.cashShare,
     legs: legs ?? this.legs,
     freeOrdersLeft: freeOrdersLeft ?? this.freeOrdersLeft,
@@ -253,8 +287,10 @@ class Match {
     if (opponentMatches > 0) 'om': opponentMatches,
     's': start.toIso8601String(),
     if (capital != matchCapital) 'c': capital,
+    if (oppCapital != capital) 'oc': oppCapital,
     'm': mine.map((h) => h.toJson()).toList(),
     't': theirs.map((h) => h.toJson()).toList(),
+    if (rival != null) ...{'rv': rival, 'tc': theirCash, 'tf': theirFee, 'tl': theirLegs.map((l) => l.toJson()).toList()},
     if (cashShare != null) 'cs': cashShare,
     if (legs.isNotEmpty) 'lg': legs.map((l) => l.toJson()).toList(),
     'f': freeOrdersLeft,
@@ -277,6 +313,11 @@ class Match {
     capital: (j['c'] as num?)?.toDouble() ?? matchCapital,
     mine: _h(j['m']),
     theirs: _h(j['t']),
+    oppCapital: (j['oc'] as num?)?.toDouble(),
+    theirCash: (j['tc'] as num?)?.toDouble() ?? 0,
+    theirFee: (j['tf'] as num?)?.toDouble() ?? 0,
+    theirLegs: [for (final e in (j['tl'] as List? ?? const [])) MatchLeg.fromJson(Map<String, dynamic>.from(e as Map))],
+    rival: j['rv'] == null ? null : Map<String, dynamic>.from(j['rv'] as Map),
     cashShare: (j['cs'] as num?)?.toDouble(),
     legs: [for (final e in (j['lg'] as List? ?? const [])) MatchLeg.fromJson(Map<String, dynamic>.from(e as Map))],
     freeOrdersLeft: (j['f'] as num).toInt(),
