@@ -201,6 +201,9 @@ class AppState extends ChangeNotifier {
     final seen = _prefs!.getString('seasonSeen');
     final now = seasonId;
     if (seen == now) return null;
+    // Erst abrechnen, wenn auch die Duelle vom letzten Abend gewertet sind (dafür braucht es den Server, höchstens einen Tag lang)
+    final n = DateTime.now();
+    if (matches.any((m) => m.isDuel && !m.settled && m.isOver(n) && m.season.id == seen && n.isBefore(m.end.add(const Duration(days: 1))))) return null;
     await _prefs!.setString('seasonSeen', now);
     // Umstellung von Monats- auf Wochensaisons: die alte Monatssaison nicht mehr abrechnen.
     if (seen == null || !seen.contains('-W')) return null;
@@ -272,6 +275,8 @@ class AppState extends ChangeNotifier {
     final seen = _prefs?.getString('seasonSeen');
     if (seen != null && seen != seasonId) await settleMatches();
     final g0 = group;
+    // Die alte Woche wartet noch auf den Server: so lange in der alten Gruppe bleiben, sonst ginge ihre Abrechnung verloren
+    if (seen != null && seen != seasonId && g0 != null && g0.season == seen && _prefs?.getString('seasonSeen') == seen) return g0;
     LeagueGroup g;
     try {
       g = await league.join(tier, current: g0);
@@ -325,7 +330,7 @@ class AppState extends ChangeNotifier {
     var mine = 0;
     final bots = <String, int>{};
     for (final m in matches) {
-      if (m.settled || m.isOver() || currentSeason(m.end).id != g.season) continue;
+      if (m.settled || m.isOver() || m.season.id != g.season) continue;
       final (a, b, c) = matchPaths(m);
       final me = a.length == 1 ? 0 - m.feesPaid / m.capital : a.last;
       final sc = projectMatch(m, me, b.last, c.last);
@@ -749,16 +754,13 @@ class AppState extends ChangeNotifier {
   String get seasonId => currentSeason().id;
   List<Match> get activeMatches => matches.where((m) => !m.settled).toList();
 
-  /// Heute begonnene Matches (Kalendertag). Höchstens [maxActiveMatches] pro Tag.
-  int get matchesToday {
-    final n = DateTime.now();
-    return matches.where((m) => m.start.year == n.year && m.start.month == n.month && m.start.day == n.day).length;
-  }
+  /// Gerade laufende Matches. Höchstens [maxActiveMatches] gleichzeitig.
+  int get runningMatches => matches.where((m) => !m.settled && !m.isOver()).length;
 
-  bool get canStartMatch => matchesToday < maxActiveMatches;
-  String get _dailyLimitText => tr(
-    'Du hast heute schon $maxActiveMatches Matches gestartet. Morgen geht es weiter.',
-    'You already started $maxActiveMatches matches today. More tomorrow.',
+  bool get canStartMatch => runningMatches < maxActiveMatches;
+  String get _limitText => tr(
+    'Du hast schon $maxActiveMatches laufende Matches. Sobald eins endet, kannst du ein neues starten.',
+    'You already have $maxActiveMatches running matches. Once one ends, you can start a new one.',
   );
 
   /// Liga-Punkte der laufenden Saison inkl. Fondshaus-Startbonus.
@@ -875,13 +877,13 @@ class AppState extends ChangeNotifier {
   /// So lange wird nach einem echten Gegner gesucht, danach kommt ein Bot.
   static const humanSearchTime = Duration(seconds: 15);
 
-  /// Gegnersuche: Sobald ein Gegner gefunden ist, steht das Match und die 24 Stunden laufen,
+  /// Gegnersuche: Sobald ein Gegner gefunden ist, steht das Match und die Zeit läuft (siehe matchEnd),
   /// egal ob danach ein Depot gewählt wird. Bis dahin liegt alles als Bargeld im Depot (0 % Rendite).
   /// Erst echte Spieler über den Server (höchstens [humanSearchTime]), dann ein Bot mit ähnlicher Stärke.
   /// [cancelled]: Suche abgebrochen, dann entsteht kein Match (außer der Server hat im selben Moment gelost).
   /// Liefert den Gegner und die ID des neuen Matches oder einen Fehlertext, nach Abbruch nichts davon.
   Future<({Player? opponent, String? matchId, String? error})> findMatchOpponent({bool Function()? cancelled, Duration minSearch = Duration.zero}) async {
-    if (!canStartMatch) return (opponent: null, matchId: null, error: _dailyLimitText);
+    if (!canStartMatch) return (opponent: null, matchId: null, error: _limitText);
     final min = Future<void>.delayed(minSearch);
     final duel = await _searchHuman(cancelled);
     if (minSearch > Duration.zero) await min;
@@ -985,6 +987,7 @@ class AppState extends ChangeNotifier {
       // Eigene Käufe, die der Server beim Abruf noch nicht kannte, nicht zurückdrehen
       final own = r.mine.legs.length >= m.legs.length;
       matches[i] = m.copyWith(
+        endsAt: r.end,
         mine: own ? r.mine.holdings : null,
         cashShare: own ? r.mine.cash : null,
         legs: own ? r.mine.legs : null,
@@ -1037,7 +1040,7 @@ class AppState extends ChangeNotifier {
 
   /// Startet direkt ein Match mit fertigem Depot (Testlabor, „Im Match nutzen“).
   Future<String?> startMatch(List<Holding> holdings) async {
-    if (!canStartMatch) return _dailyLimitText;
+    if (!canStartMatch) return _limitText;
     await _createMatch(findOpponent(_meAsPlayer, const []), holdings);
     return null;
   }
@@ -1102,6 +1105,7 @@ class AppState extends ChangeNotifier {
       opponentIsBot: opp.isBot,
       opponentMatches: opp.matchesPlayed,
       start: start,
+      endsAt: server?.end ?? matchEnd(start),
       capital: capital,
       mine: server?.mine.holdings ?? holdings,
       cashShare: server?.mine.cash,
@@ -1211,7 +1215,7 @@ class AppState extends ChangeNotifier {
     ];
     final g = group;
     // Platz vorher und nachher nur, wenn alle Matches zur Saison der Gruppe gehören
-    final sameSeason = g != null && due.every((m) => currentSeason(m.end).id == g.season);
+    final sameSeason = g != null && due.every((m) => m.season.id == g.season);
     final before = sameSeason && due.isNotEmpty ? statusNow(live: false) : null;
     final entries = <ReportEntry>[];
     final finished = <String>[];
@@ -1219,7 +1223,7 @@ class AppState extends ChangeNotifier {
       // älteste zuerst (neue Matches stehen vorne in der Liste)
       final (me, opp, bench) = await matchReturns(m);
       final i = matches.indexWhere((x) => x.id == m.id); // ein Abgleich kann inzwischen ein Match eingefügt haben
-      final sid = currentSeason(m.end).id;
+      final sid = m.season.id;
       final bailout = (bailoutsUsed[sid] ?? 0) < perks.bailoutsPerSeason && me < opp - Lp.drawBand;
       final sc = scoreMatch(myReturn: me, oppReturn: opp, benchReturn: bench, perks: perks, streakBefore: winStreak, bailout: bailout, portBonus: m.portBonus);
       if (bailout) bailoutsUsed[sid] = (bailoutsUsed[sid] ?? 0) + 1;
@@ -1323,6 +1327,11 @@ class AppState extends ChangeNotifier {
     }
     for (final id in finished) {
       unawaited(duelService?.finish(id).then((_) {}, onError: (_) {})); // klappt es nicht, meldet es der nächste Abgleich
+    }
+    // Matches vom letzten Abend: Endstand noch an die alte Gruppe melden, bevor die neue Woche beginnt
+    if (entries.isNotEmpty && g != null && g.season != seasonId) {
+      final lp = perks.seasonStartBonus + (seasonLp[g.season] ?? 0);
+      unawaited(league.report(g, lp, seasonRecord[g.season] ?? const [0, 0, 0]).then((_) {}, onError: (_) {}));
     }
     // Saisonende erst jetzt: die eben abgerechneten Matches zählen noch für die alte Woche
     final season = _prefs != null ? await _rollSeason() : null;

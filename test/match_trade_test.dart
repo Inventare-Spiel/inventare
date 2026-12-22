@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inventare/logic/intraday.dart';
 import 'package:inventare/logic/match.dart';
+import 'package:inventare/logic/match_series.dart';
 import 'package:inventare/models.dart';
 import 'package:inventare/state/app_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -72,7 +73,7 @@ void main() {
     final m = app.matches.single;
     expect(m.id, res.matchId);
     expect(m.noDepot, isTrue);
-    expect(app.matchesToday, 1, reason: 'zählt sofort fürs Tageslimit');
+    expect(app.runningMatches, 1, reason: 'belegt sofort einen der 5 Plätze');
     // Depot erst 5 Stunden später gewählt: kein rückwirkender Gewinn, keine Kosten
     app.matches[0] = Match(
       id: m.id,
@@ -89,11 +90,34 @@ void main() {
     expect(set.feesPaid, 0);
     expect(Match.fromJson(set.toJson()).noDepot, isFalse);
     expect(await app.setMatchDepot(m.id, const [Holding('BTC', 1)]), isNotNull);
-    // Fünftes Match des Tages: Die Depot-Wahl klappt, eine sechste Suche nicht
+    // Fünftes laufendes Match: Die Depot-Wahl klappt, eine sechste Suche nicht
     while (app.canStartMatch) {
       await app.findMatchOpponent();
     }
     expect(await app.setMatchDepot(app.matches.first.id, const [Holding('IWDA', 1)]), isNull);
     expect((await app.findMatchOpponent()).error, isNotNull);
+  });
+
+  test('Match vor Liga-Ende: endet mit der Liga und zählt noch für diese Saison', () {
+    // Sonntag, 27.12.2026, 23:50 Uhr: noch 10 Minuten
+    final late = DateTime(2026, 12, 27, 23, 50);
+    expect(matchEnd(late), DateTime(2026, 12, 28));
+    expect(matchEnd(DateTime(2026, 12, 22, 15)), DateTime(2026, 12, 23, 15));
+    final m = Match(id: 's', opponent: 'X', start: late, endsAt: matchEnd(late), mine: const [Holding('BTC', 1)], theirs: const []);
+    expect(m.season.id, '2026-W52');
+    expect(m.isOver(DateTime(2026, 12, 28)), isTrue);
+    expect(m.progress(DateTime(2026, 12, 27, 23, 55)), .5);
+    final back = Match.fromJson(m.toJson());
+    expect(back.end, m.end);
+    expect(back.season.id, m.season.id);
+    // Nach dem Ende bewegt sich nichts mehr, und das Diagramm reicht bis zum Rand
+    final app = AppState();
+    final paths = app.matchPaths(m, DateTime(2026, 12, 28, 12));
+    expect(paths.$1.length, 3);
+    expect(matchSeries(m, paths, ChartRange.match).nowX, 1);
+    // Ältere Matches ohne Angabe behalten ihre 24 Stunden und zählen für die Woche, in der sie enden
+    final old = Match(id: 'o', opponent: 'X', start: late, mine: const [], theirs: const []);
+    expect(old.end, DateTime(2026, 12, 28, 23, 50));
+    expect(old.season.id, '2026-W53');
   });
 }

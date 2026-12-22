@@ -6,7 +6,7 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
 
 ## Spielprinzip
 
-- **Matches:** 1-gegen-1, 30 Tage, höchstens 5 gleichzeitig, 10.000 € virtuelles Startkapital zu aktuellen Kursen.
+- **Matches:** 1-gegen-1, 24 Stunden, höchstens 5 gleichzeitig, 10.000 € virtuelles Startkapital zu aktuellen Kursen.
   Handeln jederzeit: 3 Gratis-Orders pro Match, danach 1 € pro Order wie beim Neobroker, dazu ein kleiner Spread (0,02 % bei ETFs und Aktien, 0,05 % bei Krypto). Nicht investiertes Geld bleibt als Bargeld im Depot (0 % Rendite).
 - **Punkte pro Match:**
   - Sieg: +500 LP, dazu +100 je 0,5 Prozentpunkte Vorsprung (höchstens +500).
@@ -78,10 +78,12 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
 - **Saisonhistorie und Punkte-Analyse:** alle beendeten Matches mit Punkten (Tipp öffnet die Analyse); im Profil die Aufteilung der Punkte, absolut oder relativ.
 - **Insel-Hinweise:** Bezahlbare, freigeschaltete Gebäude leuchten beim Öffnen der Insel und nach einem Ausbau kräftig auf, danach sanfter Schimmer. Zoom per Fingern oder Knöpfen.
 - **Gegnersuche:** "Gegner suchen" öffnet einen Ladeschirm mit Radar-Animation, danach die Zuteilung im VS-Stil
-  (lib/screens/matchmaking.dart). Sobald ein Gegner gefunden ist, steht das Match und zählt fürs Tageslimit, auch wenn man
+  (lib/screens/matchmaking.dart). Sobald ein Gegner gefunden ist, steht das Match und belegt einen der 5 Plätze, auch wenn man
   rausgeht: Ohne Depot-Wahl bleibt das Startkapital Bargeld (0 %), handeln geht im Match weiter. Abbrechen geht nur während der Suche.
   Das gewählte Depot zählt ab dem Moment der Wahl (AppState.setMatchDepot). Gesucht wird zuerst in der eigenen Liga mit möglichst ähnlichen LP.
   Erfahrene Gegner bringen extra XP: ab 100 gespielten Matches +15 XP, ab 300 Matches +30 XP.
+- **Liga-Ende:** Mit der Liga (Sonntag um Mitternacht) enden alle laufenden Matches und zählen noch für diese Saison, man kann also bis
+  zuletzt eines starten (`matchEnd` in lib/logic/match.dart, für echte Duelle `match_end` in supabase/migrations/0007_liga_ende.sql).
 - **Echte Duelle** (lib/data/duels.dart, supabase/migrations/0006_echte_duelle.sql): Die App fragt bis zu 15 Sekunden den Server,
   danach kommt ein Bot. Der Server lost feste Paare: erst dieselbe Liga mit höchstens 300 LP Abstand, nach 5 Sekunden die ganze Liga,
   nach 10 Sekunden auch die Nachbarliga. Match und beide Depots liegen auf dem Server. Käufe zählen erst, wenn er sie gespeichert hat

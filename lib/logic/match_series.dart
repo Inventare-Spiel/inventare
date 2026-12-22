@@ -3,7 +3,7 @@ import 'dart:math';
 import 'intraday.dart';
 import 'match.dart';
 
-/// Zeitfenster für das Renditediagramm im Match (ein Match dauert einen Tag).
+/// Zeitfenster für das Renditediagramm im Match (ein Match dauert einen Tag, vor Liga-Ende kürzer).
 enum ChartRange { hour, six, match }
 
 /// Ein Kursverlauf im Match: Rendite in Prozent (0.012 = +1,2 %) je Zeitpunkt,
@@ -21,7 +21,8 @@ const _perHour = Intraday.stepsPerHour; // 5-Minuten-Werte
 /// Diagramm aus den Tagesverläufen [paths] (ich, Gegner, Welt-ETF), je 5 Minuten seit Match-Start
 /// bis jetzt (siehe AppState.matchPaths).
 MatchSeries matchSeries(Match m, (List<double>, List<double>, List<double>) paths, ChartRange range, {String lang = 'de'}) {
-  const total = matchHours * _perHour;
+  final total = max(1, m.minutes ~/ Intraday.stepMinutes);
+  final half = m.minutes ~/ 2;
   final de = lang != 'en';
   final nowIdx = min(total, paths.$1.length - 1);
   final ps = [paths.$1, paths.$2, paths.$3];
@@ -30,7 +31,12 @@ MatchSeries matchSeries(Match m, (List<double>, List<double>, List<double>) path
   final (win, ticks) = switch (range) {
     ChartRange.hour => (_perHour, de ? ['−60 Min.', '−30 Min.', 'jetzt'] : ['−60 min', '−30 min', 'now']),
     ChartRange.six => (6 * _perHour, de ? ['−6 Std.', '−3 Std.', 'jetzt'] : ['−6 h', '−3 h', 'now']),
-    ChartRange.match => (total, de ? ['Start', '12 Std.', 'Ende'] : ['Start', '12 h', 'End']),
+    ChartRange.match => (
+      total,
+      de
+          ? ['Start', half >= 60 ? '${(half / 60).round()} Std.' : '$half Min.', 'Ende']
+          : ['Start', half >= 60 ? '${(half / 60).round()} h' : '$half min', 'End'],
+    ),
   };
   final full = range == ChartRange.match;
   final from = full ? 0 : max(0, nowIdx - win);

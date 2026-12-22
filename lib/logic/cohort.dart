@@ -58,8 +58,8 @@ class BotStanding {
 /// Die Bots spielen echte Matches gegeneinander: Jeder Bot startet jeden Tag einige Matches
 /// (je nach Liga, siehe [botMatchesPerDay]), und je zwei Bots der Gruppe treten gegeneinander an.
 /// Beide Seiten bekommen ihr Ergebnis nach denselben Punkteregeln wie echte Spieler (scoreMatch):
-/// Sieg des einen ist Niederlage des anderen. Ein Match zählt erst, wenn es nach 24 Stunden beendet
-/// ist und vor Saisonende fertig wird, also nie vor dem zweiten Tag.
+/// Sieg des einen ist Niederlage des anderen. Ein Match zählt erst, wenn es beendet ist:
+/// nach 24 Stunden, spätestens mit der Liga.
 List<BotStanding> groupBots(LeagueGroup g, int count, {DateTime? at}) {
   final t = at ?? DateTime.now();
   // Bis zur Minute genau zwischengespeichert: Liga-Seite und Profil fragen oft nach
@@ -99,13 +99,12 @@ List<BotStanding> groupBots(LeagueGroup g, int count, {DateTime? at}) {
       final j = slots.indexWhere((x) => x != a);
       final b = j < 0 ? null : slots.removeAt(j); // null: Gegner außerhalb der Gruppe
       final started = DateTime(g.startDay.year, g.startDay.month, g.startDay.day + d, 7 + dr.nextInt(16), dr.nextInt(60));
-      final ends = started.add(const Duration(hours: matchHours));
+      final ends = matchEnd(started); // spätestens mit der Liga, wie bei echten Spielern
       // Renditen: gemeinsamer Markt (Welt-ETF) plus Stärke und Zufall je Depot
       final bench = (dr.nextDouble() - 0.45) * 0.02;
       final ra = bench + skill[a] + (dr.nextDouble() - 0.5) * 0.016;
       final rb = bench + (b == null ? 0 : skill[b]) + (dr.nextDouble() - 0.5) * 0.016;
-      // zählt nur, wenn es vor Saisonende fertig ist (wie bei echten Spielern)
-      if (ends.isAfter(g.end) || !started.isBefore(t)) continue;
+      if (!started.isBefore(t)) continue;
       if (ends.isAfter(t)) {
         // läuft noch: Zwischenstand als Live-Prognose, die Renditen wachsen mit der verstrichenen Zeit
         final f = sqrt(t.difference(started).inMinutes / (matchHours * 60));
@@ -113,8 +112,10 @@ List<BotStanding> groupBots(LeagueGroup g, int count, {DateTime? at}) {
         if (b != null) live[b] += scoreMatch(myReturn: rb * f, oppReturn: ra * f, benchReturn: bench * f).total;
         continue;
       }
-      add(a, scoreMatch(myReturn: ra, oppReturn: rb, benchReturn: bench));
-      if (b != null) add(b, scoreMatch(myReturn: rb, oppReturn: ra, benchReturn: bench));
+      // Mit der Liga verkürzte Matches bewegen sich entsprechend weniger
+      final f = sqrt(ends.difference(started).inMinutes / (matchHours * 60));
+      add(a, scoreMatch(myReturn: ra * f, oppReturn: rb * f, benchReturn: bench * f));
+      if (b != null) add(b, scoreMatch(myReturn: rb * f, oppReturn: ra * f, benchReturn: bench * f));
     }
   }
   final out = [for (var b = 0; b < count; b++) BotStanding(bots[b], lp[b], rec[b], live: live[b])];
