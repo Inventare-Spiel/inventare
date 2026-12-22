@@ -94,6 +94,21 @@ void main() {
     });
   }
 
+  test('Flugzeug und Möwen werden mit der Tageszeit dunkler', () {
+    addTearDown(() => IslandSky.light = Daylight.noon);
+    double at(int h, [int m = 0]) {
+      IslandSky.light = IslandSky.daylight(DateTime(2026, 12, 21, h, m));
+      return IslandSky.lit(Colors.white).computeLuminance();
+    }
+
+    expect(at(12), closeTo(1, .001));
+    final steps = [at(12), at(16), at(17), at(18), at(23)];
+    for (var i = 1; i < steps.length; i++) {
+      expect(steps[i], lessThanOrEqualTo(steps[i - 1]));
+    }
+    expect(steps.last, lessThan(.2));
+  });
+
   test('Nieselregen: zarte Wolken, ohne Schauer und Sturm', () {
     final t = _at('drizzle');
     expect(IslandSky.drizzle(t), 1);

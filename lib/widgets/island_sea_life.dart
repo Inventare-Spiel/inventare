@@ -114,7 +114,7 @@ class SeaLife {
     final now = _planeNow(t);
     if (now == null) return;
     final (g, ang, _) = now;
-    _inGridPlane(c, _tile(g) + const Offset(10, 6), ang, () => c.drawPath(_planeShape(), _fill(Colors.black.withValues(alpha: .13))));
+    _inGridPlane(c, _tile(g) + const Offset(10, 6), ang, () => c.drawPath(_planeShape(), _fill(Colors.black.withValues(alpha: .13 * (1 - .7 * IslandSky.night)))));
   }
 
   static void drawPlane(Canvas c, double t) {
@@ -123,35 +123,46 @@ class SeaLife {
     final (g, ang, ud) = now;
     final n = (t / planeCycle).floor();
     final lift = const Offset(0, -planeAlt);
+    // Farben im Licht der Tageszeit, wie der Rest der Insel
+    final night = IslandSky.night, trail = IslandSky.lit(Colors.white);
     // Kondensstreifen hinter beiden Triebwerken, in der Flugebene
     final side = Offset(-math.sin(ang), math.cos(ang)) * .14;
     for (final sd in [-1.0, 1.0]) {
       const steps = 16;
       for (var i = 0; i < steps; i++) {
         final a = _planeGrid(math.max(0, ud.dx - i * .011), ud.dy, n).$1, b = _planeGrid(math.max(0, ud.dx - (i + 1) * .011), ud.dy, n).$1;
-        c.drawLine(_tile(a + side * sd) + lift, _tile(b + side * sd) + lift, _stroke(Colors.white.withValues(alpha: .6 * (1 - i / steps)), 1.2 + i * .14));
+        c.drawLine(_tile(a + side * sd) + lift, _tile(b + side * sd) + lift, _stroke(trail.withValues(alpha: (.6 - .3 * night) * (1 - i / steps)), 1.2 + i * .14));
       }
     }
     final at = _tile(g) + lift;
     final shape = _planeShape();
     // Rumpf-Unterseite (etwas tiefer), dann Oberseite
-    _inGridPlane(c, at + const Offset(0, 1.6), ang, () => c.drawPath(shape, _fill(const Color(0xFF94A3B8))));
+    _inGridPlane(c, at + const Offset(0, 1.6), ang, () => c.drawPath(shape, _fill(IslandSky.lit(const Color(0xFF94A3B8)))));
     _inGridPlane(c, at, ang, () {
-      c.drawPath(shape, _fill(const Color(0xFFF8FAFC)));
-      c.drawPath(shape, _stroke(const Color(0xFF64748B), .5));
-      c.drawRect(const Rect.fromLTRB(-9, -.4, 5.5, .4), _fill(const Color(0xFFEF4444)));
+      c.drawPath(shape, _fill(IslandSky.lit(const Color(0xFFF8FAFC))));
+      c.drawPath(shape, _stroke(IslandSky.lit(const Color(0xFF64748B)), .5));
+      c.drawRect(const Rect.fromLTRB(-9, -.4, 5.5, .4), _fill(IslandSky.lit(const Color(0xFFEF4444))));
       c.drawPath(
         Path()
           ..moveTo(-10.4, -.9)
           ..lineTo(-12.6, 0)
           ..lineTo(-10.4, .9)
           ..close(),
-        _fill(const Color(0xFFEF4444)),
+        _fill(IslandSky.lit(const Color(0xFFEF4444))),
       );
-      c.drawCircle(const Offset(6.2, 0), .9, _fill(const Color(0xFF1E3A8A)));
-      if ((t * 1.5) % 1 < .15) {
-        c.drawCircle(const Offset(-3.8, 9.6), 1.1, _fill(const Color(0xFFEF4444)));
-        c.drawCircle(const Offset(-3.8, -9.6), 1.1, _fill(const Color(0xFF22C55E)));
+      c.drawCircle(const Offset(6.2, 0), .9, _fill(IslandSky.lit(const Color(0xFF1E3A8A))));
+      // Kabinenlicht und Positionslichter: leuchten umso stärker, je dunkler es ist
+      if (night > .02) {
+        for (var i = 0; i < 6; i++) {
+          c.drawCircle(Offset(-6.5 + i * 2.1, 1.1), .4, _fill(const Color(0xFFFFE9A8).withValues(alpha: .9 * night)));
+        }
+      }
+      final blink = (t * 1.5) % 1 < .15;
+      for (final (y, col) in [(9.6, const Color(0xFFEF4444)), (-9.6, const Color(0xFF22C55E))]) {
+        final o = Offset(-3.8, y), a = blink ? 1.0 : .55 * night;
+        if (a < .02) continue;
+        if (night > .02) c.drawCircle(o, 3.2, _fill(col.withValues(alpha: .3 * a * night)));
+        c.drawCircle(o, 1.1, _fill(col.withValues(alpha: a)));
       }
     });
   }
@@ -181,8 +192,8 @@ class SeaLife {
         ..quadraticBezierTo(p.dx - 2.4, p.dy - 2.4 - 1.4 * f, p.dx, p.dy)
         ..quadraticBezierTo(p.dx + 2.4, p.dy - 2.4 - 1.4 * f, p.dx + 5, p.dy - 1.6 * f);
       c.drawCircle(p + const Offset(4, 18), 1.4, _fill(Colors.black.withValues(alpha: .07)));
-      c.drawPath(wing, _stroke(const Color(0xFF475569), 1.5));
-      c.drawPath(wing, _stroke(Colors.white, .9));
+      c.drawPath(wing, _stroke(IslandSky.lit(const Color(0xFF475569)), 1.5));
+      c.drawPath(wing, _stroke(IslandSky.lit(Colors.white), .9));
     }
   }
 
