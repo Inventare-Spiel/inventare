@@ -283,12 +283,12 @@ class IslandPainter extends CustomPainter {
   final bool sea;
   final Rect? seaArea;
   final bool worldPortOpen;
-  final (double, double) daylight; // Dunkelheit, Abendrot
+  final Daylight daylight;
   IslandPainter({
     this.sea = true,
     this.seaArea,
     this.worldPortOpen = false,
-    this.daylight = (0, 0),
+    this.daylight = Daylight.noon,
     this.dpr = 2,
     required this.sprites,
     required this.sel,
@@ -327,8 +327,11 @@ class IslandPainter extends CustomPainter {
       );
     }
     IslandSky.area = seaArea ?? IslandSky.defaultArea;
-    IslandSky.night = daylight.$1;
-    IslandSky.warm = daylight.$2;
+    IslandSky.light = daylight;
+    if (sea) {
+      IslandSky.drawWaterLight(canvas);
+      IslandSky.drawMoonSheen(canvas, t);
+    }
     // Festland an den Ecken: nur, wenn der Meeresbereich so weit reicht (grob gerastert, es ist weit weg)
     if (sea && seaArea != null) {
       for (final e in IslandSky.mainland.entries) {
@@ -344,7 +347,10 @@ class IslandPainter extends CustomPainter {
     }
     final base = _pics['assets/island/base.svg'];
     if (base != null) _drawSvg(canvas, 'assets/island/base.svg', base, k * dpr);
-    if (sea) IslandSky.drawWaves(canvas, t);
+    if (sea) {
+      IslandSky.drawWaves(canvas, t);
+      IslandSky.drawSunGlints(canvas, t);
+    }
     for (final b in upgradable) {
       _glow(canvas, b, _flash);
     }
@@ -384,7 +390,8 @@ class IslandPainter extends CustomPainter {
     IslandSky.drawDolphin(canvas, t);
     // Tageszeit: Abdunklung, dann alles, was nachts leuchtet
     IslandSky.drawDaylight(canvas);
-    if (IslandSky.night > .05) {
+    if (sea) IslandSky.drawMoonGlints(canvas, t);
+    if (IslandSky.night > .01) {
       for (final s in sprites) {
         final anims = BuildingAnims.forPath(s.$3);
         if (anims == null) continue;
@@ -392,13 +399,13 @@ class IslandPainter extends CustomPainter {
         canvas.save();
         canvas.translate(o.dx - 50 * IslandView.sc, o.dy - 90 * IslandView.sc);
         canvas.scale(IslandView.sc);
-        BuildingAnims.drawLights(canvas, anims, t);
+        BuildingAnims.drawLights(canvas, anims, t, IslandSky.night);
         canvas.restore();
       }
       IslandSky.drawLampGlow(canvas);
       IslandLife.drawHeadlights(canvas, t);
+      if (sea && worldPortOpen && seaArea != null) IslandSky.drawPortGlow(canvas);
     }
-    if (sea) IslandSky.drawMoon(canvas, t);
     IslandSky.drawBeacon(canvas, t);
     IslandSky.drawWeather(canvas, t, dim: sea);
     if (sea) SeaLife.drawAir(canvas, t);
