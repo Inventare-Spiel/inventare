@@ -133,6 +133,9 @@ MatchScore scoreMatch({
     xp += MatchRewards.xpBench;
     bricks += MatchRewards.bricksBench;
   }
+  if (perks.matchPoints > 0) {
+    lines.add(ScoreLine('Parlament: Fördermittel', 'Parliament: subsidies', perks.matchPoints, fromBuilding: true));
+  }
   return MatchScore(outcome, lines, xp, bricks);
 }
 
