@@ -211,11 +211,18 @@ void main() {
     test('Neobroker: 1 € pro Order plus kleiner Spread, Handelssaal-Rabatt bleibt', () {
       final plan = planRebalance(from: const [], to: const [Holding('BTC', 1)], value: 1000, classOf: cls, freeLeft: 0, discount: .2);
       expect(plan.fees, closeTo(0.8, 1e-9));
-      expect(plan.spread, closeTo(4, 1e-9), reason: '0,4 % Krypto-Spread');
+      expect(plan.spread, closeTo(0.5, 1e-9), reason: '0,05 % Krypto-Spread');
       final big = planRebalance(from: const [], to: const [Holding('IWDA', 1)], value: 10000, classOf: cls, freeLeft: 0);
-      expect(big.total, closeTo(6, 1e-9), reason: '1 € Gebühr + 0,05 % ETF-Spread');
+      expect(big.total, closeTo(3, 1e-9), reason: '1 € Gebühr + 0,02 % ETF-Spread');
       final free = planRebalance(from: const [], to: const [Holding('IWDA', 1)], value: 10000, classOf: cls, freeLeft: 1);
-      expect(free.total, closeTo(5, 1e-9), reason: 'Gratis-Order spart nur die 1 €');
+      expect(free.total, closeTo(2, 1e-9), reason: 'Gratis-Order spart nur die 1 €');
+    });
+
+    test('Verkauf über 5.000 € kostet in jeder Anlageklasse höchstens 2,50 € Spread', () {
+      for (final c in AssetClass.values) {
+        final plan = planRebalance(from: const [Holding('X', 1)], to: const [], value: 5000, classOf: (_) => c, freeLeft: 1);
+        expect(plan.total, inInclusiveRange(0.01, 2.5 + 1e-9), reason: c.name);
+      }
     });
   });
 
