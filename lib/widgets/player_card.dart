@@ -383,6 +383,7 @@ class _TopPosition extends StatelessWidget {
 }
 
 /// Ein Depot: das eigene ganz, das des Gegners im Match nur so viele größte Positionen, wie der Bankturm (Scouting) erlaubt.
+/// Beim Gegner steht nur, welche Werte es sind: kein Anteil und nicht, wie viele Positionen er insgesamt hat.
 class _CurrentHoldings extends StatelessWidget {
   final String title;
   final List<Holding> holdings;
@@ -394,8 +395,8 @@ class _CurrentHoldings extends StatelessWidget {
     final app = context.app;
     final p = context.pal;
     final sorted = [...holdings]..sort((a, b) => b.weight.compareTo(a.weight));
-    final n = isMe ? sorted.length : app.perks.scoutPositions.clamp(0, sorted.length);
-    final hidden = sorted.length - n;
+    final scout = app.perks.scoutPositions;
+    final n = isMe ? sorted.length : scout.clamp(0, sorted.length);
     return Column(
       key: const Key('currentHoldings'),
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -409,9 +410,10 @@ class _CurrentHoldings extends StatelessWidget {
             contentPadding: EdgeInsets.zero,
             leading: Ticker(sorted[i].symbol, i, size: 30),
             title: Text(assetBySymbol(sorted[i].symbol).name, overflow: TextOverflow.ellipsis),
-            trailing: Text('${(sorted[i].weight * 100).round()} %'),
+            trailing: isMe ? Text('${(sorted[i].weight * 100).round()} %') : null,
           ),
-        if (hidden > 0)
+        // Hängt nur an der Bankturm-Stufe, sonst verriete der Hinweis die Größe des Depots
+        if (!isMe && scout < 3)
           Container(
             key: const Key('holdingsLocked'),
             margin: const EdgeInsets.only(top: 4),
@@ -423,15 +425,12 @@ class _CurrentHoldings extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    n == 0
+                    scout == 0
                         ? app.tr(
                             'Die Positionen deines Gegners siehst du nur mit Scouting. Bau den Bankturm aus: Stufe 1 zeigt die größte Position, Stufe 2 die zwei größten, Stufe 3 die drei größten.',
                             'Your opponent\'s positions are only visible with scouting. Upgrade the bank tower: level 1 shows the largest position, level 2 the two largest, level 3 the three largest.',
                           )
-                        : app.tr(
-                            '$hidden weitere ${hidden == 1 ? 'Position' : 'Positionen'} verborgen. ${n < 3 ? 'Mehr Scouting mit dem nächsten Bankturm-Ausbau.' : ''}',
-                            '$hidden more ${hidden == 1 ? 'position' : 'positions'} hidden. ${n < 3 ? 'More scouting with the next bank tower upgrade.' : ''}',
-                          ),
+                        : app.tr('Mehr Scouting mit dem nächsten Bankturm-Ausbau.', 'More scouting with the next bank tower upgrade.'),
                     style: TextStyle(fontSize: 12, color: p.sub),
                   ),
                 ),
