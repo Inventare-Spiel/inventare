@@ -89,7 +89,8 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   nach 10 Sekunden auch die Nachbarliga. Match und beide Depots liegen auf dem Server. Käufe zählen erst, wenn er sie gespeichert hat
   (mit Serverzeit), und abgerechnet wird erst mit dem letzten Stand beider Depots. Die Rendite rechnet jede App selbst aus diesen
   Daten, das Ergebnis ist darum auf beiden Seiten gleich. Fehlt die SQL-Datei auf dem Server, gibt es wie bisher nur Bots.
-- **Insel-Wetter und Überraschungen** (lib/widgets/island_sky.dart): Wolken, Regen und Sturm mit höheren Wellen wechseln sich ab,
+- **Insel-Wetter und Überraschungen** (lib/widgets/island_sky.dart): Wolken, Nieselregen, Regen und Sturm mit höheren Wellen wechseln sich ab.
+  Das Wetter folgt der Uhr: jede Lage hat 30 Minuten und geht in zwei bis drei Minuten fließend über;
   der Leuchtturm leuchtet ab und zu (bei Regen durchgehend), selten springt ein Delfin. Ab und zu ploppt über dem Containerschiff
   im Hafen eine Münze auf; Antippen gibt 1 Münze (höchstens 1 pro Tag).
 - **Leben ums Meer** (lib/widgets/island_sea_life.dart): Der Leuchtturm steht auf einer eigenen Felsinsel, auf der Badeinsel
@@ -100,7 +101,8 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
 - **Tag und Nacht** nach Uhrzeit des Geräts (Sonnenzeiten grob für Mitteleuropa je nach Jahreszeit): rund zwei Stunden
   Abendrot, danach wird es über zwei Stunden dunkel und morgens ebenso langsam hell. Sonne und Mond sind nie zu sehen, nur ihr
   Licht, das flach von der Seite übers Wasser zur Insel fällt und dessen Richtung langsam wandert. Nachts leuchten Fenster,
-  Straßenlaternen, Autoscheinwerfer, Welthafen und Leuchtturm. Bei Regen sind alle Wolken grau, und es regnet aus
+  Straßenlaternen, Autoscheinwerfer, Welthafen und Leuchtturm. Bei Nieselregen tröpfelt es überall
+  leicht aus zarten Wolken. Bei Regen sind alle Wolken grau, und es regnet aus
   einigen, bei Sturm aus allen. Trocken sind sie hell, höchstens ein paar etwas grauer.
 - **Währung:** goldene Münzen mit Säulen-Prägung (lib/widgets/coin.dart, im Code `bricks`). Alle Gebäude auf Stufe 3 kosten
   zusammen 2.190 Münzen. Die Quellen sind so bemessen, dass das erst um Level 30 herum reicht, mit etwas Überschuss:

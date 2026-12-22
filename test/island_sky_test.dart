@@ -4,7 +4,7 @@ import 'package:inventare/widgets/island.dart';
 import 'package:inventare/widgets/island_sea_life.dart';
 import 'package:inventare/widgets/island_sky.dart';
 
-Future<void> _render(WidgetTester tester, double t, String name, {VoidCallback? onCoin}) async {
+Future<void> _render(WidgetTester tester, double t, String name, {VoidCallback? onCoin, double weather = 0}) async {
   await tester.pumpWidget(
     MaterialApp(
       key: ValueKey(name),
@@ -19,6 +19,7 @@ Future<void> _render(WidgetTester tester, double t, String name, {VoidCallback? 
             onSelect: (_) {},
             onCoin: onCoin,
             clockOffset: t,
+            weather: weather,
           ),
         ),
       ),
@@ -31,12 +32,25 @@ Future<void> _render(WidgetTester tester, double t, String name, {VoidCallback? 
   }
 }
 
+/// Mitte einer Wetterlage.
+double _at(String kind) => (IslandSky.kinds.indexOf(kind) + .5) * IslandSky.weatherCycle;
+
 void main() {
-  test('Wetter wechselt reihum, Sturm und Regen kommen vor', () {
-    final kinds = {for (var t = 0.0; t < 1680; t += 10) IslandSky.weatherKind(t)};
-    expect(kinds, containsAll(['sun', 'clouds', 'rain', 'storm']));
-    expect(IslandSky.clouds(30), 0); // erste Minute eines Zyklus immer klar
-    expect(IslandSky.storm(4 * 300 + 170), greaterThan(.9));
+  test('Wetter: jede Lage hält lange an und geht langsam über', () {
+    const c = IslandSky.weatherCycle;
+    final all = c * IslandSky.kinds.length;
+    final kinds = {for (var t = 0.0; t < all; t += 60) IslandSky.weatherKind(t)};
+    expect(kinds, containsAll(['sun', 'clouds', 'drizzle', 'rain', 'storm']));
+    expect(IslandSky.storm(_at('storm')), 1);
+    expect(all % 86400, isNot(0));
+    expect(86400 % all, isNot(0)); // nicht jeden Tag dasselbe Wetter zur selben Uhrzeit
+    var full = 0;
+    for (var t = 0.0; t < c; t++) {
+      final a = _at('storm') - c / 2 + t;
+      if (IslandSky.storm(a) > .95) full++;
+      expect((IslandSky.storm(a + 1) - IslandSky.storm(a)).abs(), lessThan(.02));
+    }
+    expect(full / 60, greaterThan(20)); // Minuten
   });
 
   test('Delfin, Leuchtturm und Münze sind selten, kommen aber vor', () {
@@ -80,6 +94,14 @@ void main() {
     });
   }
 
+  test('Nieselregen: zarte Wolken, ohne Schauer und Sturm', () {
+    final t = _at('drizzle');
+    expect(IslandSky.drizzle(t), 1);
+    expect(IslandSky.clouds(t), inInclusiveRange(.3, .5));
+    expect(IslandSky.rain(t) + IslandSky.storm(t), 0);
+    expect({for (var i = 0; i < 20; i++) IslandSky.cloudGrey(i, 0, drizzle: true)}.length, 1);
+  });
+
   test('Regen: alle Wolken grau, es regnet aus einigen, im Sturm aus allen', () {
     int wet(double rain, double storm) => [for (var i = 0; i < 26; i++) IslandSky.cloudRain(i, rain, storm)].where((x) => x > 0).length;
     expect(wet(1, 0), inInclusiveRange(5, 10));
@@ -119,8 +141,9 @@ void main() {
     addTearDown(tester.view.reset);
     final coinCycle = List.generate(35, (i) => i).firstWhere(IslandSky.coinCycle);
     var got = 0;
-    await _render(tester, 2 * 300 + 150, 'regen');
-    await _render(tester, 4 * 300 + 170, 'sturm');
+    await _render(tester, 450, 'niesel', weather: _at('drizzle'));
+    await _render(tester, 750, 'regen', weather: _at('rain'));
+    await _render(tester, 1370, 'sturm', weather: _at('storm'));
     final d = List.generate(4000, (i) => i * .5).firstWhere((t) => (IslandSky.dolphin(t)?.$2 ?? 0) > .45);
     await _render(tester, d, 'delfin');
     await _render(tester, 35, 'leuchtturm');

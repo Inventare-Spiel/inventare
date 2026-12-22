@@ -30,7 +30,10 @@ class IslandView extends StatefulWidget {
   /// Antippen der seltenen Bonus-Münze über dem Containerschiff.
   final VoidCallback? onCoin;
 
-  /// Startpunkt der Inselzeit in Sekunden (null = zufällig, damit Wetter und Münzen variieren).
+  /// Feste Wetterzeit in Sekunden (Tests, Vorschau); sonst folgt das Wetter der Uhr.
+  final double? weather;
+
+  /// Startpunkt der Inselzeit in Sekunden (null = zufällig, damit Tiere und Münzen variieren). Fest: ohne [weather] klarer Himmel.
   final double? clockOffset;
 
   /// Meer malen (Verlauf und Schaumkronen). Aus: die Insel schwimmt auf dem Hintergrund der Seite.
@@ -55,6 +58,7 @@ class IslandView extends StatefulWidget {
     this.tabIndex = 2,
     this.onCoin,
     this.clockOffset,
+    this.weather,
     this.worldPortOpen = false,
   });
 
@@ -239,6 +243,7 @@ class _IslandViewState extends State<IslandView> with TickerProviderStateMixin {
                   sea: widget.sea,
                   seaArea: widget.seaArea,
                   worldPortOpen: widget.worldPortOpen,
+                  weather: widget.weather ?? (widget.clockOffset != null ? 0 : DateTime.now().millisecondsSinceEpoch / 1000),
                   daylight: IslandSky.daylight(widget.daytime ?? DateTime.now()),
                   sprites: sprites,
                   sel: sel,
@@ -284,11 +289,13 @@ class IslandPainter extends CustomPainter {
   final Rect? seaArea;
   final bool worldPortOpen;
   final Daylight daylight;
+  final double weather; // Wetterzeit in Sekunden
   IslandPainter({
     this.sea = true,
     this.seaArea,
     this.worldPortOpen = false,
     this.daylight = Daylight.noon,
+    this.weather = 0,
     this.dpr = 2,
     required this.sprites,
     required this.sel,
@@ -328,6 +335,7 @@ class IslandPainter extends CustomPainter {
     }
     IslandSky.area = seaArea ?? IslandSky.defaultArea;
     IslandSky.light = daylight;
+    IslandSky.now = weather;
     if (sea) {
       IslandSky.drawWaterLight(canvas);
       IslandSky.drawMoonSheen(canvas, t);
