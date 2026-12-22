@@ -72,6 +72,37 @@ void main() {
     expect(third.achDone(fire), isTrue);
   });
 
+  test('Noch einmal ansehen: alle Feiern laufen, am Spielstand ändert sich nichts', () async {
+    SharedPreferences.setMockInitialValues(
+      _save({
+        'xp': 900,
+        'bricks': 33,
+        'tier': 'silver',
+        'lessons': ['a', 'b', 'c', 'd', 'e'],
+        'achClaimed': ['scholar'],
+      }),
+    );
+    final app = AppState();
+    await app.init();
+    app.notifyListeners();
+    final p = await SharedPreferences.getInstance();
+    Map<String, Object?> all() => {for (final k in p.getKeys()) k: p.get(k)};
+    final before = all();
+    app.replayAchievement();
+    expect(app.achReady, {'scholar'});
+    app.collectAchievement(scholar);
+    expect(app.achReward!.xpBefore, 900 - scholar.xp);
+    expect(app.celebrations.length, 2);
+    app.dismissAchReward();
+    app.dismissCelebration();
+    app.dismissCelebration();
+    app.collectAchievement(scholar);
+    expect(app.achReward, isNull);
+    expect(app.achReady, isEmpty);
+    expect((app.xp, app.bricks, app.tier.name), (900, 33, 'silver'));
+    expect(all(), before);
+  });
+
   testWidgets('Leuchtenden Erfolg antippen: XP-Leiste steigt, Level-Feier erst danach', (tester) async {
     final before = xpForLevel(4) - 20;
     SharedPreferences.setMockInitialValues(

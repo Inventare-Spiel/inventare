@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
@@ -19,6 +20,10 @@ Future<void> main() async {
   await initializeDateFormatting('en_IE');
   final state = AppState();
   await state.init();
+  if (kIsWeb && Uri.base.queryParameters.containsKey('erfolg-ansehen')) {
+    shellTab.value = 4; // Profil
+    state.replayAchievement();
+  }
   runApp(InventareApp(state: state));
   // Nach dem ersten Bild: von der Lademusik fließend in die Insel-Saga
   WidgetsBinding.instance.addPostFrameCallback((_) => Music.instance.takeOverSplash());
