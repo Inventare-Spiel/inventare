@@ -226,7 +226,7 @@ class AppState extends ChangeNotifier {
     // Liga-Belohnung: wer mitgespielt hat, bekommt Münzen nach Liga und Platz,
     // beim ersten Abschluss in dieser Liga dazu ihren Saison-Rahmen.
     if (finished > 0) {
-      final coins = before.seasonCoins(rank) + perks.seasonEndBonusCoins;
+      final coins = before.seasonCoins(rank) + perks.seasonEndBonusCoins(rec[0]);
       bricks += coins;
       await _prefs!.setInt('bricks', bricks);
       final first = seasonsDone.add(before.name);

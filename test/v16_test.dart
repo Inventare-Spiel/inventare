@@ -65,15 +65,13 @@ void main() {
     }
   });
 
-  test('Parlament: LP für jedes Match, egal wie es ausgeht', () {
-    for (final (lv, lp) in [(0, 0), (1, 4), (2, 8), (3, 12)]) {
-      final p = Perks({'parl': lv});
-      int total(double me, Perks x) => scoreMatch(myReturn: me, oppReturn: .01, benchReturn: .05, perks: x).total;
-      for (final me in [.02, .01, 0.0]) {
-        expect(total(me, p) - total(me, const Perks({})), lp);
-      }
-    }
-    expect(buildingEffect('parl', 3, 'de'), '+12 LP pro Match · +6 Münzen zum Saisonende');
+  test('Parlament: 1 Münze je Stufe für je 2 Siege, keine LP', () {
+    expect([for (final w in [0, 1, 2, 10, 11]) const Perks({'parl': 3}).seasonEndBonusCoins(w)], [0, 0, 3, 15, 15]);
+    expect(const Perks({'parl': 1}).seasonEndBonusCoins(10), 5);
+    expect(const Perks({}).seasonEndBonusCoins(10), 0);
+    int total(Perks x) => scoreMatch(myReturn: .02, oppReturn: .01, benchReturn: .05, perks: x).total;
+    expect(total(const Perks({'parl': 3})), total(const Perks({})));
+    expect(buildingEffect('parl', 3, 'de'), '+3 Münzen je 2 Siege, zum Saisonende');
   });
 
   test('Laufendes Match behält sein früheres Startkapital', () {
