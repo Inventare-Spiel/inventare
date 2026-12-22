@@ -43,7 +43,7 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
   Das gilt auch für fremde Profile in der Liga: ohne Scouting ist das aktuelle Depot verborgen. Sichtbar ist für alle nur die
   **ewige Top-Position** (der Wert mit dem meisten investierten Kapital über alle Matches) und der Anlegertyp, der sich daraus
   ergibt (z. B. Welt-ETF-Fan, Aktienliebhaber, Krypto-Fan, Goldgräber, Hebel-Held).
-  - Konzernzentrale: +150 € Startkapital pro Stufe in neuen Matches (ändert nur das Gebühren-Gewicht, nicht die Rendite-Wertung).
+  - Konzernzentrale: +5 € Startkapital pro Stufe in neuen Matches (ändert nur das Gebühren-Gewicht, nicht die Rendite-Wertung).
   - Parlament: +1 Baustein pro beendetem Match und Stufe.
   - Jedes Gebäude hat 3 Stufen mit eigenem Design (klein, ausgebaut, prachtvoll).
   - Freischaltung nach Spieler-Level: zum Start 4 Gebäude (Handelssaal, Bullen-Platz, Tresorbank, Akademie),
