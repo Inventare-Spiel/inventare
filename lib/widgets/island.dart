@@ -36,6 +36,9 @@ class IslandView extends StatefulWidget {
   /// Antippen der seltenen Bonus-Münze über dem Containerschiff.
   final VoidCallback? onCoin;
 
+  /// Es liegt eine Bonus-Münze bereit. Sie ist zu sehen, solange das große Schiff im Hafen liegt.
+  final bool coinReady;
+
   /// Feste Wetterzeit in Sekunden (Tests, Vorschau); sonst folgt das Wetter der Uhr.
   final double? weather;
 
@@ -63,6 +66,7 @@ class IslandView extends StatefulWidget {
     this.tab,
     this.tabIndex = 2,
     this.onCoin,
+    this.coinReady = false,
     this.clockOffset,
     this.weather,
     this.worldPortOpen = false,
@@ -146,7 +150,8 @@ class _IslandViewState extends State<IslandView> with TickerProviderStateMixin {
 
   late final double _offset = widget.clockOffset ?? math.Random().nextDouble() * _period;
   double get _t => (_life.value * _period + _offset) % _period;
-  final Set<int> _coins = {};
+  bool _coinTaken = false; // angetippt, bis der Spielstand nachzieht
+  bool get _coinHere => widget.onCoin != null && widget.coinReady && !_coinTaken;
   double? _coinAt;
 
   void _onTab() {
@@ -176,6 +181,7 @@ class _IslandViewState extends State<IslandView> with TickerProviderStateMixin {
   @override
   void didUpdateWidget(IslandView old) {
     super.didUpdateWidget(old);
+    if (!widget.coinReady) _coinTaken = false;
     final up = {
       for (final e in widget.levels.entries)
         if (e.value > (old.levels[e.key] ?? 0)) e.key,
@@ -220,9 +226,9 @@ class _IslandViewState extends State<IslandView> with TickerProviderStateMixin {
           onTapUp: (d) {
             final pos = d.localPosition / k;
             final t = _t;
-            if (widget.onCoin != null && IslandSky.coinShow(t, _coins) > .5 && (pos - IslandSky.coinPos(t)).distance < 16) {
+            if (_coinHere && IslandSky.coinShow(t) > .5 && (pos - IslandSky.coinPos(t)).distance < 16) {
               setState(() {
-                _coins.add(IslandSky.shipCycle(t));
+                _coinTaken = true;
                 _coinAt = t;
               });
               widget.onCoin!();
@@ -256,9 +262,8 @@ class _IslandViewState extends State<IslandView> with TickerProviderStateMixin {
                   k: k,
                   pulse: _pulse.value,
                   t: _t,
-                  coins: _coins,
                   coinAt: _coinAt,
-                  showCoin: widget.onCoin != null,
+                  coinReady: _coinHere,
                   upgradable: [
                     for (final b in buildings)
                       if (widget.upgradable.contains(b.id)) b,
@@ -287,9 +292,8 @@ class IslandPainter extends CustomPainter {
   final List<Building> upgradable;
   final List<Building> flashOnly; // gerade ausgebaut, aber jetzt nicht mehr bezahlbar: nur das Aufleuchten
   final double intro; // 0..1 einmaliges Aufleuchten, 1 = vorbei
-  final Set<int> coins; // eingesammelte Münz-Zyklen
   final double? coinAt;
-  final bool showCoin;
+  final bool coinReady;
   final double dpr; // Bildschirm-Pixeldichte, für scharfe Bitmaps
   final bool sea;
   final Rect? seaArea;
@@ -311,9 +315,8 @@ class IslandPainter extends CustomPainter {
     this.upgradable = const [],
     this.flashOnly = const [],
     this.intro = 1,
-    this.coins = const {},
     this.coinAt,
-    this.showCoin = false,
+    this.coinReady = false,
   });
 
   /// Stärke des Aufleuchtens: schnell hoch, langsam abklingen.
@@ -423,7 +426,7 @@ class IslandPainter extends CustomPainter {
     IslandSky.drawBeacon(canvas, t);
     IslandSky.drawWeather(canvas, t, dim: sea);
     if (sea) SeaLife.drawAir(canvas, t);
-    if (showCoin) IslandSky.drawCoin(canvas, t, coins, coinAt);
+    IslandSky.drawCoin(canvas, t, ready: coinReady, collectedAt: coinAt);
     if (_flash > 0) {
       for (final b in upgradable) {
         _upArrow(canvas, b, _flash);

@@ -1510,18 +1510,33 @@ class AppState extends ChangeNotifier {
 
   Perks get perks => Perks(estate);
 
-  /// Höchstens so viele Bonus-Münzen vom Containerschiff pro Tag.
-  static const islandCoinsPerDay = 1;
-  int get islandCoinsToday => _prefs?.getString('islandCoinDay') == today ? (_prefs?.getInt('islandCoins') ?? 0) : _islandCoinsMem;
-  int _islandCoinsMem = 0;
+  /// Bonus-Münzen vom Containerschiff: höchstens so viele pro Tag, und jede braucht so viel Zeit im offenen Spiel.
+  static const islandCoinsPerDay = 5;
+  static const islandCoinEvery = Duration(minutes: 15);
+  int get islandCoinsToday => _prefs?.getString('islandCoinDay') == today ? (_prefs?.getInt('islandCoins') ?? 0) : 0;
 
-  /// Bonus-Münze über dem Containerschiff eingesammelt. Liefert false, wenn das Tageslimit erreicht ist.
+  /// Sekunden im offenen Spiel seit der letzten Schiffsmünze. Beim Schließen bleibt der Stand stehen.
+  int get islandCoinSeconds => _prefs?.getInt('islandCoinSec') ?? 0;
+
+  /// Über dem Schiff wartet eine Münze, bis sie eingesammelt ist.
+  bool get islandCoinReady => islandCoinsToday < islandCoinsPerDay && islandCoinSeconds >= islandCoinEvery.inSeconds;
+
+  /// Zählt Zeit im offenen Spiel für die nächste Schiffsmünze. Nach der letzten Münze des Tages ruht der Zähler bis morgen.
+  Future<void> addPlayTime(Duration d) async {
+    if (islandCoinReady || islandCoinsToday >= islandCoinsPerDay) return;
+    await _prefs?.setInt('islandCoinSec', islandCoinSeconds + d.inSeconds);
+    if (islandCoinReady) notifyListeners();
+  }
+
+  /// Bonus-Münze über dem Containerschiff eingesammelt. Liefert false, wenn gerade keine da ist.
   Future<bool> collectIslandCoin() async {
-    final n = islandCoinsToday;
-    if (n >= islandCoinsPerDay) return false;
-    _islandCoinsMem = n + 1;
-    await _prefs?.setString('islandCoinDay', today);
-    await _prefs?.setInt('islandCoins', n + 1);
+    if (!islandCoinReady) return false;
+    final n = islandCoinsToday + 1;
+    // Alles vor dem ersten await setzen, damit ein Doppeltipp nicht zweimal zählt
+    final saved = [_prefs?.setInt('islandCoinSec', 0), _prefs?.setString('islandCoinDay', today), _prefs?.setInt('islandCoins', n)];
+    for (final f in saved) {
+      await f;
+    }
     await addBricks(1);
     return true;
   }

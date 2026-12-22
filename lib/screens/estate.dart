@@ -158,21 +158,21 @@ class _EstateScreenState extends State<EstateScreen> {
                                               selected: _sel,
                                               onSelect: _jump,
                                               tab: shellTab,
+                                              coinReady: app.islandCoinReady,
                                               onCoin: () async {
                                                 final ok = await app.collectIslandCoin();
-                                                if (!context.mounted) return;
+                                                if (!ok || !context.mounted) return;
+                                                final n = app.islandCoinsToday, max = AppState.islandCoinsPerDay;
                                                 ScaffoldMessenger.of(context)
                                                   ..hideCurrentSnackBar()
                                                   ..showSnackBar(
                                                     SnackBar(
                                                       duration: const Duration(seconds: 2),
                                                       content: Text(
-                                                        ok
-                                                            ? app.tr('+1 Münze vom Containerschiff', '+1 coin from the container ship')
-                                                            : app.tr(
-                                                                'Die Schiffsmünze für heute hast du schon. Morgen kommt eine neue.',
-                                                                "You already have today's ship coin. A new one comes tomorrow.",
-                                                              ),
+                                                        app.tr(
+                                                          '+1 Münze vom Containerschiff ($n von $max heute)',
+                                                          '+1 coin from the container ship ($n of $max today)',
+                                                        ),
                                                       ),
                                                     ),
                                                   );
@@ -500,21 +500,18 @@ class _EstateScreenState extends State<EstateScreen> {
                                     selected: _sel,
                                     onSelect: _jump,
                                     tab: shellTab,
+                                    coinReady: app.islandCoinReady,
                                     onCoin: () async {
                                       final ok = await app.collectIslandCoin();
-                                      if (!context.mounted) return;
+                                      if (!ok || !context.mounted) return;
+                                      final n = app.islandCoinsToday, max = AppState.islandCoinsPerDay;
                                       ScaffoldMessenger.of(context)
                                         ..hideCurrentSnackBar()
                                         ..showSnackBar(
                                           SnackBar(
                                             duration: const Duration(seconds: 2),
                                             content: Text(
-                                              ok
-                                                  ? app.tr('+1 Münze vom Containerschiff', '+1 coin from the container ship')
-                                                  : app.tr(
-                                                      'Die Schiffsmünze für heute hast du schon. Morgen kommt eine neue.',
-                                                      "You already have today's ship coin. A new one comes tomorrow.",
-                                                    ),
+                                              app.tr('+1 Münze vom Containerschiff ($n von $max heute)', '+1 coin from the container ship ($n of $max today)'),
                                             ),
                                           ),
                                         );

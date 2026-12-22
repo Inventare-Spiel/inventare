@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inventare/logic/estate.dart';
 import 'package:inventare/logic/level_rewards.dart';
@@ -9,8 +11,8 @@ import 'package:inventare/state/app_state.dart';
 
 /// Rechnet einen Spieler im Durchschnitt Woche für Woche bis Level 30 hoch.
 /// Annahmen: Siegquote [winRate], halb so oft vor dem Welt-ETF, alle 4 Wochen eine Liga höher bis [topTier],
-/// Aufstiegsplatz im Schnitt jede vierte Woche, Schiffsmünze an 30 % der Tage, Parlament ab seinem Level im Bau.
-({double coins, int weeks, double atLevel5}) simulate({required double matchesPerDay, required double winRate, required Tier topTier}) {
+/// Aufstiegsplatz im Schnitt jede vierte Woche, [minutes] Spielzeit pro Tag für die Schiffsmünzen, Parlament ab seinem Level im Bau.
+({double coins, int weeks, double atLevel5}) simulate({required double matchesPerDay, required double winRate, required Tier topTier, required int minutes}) {
   // Lektionen, Quiz und die normalen Erfolge fallen nebenbei an
   var xp = 0.0, coins = (Bricks.starter + Bricks.mission + 7 * Bricks.lesson).toDouble();
   var weeks = 0, level = 1;
@@ -28,7 +30,7 @@ import 'package:inventare/state/app_state.dart';
     coins += passRewards.where((r) => r.tier <= passTier && r.kind == PassKind.bricks).fold(0, (a, r) => a + r.amount);
     coins += .75 * tier.seasonCoins(20) + .25 * tier.seasonCoins(3);
     if (weeks > 0 && weeks % 4 == 0 && weeks ~/ 4 <= topTier.index) coins += tier.promotionCoins;
-    coins += 7 * .3 * AppState.islandCoinsPerDay;
+    coins += 7 * math.min(minutes / AppState.islandCoinEvery.inMinutes, AppState.islandCoinsPerDay);
     final parl = level < 12 ? 0 : (level < 15 ? 1 : (level < 18 ? 2 : 3));
     coins += Perks({'parl': parl}).seasonEndBonusCoins((weekly * winRate).round());
     final now = levelForXp(xp.round());
@@ -46,11 +48,12 @@ void main() {
   final allMaxed = buildings.fold<int>(0, (a, b) => a + [for (var l = 0; l < maxBuildingLevel; l++) upgradeCost(b, l)].fold(0, (x, y) => x + y));
 
   test('Münzen: am Endlevel reicht es für alle Gebäude plus etwas Überschuss', () {
-    for (final (name, m, w, t) in [('viel', 5.0, .55, Tier.legendary), ('normal', 3.0, .5, Tier.diamond), ('wenig', 1.5, .45, Tier.gold)]) {
-      final r = simulate(matchesPerDay: m, winRate: w, topTier: t);
+    for (final (name, m, w, t, min) in [('viel', 5.0, .55, Tier.legendary, 45), ('normal', 3.0, .5, Tier.diamond, 20), ('wenig', 1.5, .45, Tier.gold, 8)]) {
+      final r = simulate(matchesPerDay: m, winRate: w, topTier: t, minutes: min);
       // ignore: avoid_print
       print('$name: ${r.coins.round()} Münzen in ${r.weeks} Wochen, Level 5: ${r.atLevel5.round()}, Kosten $allMaxed');
-      expect(r.coins, inInclusiveRange(allMaxed * 1.05, allMaxed * 1.45), reason: name);
+      // Oben Luft für bis zu 5 Schiffsmünzen am Tag; den Überschuss tauscht der Welthafen gegen LP
+      expect(r.coins, inInclusiveRange(allMaxed * 1.05, allMaxed * 1.6), reason: name);
       expect(r.atLevel5, lessThan(allMaxed * .08), reason: '$name: früh darf noch nicht alles bezahlbar sein');
     }
   });
