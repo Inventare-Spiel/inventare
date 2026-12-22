@@ -229,7 +229,7 @@ function lifeSvg(o) {
 
 // ---------- Festland an den Ecken (nur beim weiten Herauszoomen sichtbar) ----------
 // Zwei Küsten parallel zum Raster (gx = const): oben links (Steilküste mit Städtchen) und unten rechts (Felder, Windräder).
-const MAIN = { tl: { base: -15.8, vb: [-300, -1000, 1020, 760] }, br: { base: 15.8, vb: [-300, 370, 1020, 800] } };
+const MAIN = { tl: { base: -15.8, vb: [-460, -1400, 1400, 1300] }, br: { base: 15.8, vb: [-460, 300, 1400, 1100] } };
 function coastG(side, gy) { return side === "tl" ? MAIN.tl.base + .5 * Math.sin(gy * .42 + 1) + .3 * Math.sin(gy * 1.07) + .12 * Math.sin(gy * 2.9) : MAIN.br.base + .5 * Math.sin(gy * .47 + 2) + .3 * Math.sin(gy * 1.21 + 1) + .12 * Math.sin(gy * 3.1) }
 function house(gx, gy, c, roof, h = 9, w = .5) {
   const x0 = gx - w / 2, x1 = gx + w / 2, y0 = gy - w / 2, y1 = gy + w / 2;
@@ -254,6 +254,56 @@ function field(gx0, gy0, gx1, gy1, c, stripe) {
   const pts = [P(gx0, gy0), P(gx1, gy0), P(gx1, gy1), P(gx0, gy1)];
   let s = `<path d="M${pts.map(p => f(p[0]) + " " + f(p[1])).join("L")}Z" fill="${c}" stroke="${shade(c, -.15)}" stroke-width=".8"/>`;
   for (let k = gx0 + .2; k < gx1; k += .25) { const a = P(k, gy0 + .05), b = P(k, gy1 - .05); s += `<path d="M${f(a[0])} ${f(a[1])}L${f(b[0])} ${f(b[1])}" stroke="${stripe}" stroke-width=".9" opacity=".55"/>` }
+  return s;
+}
+// Hafenstadt hinter dem Welthafen: Straßenraster mit Häusern, Kirche, Marktplatz, Park, Bahn, Fluss mit Brücken, Jachthafen, Felder am Rand
+function hafenstadt(add, side) {
+  const q = (x, y, z = 0) => { const p = P(x, y); return f(p[0]) + " " + f(p[1] - z) };
+  const quad = (x0, y0, x1, y1, c, o = "") => `<path d="M${q(x0, y0)}L${q(x1, y0)}L${q(x1, y1)}L${q(x0, y1)}Z" fill="${c}" ${o}/>`;
+  const line = (a, b, w, c, o = "") => `<path d="M${q(...a)}L${q(...b)}" stroke="${c}" stroke-width="${w}" ${o}/>`;
+  const street = (a, b, w = 5) => line(a, b, w + 2.2, "#e3ddd0") + line(a, b, w, "#6b7483") + line(a, b, .5, "#f8fafc", 'stroke-dasharray="3 3" opacity=".7"');
+  const walls = ["#fff4dc", "#fbd9b5", "#f6c3b0", "#dfe9f2", "#ffffff", "#f3e2b3", "#e9cdb0"], roofs = ["#c4472f", "#a83a26", "#b8562f", "#8f3a22", "#4a5a6b"];
+  let s = "";
+  // Felder und Wiesen am Rand der Stadt
+  const fc = [["#e2cb70", "#bf9f3e"], ["#9ad676", "#72b254"], ["#cfae6e", "#a48142"], ["#b2de84", "#86c05f"], ["#b9a3d8", "#8f74bb"]];
+  for (let gy = -9; gy < 4; gy += 2.2) for (let gx = 19; gx < 31; gx += 2.4) { const k = Math.round(gy * 7 + gx * 3 + 90); s += field(gx, gy, gx + 2.2, gy + 2, ...fc[k % 5]) }
+  for (let gy = 4.6; gy < 18; gy += 2.2) for (let gx = 26; gx < 33; gx += 2.4) { const k = Math.round(gy * 9 + gx * 5); s += field(gx, gy, gx + 2.2, gy + 2, ...fc[k % 5]) }
+  // Fluss
+  { let a = "", b = ""; const R = []; for (let x = 15.2; x <= 36; x += .4) R.push([x, 19.4 + .35 * Math.sin(x * .9)]); const d = "M" + R.map(p => q(...p)).join("L"); s += `<path d="${d}" stroke="#f1dca4" stroke-width="29" fill="none"/><path d="${d}" stroke="#2f9fd6" stroke-width="22" fill="none"/><path d="${d}" stroke="#7fd3ee" stroke-width="12" fill="none" opacity=".45"/><path d="${d}" stroke="#fff" stroke-width=".8" stroke-dasharray="7 13" fill="none" opacity=".7"/>` }
+  // Grundfläche der Stadt, Straßen
+  s += quad(18.35, 4.6, 24.9, 18.2, "#d9d2bf") + quad(17.2, 11.6, 18, 15.2, "#d9cbb2");
+  const gxs = [20.5, 22.7, 24.6], gys = [6.6, 9.2, 13, 15.6, 17.9];
+  for (const g of gys) s += street([18, g], [24.6, g]);
+  for (const g of gxs) s += street([g, 4.8], [g, 18]);
+  s += street([17.2, 13], [18, 13], 7);
+  // Küstenstraße noch einmal darüber, Brücke über den Fluss
+  s += line([18, 18.5], [18, 20.3], 12, "#b9a888") + line([18, 18.5], [18, 20.3], 7, "#5f6877") + line([18, 3], [18, 24], 7, "#5f6877") + line([18, 3], [18, 24], .6, "#f8fafc", 'stroke-dasharray="3 3" opacity=".8"');
+  // Bahnlinie mit Brücke und Zug
+  s += line([25.5, -9], [25.5, 46], 5.5, "#a79a86") + line([25.5, -9], [25.5, 46], 4, "#6b5a48", 'stroke-dasharray=".8 1.6"') + line([25.44, -9], [25.44, 46], .5, "#d5dbe3") + line([25.56, -9], [25.56, 46], .5, "#d5dbe3");
+  for (let i = 0; i < 5; i++) add(25.5, 9 + i * 1.02, isoBox(25.38, 8.5 + i * 1.02, 25.62, 9.46 + i * 1.02, 1.5, 8, i == 4 ? "#dc2626" : "#f1f5f9", i == 4 ? "#ef4444" : "#fff", i == 4 ? "#991b1b" : "#b6c2d1") + `<path d="M${q(25.38, 9.46 + i * 1.02, 5)}L${q(25.62, 9.46 + i * 1.02, 5)}L${q(25.62, 8.5 + i * 1.02, 5)}" stroke="#1e3a5f" stroke-width="1.6" fill="none"/>`);
+  // Marktplatz mit Brunnen und Kirche, Park
+  s += quad(18.5, 9.6, 20.1, 12.6, "#eadfc6") + quad(20.9, 9.6, 22.3, 12.6, "#7cc862");
+  add(19.3, 9.75, church(19.2, 10.3));
+  { const p = P(19.3, 11.7); add(19.3, 11.7, `<ellipse cx="${f(p[0])}" cy="${f(p[1])}" rx="9" ry="4.5" fill="#b9a888"/><ellipse cx="${f(p[0])}" cy="${f(p[1] - 1)}" rx="7.4" ry="3.6" fill="#5cc3ea"/><path d="M${f(p[0])} ${f(p[1] - 1)}v-7M${f(p[0])} ${f(p[1] - 8)}q-5 1-5 6M${f(p[0])} ${f(p[1] - 8)}q5 1 5 6" stroke="#e6f8ff" stroke-width="1" fill="none"/>`) }
+  { const p = P(21.6, 11.1); s += `<ellipse cx="${f(p[0])}" cy="${f(p[1])}" rx="17" ry="8" fill="#54bfe6" stroke="#e8dcb5" stroke-width="1.4"/>` }
+  for (const [x, y] of [[21.1, 9.8], [21.6, 9.75], [22.1, 9.9], [22.15, 10.6], [22.1, 11.8], [21.1, 12.4], [21.6, 12.4], [22.1, 12.35], [21.05, 11.9], [18.7, 12.4], [19.9, 12.45]]) add(x, y, tree2(...P(x, y), .85, Math.round(x * 9 + y * 5)));
+  // Häuserblocks: Reihen an beiden Straßenseiten, dazwischen Gärten
+  const xs = [18.35, 20.5, 22.7, 24.6], ys = [4.6, 6.6, 9.2, 13, 15.6, 17.9];
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 5; j++) {
+    if (j == 2 && i < 2) continue;
+    const x0 = xs[i] + (i ? .32 : .15), x1 = xs[i + 1] - .32, y0 = ys[j] + (j ? .32 : .1), y1 = ys[j + 1] - .32;
+    s += quad(x0, y0, x1, y1, "#8fd073");
+    for (let y = y0 + .3; y <= y1 - .2; y += .62) for (let x = x0 + .3; x <= x1 - .2; x += .62) {
+      const k = Math.round(x * 31 + y * 17), r = rnd(k), edge = x < x0 + .5 || y < y0 + .5 || x > x1 - .75 || y > y1 - .75;
+      if (!edge || r < .1) { add(x, y, tree2(...P(x, y), .6, k)); continue }
+      add(x, y, house(x, y, walls[k % 7], roofs[(k * 3) % 5], 9 + r * 9, .5));
+    }
+  }
+  // Jachthafen an der Flussmündung
+  { const c = coastG(side, 17); s += quad(c - 1.9, 16.35, c + .3, 16.5, "#b98a56") + quad(c - 1.9, 17.55, c + .3, 17.7, "#b98a56");
+    for (let i = 0; i < 4; i++) for (const y of [16.75, 17.95]) add(c - .4 - i * .45, y, boat(...P(c - .35 - i * .45, y), .5)) }
+  // Hafenkontore und Lager entlang der Küstenstraße
+  for (const [y, c, r] of [[6.2, "#b4553a", "#46606a"], [7.2, "#d9a35b", "#7a3b2a"], [8.2, "#b4553a", "#46606a"], [15.6, "#d9a35b", "#7a3b2a"], [16.4, "#b4553a", "#46606a"]]) add(17.3, y, house(17.35, y, c, r, 15, .74));
   return s;
 }
 function mainland(side) {
@@ -287,14 +337,15 @@ function mainland(side) {
     { const gy = 10, c0 = coastG(side, gy); const a = P(c0 + .2, gy - .12), b = P(c0 - 1.4, gy - .12), cc = P(c0 - 1.4, gy + .12), d = P(c0 + .2, gy + .12);
       add(c0 - .8, gy, `<path d="M${f(a[0])} ${f(a[1])}L${f(b[0])} ${f(b[1])}L${f(cc[0])} ${f(cc[1])}L${f(d[0])} ${f(d[1])}Z" fill="#a3abb5" stroke="#5b6470" stroke-width=".6"/>` + boat(...P(c0 - 1, gy + .55), .6) + boat(...P(c0 - .4, gy + .5), .5));
       for (let i = 0; i < 3; i++) add(c0 + .45, gy - .45 + i * .3, isoBox(c0 + .35, gy - .55 + i * .3, c0 + .55, gy - .35 + i * .3, 0, 5, ["#ef4444", "#2563eb", "#f59e0b"][i], ["#f87171", "#3b82f6", "#fbbf24"][i], ["#b91c1c", "#1e40af", "#b45309"][i])) }
-    for (let gy = 0; gy < 45; gy += 2.6) { if (Math.abs(gy - 10) < 1.4) continue; if (gy > 10.6 && gy < 15.6) continue; /* Welthafen */ const k = Math.round(gy * 7 + 50); const cg = coastG(side, gy) + .4; if (rnd(k) < .5) add(cg, gy, umbrella(...P(cg, gy), ["#ef4444", "#3b82f6", "#f59e0b"][k % 3]) + sunbather(...P(cg + .1, gy + .3), cols[(k + 1) % 7], "#dc2626", k % 2 ? 1 : -1)); else add(cg + .2, gy, palm(...P(cg + .2, gy), .8, k % 2 ? 1 : -1)) }
+    for (let gy = 0; gy < 45; gy += 2.6) { if (gy > 16 && gy < 21) continue; /* Jachthafen, Fluss */ if (Math.abs(gy - 10) < 1.4) continue; if (gy > 10.6 && gy < 15.6) continue; /* Welthafen */ const k = Math.round(gy * 7 + 50); const cg = coastG(side, gy) + .4; if (rnd(k) < .5) add(cg, gy, umbrella(...P(cg, gy), ["#ef4444", "#3b82f6", "#f59e0b"][k % 3]) + sunbather(...P(cg + .1, gy + .3), cols[(k + 1) % 7], "#dc2626", k % 2 ? 1 : -1)); else add(cg + .2, gy, palm(...P(cg + .2, gy), .8, k % 2 ? 1 : -1)) }
     // Felder in Streifen, Bauernhöfe, Heuballen
     const fc = [["#d9c36a", "#b89a3c"], ["#8fcf6e", "#6aa84f"], ["#c9a86a", "#9c7a3e"], ["#a3d977", "#7cb85a"]];
-    for (let gy = -2; gy < 45; gy += 2.2) for (let gx = 19; gx < 26; gx += 2.4) { const k = Math.round(gy * 11 + gx * 3); const [c, st] = fc[k % 4]; s += field(gx, gy, gx + 2.2, gy + 2, c, st) }
-    for (let gy = 1; gy < 44; gy += 5.5) { const k = Math.round(gy * 13); add(19.6, gy + 1, house(19.6, gy + 1, "#fef3c7", "#b91c1c", 8, .55) + house(20.2, gy + 1.5, "#9a3412", "#78350f", 6, .45)) ; add(21.5, gy + 3, `<ellipse cx="${f(P(21.5, gy + 3)[0])}" cy="${f(P(21.5, gy + 3)[1] - 1.2)}" rx="2" ry="1.4" fill="#e9c46a" stroke="#b08d3c" stroke-width=".4"/>`) }
-    for (let i = 0; i < 160; i++) { const gx = 26.5 + rnd(i + 900) * 8, gy = -6 + rnd(i + 1300) * 52; add(gx, gy, tree2(...P(gx, gy), .9 + rnd(i) * .4, i)) }
-    for (let gy = 0; gy < 44; gy += 1.7) { const k = Math.round(gy * 9); if (rnd(k + 5) < .6) add(18.8, gy, tree2(...P(18.8, gy), .7, k)) }
+    for (let gy = -2; gy < 45; gy += 2.2) for (let gx = 19; gx < 26; gx += 2.4) { if (gy < 22) continue; /* Hafenstadt */ const k = Math.round(gy * 11 + gx * 3); const [c, st] = fc[k % 4]; s += field(gx, gy, gx + 2.2, gy + 2, c, st) }
+    for (let gy = 1; gy < 44; gy += 5.5) { if (gy < 22) continue; const k = Math.round(gy * 13); add(19.6, gy + 1, house(19.6, gy + 1, "#fef3c7", "#b91c1c", 8, .55) + house(20.2, gy + 1.5, "#9a3412", "#78350f", 6, .45)) ; add(21.5, gy + 3, `<ellipse cx="${f(P(21.5, gy + 3)[0])}" cy="${f(P(21.5, gy + 3)[1] - 1.2)}" rx="2" ry="1.4" fill="#e9c46a" stroke="#b08d3c" stroke-width=".4"/>`) }
+    for (let i = 0; i < 160; i++) { const gx = 26.5 + rnd(i + 900) * 8, gy = -6 + rnd(i + 1300) * 52; if (Math.abs(gy - 19.4) < 1.2) continue; /* Fluss */ add(gx, gy, tree2(...P(gx, gy), .9 + rnd(i) * .4, i)) }
+    for (let gy = 0; gy < 44; gy += 1.7) { if (gy < 22) continue; const k = Math.round(gy * 9); if (rnd(k + 5) < .6) add(18.8, gy, tree2(...P(18.8, gy), .7, k)) }
   }
+  if (!tl) s += hafenstadt(add, side);
   // Wald und Hügel im Hinterland
   if (tl) for (let i = 0; i < 200; i++) { const gx = -21.5 - rnd(i + 500) * 10, gy = -48 + rnd(i + 700) * 50; add(gx, gy, tree2(...P(gx, gy), .9 + rnd(i) * .45, i)) }
   items.sort((a, b) => a[0] - b[0]);

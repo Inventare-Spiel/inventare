@@ -103,11 +103,15 @@ class _EstateScreenState extends State<EstateScreen> {
                       final px = cw * sharp / IslandView.vw;
                       final boxH = math.max(cw * .8, vp.maxHeight - 44);
                       // Meeresfläche um die Insel, mit der Insel in der Mitte: ganz herausgezoomt sieht man sie komplett
-                      // (900 Einheiten breit), samt Festland an den Ecken; das Meer wird größer, die Insel bleibt mittig.
-                      const center = Offset(212, 165), viewW = 480.0, minViewW = 900.0;
+                      // (1260 Einheiten breit), samt Festland an den Ecken; das Meer wird größer, die Insel bleibt mittig.
+                      const center = Offset(212, 165), viewW = 480.0, minViewW = 1260.0;
                       // Die Fläche ist um die halbe Kopfzeile nach oben verschoben, damit die Insel ganz herausgezoomt mittig unter der Kopfzeile liegt.
+                      // Auf niedrigen Bildschirmen rückt sie so weit nach unten, dass auch der Welthafen mit seiner Stadt ganz zu sehen ist,
+                      // aber nur so weit, dass die Insel unter der Kopfzeile bleibt.
+                      final halfH = (boxH - _headerH) / 2 * minViewW / cw;
+                      final down = (IslandView.worldPortRect.bottom + 88 - center.dy - halfH).clamp(0.0, math.max(0.0, halfH - 175));
                       final seaArea = Rect.fromCenter(
-                        center: center.translate(0, -_headerH / 2 * minViewW / cw),
+                        center: center.translate(0, down - _headerH / 2 * minViewW / cw),
                         width: minViewW,
                         height: minViewW * boxH / cw,
                       );

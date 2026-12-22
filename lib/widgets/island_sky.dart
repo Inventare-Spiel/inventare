@@ -568,8 +568,8 @@ class IslandSky {
 
   /// Festland-Grafiken und ihre viewBox (tools/art/island.js: MAIN).
   static const mainland = {
-    'assets/island/mainland_tl.svg': Rect.fromLTWH(-300, -1000, 1020, 760),
-    'assets/island/mainland_br.svg': Rect.fromLTWH(-300, 370, 1020, 800),
+    'assets/island/mainland_tl.svg': Rect.fromLTWH(-460, -1400, 1400, 1300),
+    'assets/island/mainland_br.svg': Rect.fromLTWH(-460, 300, 1400, 1100),
   };
 
   /// Wie stark es aus Wolke [i] regnet (0..1): bei Regen aus jeder dritten, im Sturm nach und nach aus allen.
