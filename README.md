@@ -7,7 +7,7 @@ Alles ist simuliert: keine echten Einsätze, keine Geldpreise, keine Anlageberat
 ## Spielprinzip
 
 - **Matches:** 1-gegen-1, 30 Tage, höchstens 5 gleichzeitig, 10.000 € virtuelles Startkapital zu aktuellen Kursen.
-  Handeln jederzeit: 3 Gratis-Orders pro Match, danach 1 € pro Order wie beim Neobroker, dazu ein kleiner Spread (0,05 % bei ETFs und Aktien, 0,4 % bei Krypto). Nicht investiertes Geld bleibt als Bargeld im Depot (0 % Rendite).
+  Handeln jederzeit: 3 Gratis-Orders pro Match, danach 1 € pro Order wie beim Neobroker, dazu ein kleiner Spread (0,02 % bei ETFs und Aktien, 0,05 % bei Krypto). Nicht investiertes Geld bleibt als Bargeld im Depot (0 % Rendite).
 - **Punkte pro Match:**
   - Sieg: +500 LP, dazu +100 je 0,5 Prozentpunkte Vorsprung (höchstens +500).
   - Niederlage: −300 LP, dazu −50 je 0,5 Prozentpunkte Rückstand (höchstens −300).

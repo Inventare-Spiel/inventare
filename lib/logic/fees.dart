@@ -7,13 +7,14 @@ import '../models.dart';
 const orderFee = 1.0; // EUR
 const freeOrdersPerWeek = 3;
 
-/// Spread je Anlageklasse, so wie bei einem Neobroker üblich (Anteil vom Orderbetrag).
+/// Spread je Anlageklasse (Anteil vom Orderbetrag). Bewusst klein: Ein Verkauf über 5.000 € kostet
+/// höchstens 2,50 €, damit ein Tagesgewinn nicht an den Handelskosten hängen bleibt.
 double spreadFor(AssetClass c) => switch (c) {
-  AssetClass.crypto => 0.004, // 0,4 %
-  AssetClass.privateEquity => 0.002,
-  AssetClass.leveraged || AssetClass.short || AssetClass.commodity => 0.001,
-  AssetClass.moneyMarket => 0.0002,
-  _ => 0.0005, // ETFs, Aktien, Anleihen: 0,05 %
+  AssetClass.crypto => 0.0005, // 0,05 %
+  AssetClass.privateEquity => 0.0004,
+  AssetClass.leveraged || AssetClass.short || AssetClass.commodity => 0.0003,
+  AssetClass.moneyMarket => 0.0001,
+  _ => 0.0002, // ETFs, Aktien, Anleihen: 0,02 %
 };
 
 class Order {
