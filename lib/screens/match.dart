@@ -93,7 +93,7 @@ class MatchScreen extends StatelessWidget {
                           ],
                         ),
                         Expanded(
-                          child: GestureDetector(onTap: () => showPlayerCard(context, opp), child: _side(context, opp, r.$2)),
+                          child: GestureDetector(onTap: () => showPlayerCard(context, opp, match: m), child: _side(context, opp, r.$2)),
                         ),
                       ],
                     ),
