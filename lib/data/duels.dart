@@ -9,7 +9,7 @@ import 'cloud.dart';
 /// Ein Match gegen einen echten Spieler, wie es der Server kennt.
 class ServerMatch {
   final String id;
-  final DateTime start;
+  final DateTime start, end; // Ende: nach 24 Stunden, spätestens mit der Liga
   final bool isOver; // nach Serverzeit
   final double myCapital, theirCapital; // Startkapital in Euro
   final MatchDepot mine, theirs;
@@ -17,6 +17,7 @@ class ServerMatch {
   const ServerMatch({
     required this.id,
     required this.start,
+    required this.end,
     required this.isOver,
     required this.myCapital,
     required this.theirCapital,
@@ -28,6 +29,8 @@ class ServerMatch {
   factory ServerMatch.fromRow(Map<String, dynamic> r) => ServerMatch(
     id: r['id'] as String,
     start: DateTime.parse(r['started_at'] as String).toLocal(),
+    // Ohne 0007_liga_ende.sql schickt der Server noch kein Ende
+    end: r['ends_at'] == null ? matchEnd(DateTime.parse(r['started_at'] as String).toLocal()) : DateTime.parse(r['ends_at'] as String).toLocal(),
     isOver: r['is_over'] == true,
     myCapital: (r['my_capital'] as num).toDouble(),
     theirCapital: (r['their_capital'] as num).toDouble(),

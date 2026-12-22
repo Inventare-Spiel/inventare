@@ -97,8 +97,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         'Build your portfolio from ETFs and stocks. More asset classes come with higher leagues. Everything is simulated, no real money is ever involved.',
                       ),
                       app.tr(
-                        'Nach 24 Stunden gewinnt, wer mehr Rendite gemacht hat. Schlägst du auch den Welt-ETF, gibt es einen Bonus.',
-                        'After 24 hours, the higher return wins. Beat the world ETF too for a bonus.',
+                        'Nach 24 Stunden (oder wenn die Liga endet) gewinnt, wer mehr Rendite gemacht hat. Schlägst du auch den Welt-ETF, gibt es einen Bonus.',
+                        'After 24 hours (or when the league ends), the higher return wins. Beat the world ETF too for a bonus.',
                       ),
                       app.tr('Bis zu 5 Matches laufen gleichzeitig. Handeln kannst du jederzeit.', 'Up to 5 matches run at once. You can trade any time.'),
                     ],
