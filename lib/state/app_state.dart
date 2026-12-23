@@ -967,7 +967,10 @@ class AppState extends ChangeNotifier {
     final duel = await _searchHuman(cancelled);
     if (minSearch > Duration.zero) await min;
     if (duel != null) {
-      final m = matches.firstWhere((x) => x.id == duel);
+      final i = matches.indexWhere((x) => x.id == duel);
+      // Gegen den echten Gegner steht das Match schon, also kein Bot. Der nächste Abgleich holt es.
+      if (i < 0) return (opponent: null, matchId: null, error: _duelLoadingText);
+      final m = matches[i];
       return (opponent: Player(id: m.opponentId!, name: m.opponent, lp: (m.rival!['lp'] as num).toInt(), tier: tier), matchId: m.id, error: null);
     }
     if (cancelled?.call() ?? false) return (opponent: null, matchId: null, error: null);
@@ -976,7 +979,13 @@ class AppState extends ChangeNotifier {
     return (opponent: opp, matchId: m.id, error: null);
   }
 
+  String get _duelLoadingText => tr(
+    'Ein echter Gegner ist gefunden, aber deine Verbindung hakt gerade. Das Match erscheint gleich in deiner Übersicht.',
+    'A real opponent was found, but your connection is unstable. The match will show up in your overview shortly.',
+  );
+
   /// Fragt den Server alle 1 bis 2 Sekunden nach einem echten Gegner. Liefert die ID des Matches oder null.
+  /// Fehler beenden die Suche nicht: Echte Gegner gehen vor, ein Bot kommt erst nach [humanSearchTime].
   Future<String?> _searchHuman(bool Function()? cancelled) async {
     final s = duelService;
     if (s == null) return null;
@@ -984,13 +993,14 @@ class AppState extends ChangeNotifier {
     var timeUp = false;
     final timer = Timer(humanSearchTime, () => timeUp = true);
     String? found;
-    var fails = 0;
     while (found == null && !timeUp && !(cancelled?.call() ?? false)) {
       try {
         found = await s.search(id, tier, myLp, matchCapital);
-        fails = 0;
       } catch (_) {
-        if (++fails >= 2) break; // Server nicht erreichbar oder noch nicht eingerichtet: gleich ein Bot
+        // Klappte die Anmeldung beim Start nicht, fehlt sie hier noch
+        try {
+          await cloud?.ensureSession().timeout(const Duration(seconds: 4));
+        } catch (_) {}
       }
       if (found == null) await Future<void>.delayed(Duration(milliseconds: 1200 + Random().nextInt(600)));
     }
@@ -1002,10 +1012,11 @@ class AppState extends ChangeNotifier {
     }
     if (found == null) return null;
     // Das Match steht auf dem Server. Klappt das Laden gerade nicht, holt es der nächste Abgleich.
-    for (var i = 0; i < 3; i++) {
-      if (await syncDuels(force: true) && matches.any((m) => m.id == found)) return found;
+    for (var i = 0; i < 4; i++) {
+      if (i > 0) await Future<void>.delayed(const Duration(seconds: 1));
+      if (await syncDuels(force: true) && matches.any((m) => m.id == found)) break;
     }
-    return null;
+    return found;
   }
 
   // ---------------- Matches gegen echte Spieler ----------------

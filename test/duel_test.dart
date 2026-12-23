@@ -21,6 +21,7 @@ class FakeServer {
   final found = <String, String>{}; // Suche -> Match
   final matches = <String, _M>{};
   bool offline = false;
+  bool mineOffline = false; // nur der Abruf der Matches hakt
 }
 
 class _M {
@@ -68,6 +69,7 @@ class FakeDuels implements DuelService {
   @override
   Future<List<ServerMatch>> mine() async {
     _net();
+    if (s.mineOffline) throw Exception('offline');
     return [
       for (final e in s.matches.entries)
         if (e.value.players.indexOf(me) case final i when i >= 0 && !e.value.done[i])
@@ -314,5 +316,46 @@ void main() {
     expect(s.waiting, isEmpty);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('Verbindung weg während der Suche: sucht weiter und findet den echten Gegner', (tester) async {
+    final s = FakeServer();
+    final a = (await tester.runAsync(() => player(s, 'A')))!;
+    final b = (await tester.runAsync(() => player(s, 'B')))!;
+    s.offline = true;
+    String? idA;
+    a.findMatchOpponent().then((r) => idA = r.matchId);
+    for (var i = 0; i < 7; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(a.matches, isEmpty, reason: 'kein vorschneller Bot');
+    s.offline = false;
+    String? idB;
+    b.findMatchOpponent().then((r) => idB = r.matchId);
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(idA, isNotNull);
+    expect(idA, idB);
+    expect(a.matches.single.isDuel, isTrue);
+    await tester.pump(const Duration(seconds: 20));
+  });
+
+  testWidgets('Gegner gefunden, aber das Match lädt nicht: kein Bot, der Abgleich holt es nach', (tester) async {
+    final s = FakeServer();
+    final a = (await tester.runAsync(() => player(s, 'A')))!;
+    await FakeDuels(s, 'B').search('b', a.tier, 0, matchCapital);
+    s.mineOffline = true;
+    String? error;
+    a.findMatchOpponent().then((r) => error = r.error);
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(error, contains('echter Gegner'));
+    expect(a.matches, isEmpty);
+    s.mineOffline = false;
+    await tester.runAsync(() => a.syncDuels(force: true));
+    expect(a.matches.single.isDuel, isTrue);
+    await tester.pump(const Duration(seconds: 20));
   });
 }

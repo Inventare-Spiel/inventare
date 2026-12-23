@@ -329,6 +329,36 @@
       window.addEventListener('flutter-first-frame', function () { send('spiel-geladen', 'Spiel fertig geladen'); });
     })();
   </script>
+  <script>
+    // Neue Version: Wer das Spiel offen lässt (Tab oder App auf dem Startbildschirm), spielt sonst tagelang mit
+    // dem alten Stand und findet zum Beispiel keine echten Gegner. Kommt jemand nach mindestens 5 Minuten
+    // zurück und es gibt eine neue Version, lädt das Spiel neu. Der Spielstand ist gespeichert.
+    // Die Website-Action trägt BUILD beim Bauen ein und legt dieselbe Kennung in build.txt ab.
+    (function () {
+      var BUILD = '/*BUILD*/', PAUSE = 5 * 60 * 1000, KEY = 'inventare.build', hiddenAt = 0;
+      if (BUILD.charAt(0) === '/') return; // lokal und auf Spiele-Portalen
+      async function check() {
+        try {
+          var r = await fetch('build.txt', { cache: 'no-store' });
+          var live = r.ok ? (await r.text()).trim() : '';
+          // Für jede Version höchstens einmal neu laden, damit nie eine Schleife entsteht
+          if (!/^[0-9a-f]{7,40}$/.test(live) || live === BUILD || sessionStorage.getItem(KEY) === live) return;
+          // Die Programmdateien liegen bis zu 10 Minuten im Browser-Speicher: vorher frisch holen
+          var files = performance.getEntriesByType('resource').map(function (e) { return e.name; }).filter(function (u) {
+            return u.indexOf(location.origin) === 0 && /\.(js|mjs|wasm|json)$/.test(u);
+          });
+          await Promise.all(files.map(async function (u) { await (await fetch(u, { cache: 'reload' })).arrayBuffer(); }));
+          if (document.hidden) return;
+          sessionStorage.setItem(KEY, live);
+          location.reload();
+        } catch (e) {} // offline: beim nächsten Mal
+      }
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden) { hiddenAt = Date.now(); return; }
+        if (hiddenAt && Date.now() - hiddenAt >= PAUSE) check();
+      });
+    })();
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
