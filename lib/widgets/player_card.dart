@@ -21,9 +21,11 @@ class PlayerInfo {
   final String name;
   final bool isBot, isMe;
   final String portraitId, frameId;
-  final int titleIndex; // 0..9
-  final Tier tier, bestTier;
-  final int lp, bestStreak;
+  final int? titleIndex; // 0..9, null = (noch) nicht bekannt
+  final Tier tier;
+  final Tier? bestTier; // null = nicht bekannt (speichert der Server bisher nicht)
+  final int lp;
+  final int? bestStreak; // null = (noch) nicht bekannt
   final List<int> record; // [S, U, N]
   /// Nur beim eigenen Profil gesetzt. Depots anderer kommen aus dem laufenden Match gegen sie (siehe [PlayerCard]).
   final List<Holding> holdings;
@@ -37,11 +39,11 @@ class PlayerInfo {
     this.isMe = false,
     required this.portraitId,
     required this.frameId,
-    required this.titleIndex,
+    this.titleIndex,
     required this.tier,
-    required this.bestTier,
+    this.bestTier,
     required this.lp,
-    required this.bestStreak,
+    this.bestStreak,
     required this.record,
     this.holdings = const [],
     this.styleDe,
@@ -84,8 +86,8 @@ class PlayerInfo {
     topSymbol: allTimeTopSymbol(app.matches),
   );
 
-  /// Andere Spieler und Bots. Bis der Server Profile liefert, werden Profilbild,
-  /// Rahmen, Titel und beste Liga stabil aus dem Namen abgeleitet.
+  /// Bots und Mitspieler im Demo-Modus ohne Server: Profilbild, Rahmen, Titel und beste Liga werden
+  /// stabil aus dem Namen abgeleitet. Für echte Spieler nie verwenden, siehe [memberInfo].
   /// [strategy] (feste Bot-Strategie) bestimmt nur die ewige Top-Position, das Profil zeigt sie nicht als Depot.
   factory PlayerInfo.other({
     required String name,
@@ -129,7 +131,22 @@ PlayerInfo opponentInfo(Player o, AppState app) {
   return PlayerInfo.other(name: o.name, isBot: o.isBot, tier: o.tier, lp: o.lp, record: [w, d, n - d - w]);
 }
 
+/// Echter Spieler aus der Liga-Tabelle. Punkte, Bilanz und Liga kommen aus der Gruppe, der Rest aus seinem
+/// Profil [cp]. Ohne Profil (lädt noch oder kein Netz) bleiben Rang und beste Serie leer, statt etwas zu erfinden.
+PlayerInfo memberInfo(GroupMember m, Tier tier, [CloudProfile? cp]) => PlayerInfo(
+  name: m.name,
+  isBot: false,
+  portraitId: cp?.portrait ?? m.portraitId ?? 'broker',
+  frameId: cp?.frame ?? m.frameId ?? 'plain',
+  titleIndex: cp?.titleIndex.clamp(0, titles.length - 1),
+  tier: tier,
+  lp: m.points,
+  bestStreak: cp?.bestStreak,
+  record: m.record,
+);
+
 /// Profil eines echten Spielers, wie es der Server liefert.
+/// Beste Liga und Top-Position speichert der Server nicht, deshalb bleiben sie leer.
 PlayerInfo profileInfo(CloudProfile cp) {
   final tier = Tier.values.asNameMap()[cp.tier] ?? Tier.bronze;
   return PlayerInfo(
@@ -139,11 +156,9 @@ PlayerInfo profileInfo(CloudProfile cp) {
     frameId: cp.frame,
     titleIndex: cp.titleIndex.clamp(0, titles.length - 1),
     tier: tier,
-    bestTier: tier,
     lp: cp.lp,
     bestStreak: cp.bestStreak,
     record: cp.record.length == 3 ? cp.record : const [0, 0, 0],
-    topSymbol: fallbackTopSymbol(cp.name, const []),
   );
 }
 
@@ -157,7 +172,8 @@ PlayerInfo friendInfo(String name) {
 }
 
 /// [match]: aus diesem Match geöffnet, dann zählt nur dessen Depot. Sonst alle laufenden Matches gegen den Spieler.
-Future<void> showPlayerCard(BuildContext context, PlayerInfo pl, {Match? match}) {
+/// [full]: vollständiges Profil, das noch lädt. Bis dahin (und bei null) steht [pl] auf der Karte.
+Future<void> showPlayerCard(BuildContext context, PlayerInfo pl, {Match? match, Future<PlayerInfo?>? full}) {
   final app = context.app;
   final me = PlayerInfo.me(app);
   return showModalBottomSheet<void>(
@@ -168,7 +184,10 @@ Future<void> showPlayerCard(BuildContext context, PlayerInfo pl, {Match? match})
     builder: (ctx) => SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
-        child: PlayerCard(pl: pl, me: me, match: match),
+        child: FutureBuilder<PlayerInfo?>(
+          future: full,
+          builder: (_, s) => PlayerCard(pl: s.data ?? pl, me: me, match: match),
+        ),
       ),
     ),
   );
@@ -276,8 +295,7 @@ class PlayerCard extends StatelessWidget {
                       if (pl.isBot) const BotTag(),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  TitlePlate(title: titles[pl.titleIndex], lang: app.lang),
+                  if (pl.titleIndex case final i?) ...[const SizedBox(height: 6), TitlePlate(title: titles[i], lang: app.lang)],
                 ],
               ),
             ),
@@ -287,8 +305,7 @@ class PlayerCard extends StatelessWidget {
         Row(
           children: [
             league(app.tr('Aktuelle Liga', 'Current league'), pl.tier),
-            const SizedBox(width: 8),
-            league(app.tr('Beste Liga', 'Best league'), pl.bestTier),
+            if (pl.bestTier case final t?) ...[const SizedBox(width: 8), league(app.tr('Beste Liga', 'Best league'), t)],
           ],
         ),
         const SizedBox(height: 8),
@@ -298,7 +315,7 @@ class PlayerCard extends StatelessWidget {
             const SizedBox(width: 8),
             stat(app.tr('Siegquote', 'Win rate'), '${pl.winRate} %'),
             const SizedBox(width: 8),
-            stat(app.tr('Beste Serie', 'Best streak'), '${pl.bestStreak}'),
+            stat(app.tr('Beste Serie', 'Best streak'), '${pl.bestStreak ?? '–'}'),
           ],
         ),
         if (pl.lastFive.isNotEmpty) ...[

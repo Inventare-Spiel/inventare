@@ -292,6 +292,15 @@ class _LeagueScreenState extends State<LeagueScreen> {
 
   void _showPortfolio(BuildContext context, String name, GroupMember m) {
     final app = context.app;
+    if (!m.isMe && !m.isBot) {
+      final tier = app.tier;
+      showPlayerCard(
+        context,
+        memberInfo(m, tier),
+        full: app.playerProfile(m.userId).then((cp) => cp == null ? null : memberInfo(m, tier, cp)),
+      );
+      return;
+    }
     showPlayerCard(
       context,
       m.isMe
