@@ -106,6 +106,12 @@ class Cloud {
     return CloudProfile.fromRow(r);
   }
 
+  /// Profil eines beliebigen Spielers, null wenn er (noch) keins hat.
+  Future<CloudProfile?> loadProfile(String id) async {
+    final r = await db.from('profiles').select().eq('id', id).maybeSingle();
+    return r == null ? null : CloudProfile.fromRow(r);
+  }
+
   // ---------------- Freunde ----------------
 
   Future<CloudFriends> loadFriends() async {

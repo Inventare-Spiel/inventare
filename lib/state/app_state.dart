@@ -749,6 +749,15 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Echtes Profil eines Mitspielers. Ohne Netz oder Server null, dann bleibt die Karte bei dem, was bekannt ist.
+  Future<CloudProfile?> playerProfile(String userId) async {
+    try {
+      return await cloud?.loadProfile(userId).timeout(const Duration(seconds: 8));
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Freundesliste vom Server laden.
   Future<void> refreshFriends() async {
     final c = cloud;

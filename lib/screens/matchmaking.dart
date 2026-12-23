@@ -304,7 +304,7 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with TickerProvid
             ],
           ),
           const SizedBox(height: 4),
-          TitlePlate(title: titles[pl.titleIndex.clamp(0, titles.length - 1)], lang: app.lang),
+          if (pl.titleIndex case final i?) TitlePlate(title: titles[i.clamp(0, titles.length - 1)], lang: app.lang),
           const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
